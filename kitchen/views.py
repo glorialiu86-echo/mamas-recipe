@@ -1,6 +1,7 @@
 import json
 import re
 import secrets
+import time
 
 from django.contrib import messages
 from django.contrib.auth import login
@@ -502,6 +503,21 @@ def guest_review(r, doc, token, signup_form=None, login_form=None):
     )
 
 
+GUEST_PREVIEW_SECONDS = 1800
+
+
+def pending_previews(r):
+    # Independent tabs share a browser session, never a document or its lifetime.
+    bindings = r.session.get("guest_preview", {})
+    now = time.time()
+    if isinstance(bindings, str):
+        # Pre-upgrade sessions had one binding. The signed token still sets expiry.
+        return {bindings: now}
+    return {
+        key: issued for key, issued in bindings.items() if now - issued <= GUEST_PREVIEW_SECONDS
+    }
+
+
 @require_http_methods(["GET", "POST"])
 @sensitive_post_parameters()
 def start(r):
@@ -525,9 +541,9 @@ def start(r):
         if not me(r):
             raise Http404
         return album_review(r, doc)
-    # Only a random binding lives in the session. The document travels in
-    # the private response and subsequent same-origin POST body, never a URL.
-    binding = r.session.setdefault("guest_preview", secrets.token_urlsafe(32))
+    # Only random identifiers and timestamps live in the session.
+    binding = secrets.token_urlsafe(32)
+    r.session["guest_preview"] = {**pending_previews(r), binding: time.time()}
     token = signing.dumps([binding, doc], salt="guest-preview", compress=True)
     return guest_review(r, doc, token)
 
@@ -536,15 +552,16 @@ def start(r):
 @require_http_methods(["GET", "POST"])
 def keep_preview(r):
     family = me(r) if r.user.is_authenticated else None
+    pending = pending_previews(r)
     if r.method == "GET":
         # Login rotates CSRF but preserves this guest session. Never return the document.
-        if family and r.session.get("guest_preview"):
+        if family and pending:
             return JsonResponse({"album": family.pk, "name": family.name})
         return JsonResponse({})
     token = r.POST.get("guest_token", "")
     try:
-        binding, doc = signing.loads(token, salt="guest-preview", max_age=1800)
-        if binding != r.session.get("guest_preview"):
+        binding, doc = signing.loads(token, salt="guest-preview", max_age=GUEST_PREVIEW_SECONDS)
+        if binding not in pending:
             raise signing.BadSignature
         if r.user.is_authenticated and not (
             family and r.POST.get("enter") == "continue" and r.POST.get("album") == str(family.pk)
@@ -560,8 +577,7 @@ def keep_preview(r):
         )
         return redirect("/start/")
     if r.user.is_authenticated:
-        r.session.pop("guest_preview")
-        return album_review(r, doc)
+        return continue_preview(r, pending, binding, doc)
     if r.POST.get("enter") == "signup":
         if community.limited("signup:" + r.writer_key, 6, 3600):
             return HttpResponse(status=429)
@@ -576,7 +592,15 @@ def keep_preview(r):
         login(r, form.get_user())
     else:
         return HttpResponse(status=400)
-    r.session.pop("guest_preview", None)
+    return continue_preview(r, pending, binding, doc)
+
+
+def continue_preview(r, pending, binding, doc):
+    del pending[binding]
+    if pending:
+        r.session["guest_preview"] = pending
+    else:
+        r.session.pop("guest_preview", None)
     return album_review(r, doc)
 
 
