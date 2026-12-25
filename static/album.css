@@ -533,3 +533,4 @@ p:has(> #id_authority){display:grid;grid-template-columns:auto minmax(0,1fr);gap
 label[for=id_authority]{grid-area:1/2;margin:0}
 label[for=id_authority] a{display:inline-block;text-decoration:underline;text-underline-offset:3px}
 #id_authority_helptext{grid-column:2;line-height:1.45}
+.photo-terms{display:inline-block;text-decoration:underline;text-underline-offset:3px}
