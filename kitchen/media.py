@@ -22,7 +22,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 from PIL import Image
 
-from .models import Portrait
+from .models import Portrait, Report
 from .templatetags.words import say as t
 
 LIMITS = {
@@ -163,6 +163,18 @@ def reserve(family, sizes, upload_id=None):
         )
 
 
+def prohibited(*digests):
+    known = {d for d in digests if d}
+    return bool(known and Report.objects.filter(prohibited_digest__in=known).exists())
+
+
+def check_bytes(*bodies):
+    if prohibited(*(hashlib.sha256(body).hexdigest() for body in bodies)):
+        raise ValidationError(
+            t("这张照片无法保存，请换一张。", "This photo cannot be saved. Choose another.")
+        )
+
+
 def fallback(family, data, warm):
     # Only private disk mode accepts a legacy multipart upload.
     if settings.PHOTO_BUCKET:
@@ -170,6 +182,7 @@ def fallback(family, data, warm):
             t("请开启浏览器脚本后重新选图", "Enable browser scripts and reselect your photo")
         )
     parts = variants(data, warm)
+    check_bytes(data, *parts.values())
     image = reserve(family, {k: len(v) for k, v in parts.items()})
     put_local(image.key, parts)
     image.state = "claimed"
@@ -182,7 +195,11 @@ def claim(family, key):
     qs = Portrait.objects.filter(
         family=family, key=key, state="ready", created__gte=timezone.now() - WINDOW
     )
-    if not key or qs.update(state="claimed") != 1:
+    if (
+        not key
+        or prohibited(qs.values_list("checksum", flat=True).first())
+        or qs.update(state="claimed") != 1
+    ):
         raise ValidationError(t("照片已失效，请重新选图", "Please reselect the expired photo"))
     return Portrait.objects.get(key=key)
 
@@ -221,6 +238,7 @@ def promote(obj, files):
             if len(body) != size:
                 raise ValueError
             validate_jpeg(body, part)
+            check_bytes(body)
             # Freeze exactly the checked staging object. A reused PUT URL can
             # never mutate a published key, including during a visibility change.
             s3().copy_object(
@@ -238,6 +256,7 @@ def promote(obj, files):
                 raise ValueError
             body = f.read()
             validate_jpeg(body, part)
+            check_bytes(body)
             parts[part] = body
         if part == "base":
             checksum = hashlib.sha256(body).hexdigest()
@@ -282,6 +301,9 @@ def upload(request):
             raise ValueError
         try:
             checksum = promote(qs.get(), request.FILES)
+        except ValidationError as exc:
+            qs.filter(state="checking").update(state="pending")
+            return JsonResponse({"error": exc.messages[0]}, status=400)
         except (ClientError, BotoCoreError, OSError, ValueError):
             # A retry must still pass every size, type and metadata check.
             qs.filter(state="checking").update(state="pending")
@@ -301,8 +323,8 @@ def upload(request):
         )
 
 
-def serve(request, photo, *, warm=False, download=False, public=False):
-    if photo is None or photo.state != "claimed":
+def serve(request, photo, *, warm=False, download=False, public=False, evidence=False):
+    if photo is None or photo.state != "claimed" or (not evidence and prohibited(photo.checksum)):
         raise Http404
     part = "warm" if warm and "warm" in photo.sizes else "base"
     if not download and request.GET.get("mask") == "1":

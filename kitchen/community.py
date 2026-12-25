@@ -17,7 +17,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import media
+from . import media, safety
 from .models import Family, Memory, Note, Page, Portrait, Report, Steward, Tribute
 from .templatetags.words import say as t
 
@@ -31,6 +31,12 @@ ADDRESS = re.compile(r"银行卡号|身份证号|home address|credit card number
 
 
 def risk(value):
+    if safety.evaluate(value)[0]:
+        return "safety"
+    return legacy_risk(value)
+
+
+def legacy_risk(value):
     normalized = unicodedata.normalize("NFKC", json.dumps(value, ensure_ascii=False))
     normalized = "".join(c for c in normalized if unicodedata.category(c) != "Cf")
     if TRAFFIC.search(normalized):
@@ -148,10 +154,19 @@ def cases(obj):
 def gate(request, obj):
     _, owner, _, data, pic = scope(obj)
     latest = cases(obj).order_by("-pk").first()
-    if latest and latest.state == "cleared":
+    payload = [owner.name, data]
+    level, _ = safety.evaluate(payload)
+    if level == safety.Decision.BLOCK or (pic and media.prohibited(pic.checksum)):
+        messages.error(request, safety.message())
+        return True
+    flagged = pic and (
+        pic.flagged
+        or (pic.checksum and Portrait.objects.filter(checksum=pic.checksum, flagged=True).exists())
+    )
+    if latest and latest.state == "cleared" and (not flagged or latest.reason == "image"):
         audit(latest, request, "shared")
         return False
-    issue = risk([owner.name, data])
+    issue = "safety" if level == safety.Decision.REVIEW else legacy_risk(payload)
     if (
         not issue
         and Report.objects.filter(
@@ -162,13 +177,10 @@ def gate(request, obj):
         ).exists()
     ):
         issue = "repeat"
-    if pic and (
-        pic.flagged
-        or (pic.checksum and Portrait.objects.filter(checksum=pic.checksum, flagged=True).exists())
-    ):
-        issue = "image"
-    if limited(f"publish:{owner.pk}", 12, 600):
+    if limited(f"publish:{owner.pk}", 12, 600) and not issue:
         issue = "burst"
+    if flagged:
+        issue = "image"
     if latest and latest.state in ("held", "removed", "appealed", "denied"):
         issue = latest.reason
     elif issue:
@@ -365,7 +377,7 @@ def evidence(request, pk):
     obj = target(case)
     if not obj or (case.state in ("reported", "escalated") and not public(obj)):
         raise Http404
-    return media.serve(request, scope(obj)[4])
+    return media.serve(request, scope(obj)[4], evidence=True)
 
 
 def take_down(obj):
@@ -403,6 +415,8 @@ def decide(request, pk):
     if act in ("appeal", "cancel", "share"):
         c = get(Report, pk=pk, owner__manager=request.user)
         obj = target(c)
+        if act == "appeal" and safety.denied(text, channel="appeal"):
+            return HttpResponse(safety.message(), status=400)
         if act == "appeal" and c.state in ("held", "removed") and text and obj:
             c.appeal = text
             audit(c, request, "appealed")
@@ -416,9 +430,10 @@ def decide(request, pk):
             and public(obj.page)
             and not blocked(c.owner, obj.page.book.family)
         ):
+            if cases(obj).order_by("-pk").first() != c or gate(request, obj):
+                return HttpResponse(status=409)
             obj.hidden = False
             obj.save(update_fields=["hidden"])
-            audit(c, request, "shared")
         else:
             return HttpResponse(status=409)
         return redirect("/community/")
@@ -432,15 +447,20 @@ def decide(request, pk):
     elif not live:
         audit(c, request, "obsolete")
     elif act in ("remove", "clear") and text:
+        if safety.denied(text, channel="decision"):
+            return HttpResponse(safety.message(), status=400)
         c.decision = text
         if act == "remove":
             pic = scope(obj)[4]
+            if pic and pic.checksum and request.POST.get("prohibit") == "yes":
+                c.prohibited_digest = pic.checksum
             if pic and request.POST.get("image"):
                 Portrait.objects.filter(pk=pic.pk).update(flagged=True)
             take_down(obj)
             audit(c, request, "denied" if c.state == "appealed" else "removed")
         else:
             pic = scope(obj)[4]
+            c.prohibited_digest = ""
             if pic and not public(obj):
                 Portrait.objects.filter(pk=pic.pk).update(flagged=False)
             audit(c, request, "dismissed" if public(obj) else "cleared")

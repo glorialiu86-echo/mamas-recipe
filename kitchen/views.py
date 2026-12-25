@@ -35,6 +35,7 @@ from . import (
     places,
     practice,
     protocol,
+    safety,
     translations,
     vocabulary,
 )
@@ -239,6 +240,8 @@ def preferences(r):
             t("最多 20 种食材，每项限 50 字。", "Enter up to 20 ingredients, 50 characters each."),
         )
         return redirect(family.get_absolute_url() + "#preferences")
+    if safety.denied(choices, channel="preferences"):
+        return HttpResponse(safety.message(), status=400)
     family.muted_ingredients = choices
     family.save(update_fields=["muted_ingredients"])
     return redirect("/")
@@ -453,6 +456,9 @@ def start(r):
         doc = intake.unpack(intake.read_input(r))
     except (ValueError, KeyError, TypeError, ValidationError, RecursionError) as error:
         return import_problem(r, context, error)
+    if safety.denied(doc, channel="guest"):
+        messages.error(r, safety.message())
+        return render(r, "start.html", context)
     if ingredients.assess(doc) == ingredients.Rule.REJECT:
         messages.error(r, ingredients.notice(ingredients.Rule.REJECT))
         return render(r, "start.html", context)
@@ -706,8 +712,12 @@ def edit(r, pk=None, fork=None, proposal=None):
             if asynchronous:
                 return JsonResponse({"expired": True}, status=400)
             return import_problem(r, context, error)
-        if ingredients.assess(doc) == ingredients.Rule.REJECT:
+        error = ""
+        if safety.denied(doc, channel="import"):
+            error = safety.message()
+        elif ingredients.assess(doc) == ingredients.Rule.REJECT:
             error = ingredients.notice(ingredients.Rule.REJECT)
+        if error:
             if asynchronous:
                 return JsonResponse({"error": error}, status=400)
             messages.error(r, error)
@@ -725,6 +735,11 @@ def edit(r, pk=None, fork=None, proposal=None):
             doc["highlights"] = chosen
         doc["pride"] = d["pride"]
         form.apply_tags(doc)
+        if safety.denied([d["pride"], doc.get("relation"), doc.get("festivals")], channel="review"):
+            if asynchronous:
+                return JsonResponse({"error": safety.message()}, status=400)
+            form.add_error(None, safety.message())
+            return review_document(r, {**context, "form": form}, doc, base)
         submitted_values = save_fingerprint(r, submission, d)
     else:
         form = Recipe(r.POST, r.FILES, initial=data) if r.method == "POST" else Recipe(initial=data)
@@ -732,6 +747,9 @@ def edit(r, pk=None, fork=None, proposal=None):
             return render(r, "edit.html", {**context, "form": form})
         d = form.cleaned_data
         doc = form.document()
+        if safety.denied(doc, channel="manual"):
+            form.add_error(None, safety.message())
+            return render(r, "edit.html", {**context, "form": form})
         if ingredients.assess(doc) == ingredients.Rule.REJECT:
             form.add_error(None, ingredients.notice(ingredients.Rule.REJECT))
             return render(r, "edit.html", {**context, "form": form})
@@ -874,6 +892,9 @@ def action(r, pk, v):
                 ):
                     messages.error(r, ingredients.notice(rule))
                     return redirect(p)
+                if safety.denied([p.doc, p.translations, p.credits], channel="publish"):
+                    messages.error(r, safety.message())
+                    return redirect(p)
                 p.save(update_fields=["doc", "translations"])
                 cover = None
                 if "cover_release" in r.POST:
@@ -993,6 +1014,9 @@ def action(r, pk, v):
                 + practice.prompt(p)
             )
         else:
+            if safety.denied([values, items], channel="practice_import"):
+                messages.error(r, safety.message())
+                return redirect(p)
             form = Reply(initial=values)
             form.diffs = practice.formset(p.doc, initial=items)
             form.preview = True
@@ -1013,6 +1037,12 @@ def action(r, pk, v):
             return detail(r, pk, v, form)
         d = form.cleaned_data
         details = practice.collect(form)
+        if safety.denied(
+            [details, d["result"], d["changes"], d["city"], d["region"], d["country"]],
+            channel="note",
+        ):
+            form.add_error(None, safety.message())
+            return detail(r, pk, v, form)
         rule = ingredients.assess({"ingredients": details.get("items", [])})
         if rule >= ingredients.Rule.PRIVATE:
             form.add_error(
@@ -1216,6 +1246,9 @@ def edit_languages(r, page, *, story=False):
                 updated = translations.validate_lines(raw, source, original, page.translations)
             else:
                 raise ValueError
+            if not remove and safety.denied(updated, channel="translation"):
+                messages.error(r, safety.message())
+                return editor()
             if not story and not remove:
                 rule = ingredients.assess(page.doc, updated)
                 if rule == ingredients.Rule.REJECT or (
@@ -1233,6 +1266,9 @@ def edit_languages(r, page, *, story=False):
                     )
                     return editor()
             if not remove and (story or page.approved) and community.risk(updated):
+                if safety.evaluate(updated)[0]:
+                    messages.error(r, safety.message())
+                    return editor()
                 messages.error(
                     r,
                     t(

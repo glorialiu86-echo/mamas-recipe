@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
-from . import community
+from . import community, safety
 from .models import Correspondence, LetterReport, Page, PrivateLetter
 from .templatetags.words import say as t
 
@@ -141,6 +141,9 @@ def correspondence(request, pk):
                     t("请写下 1 到 4000 字的信。", "Write a letter of 1 to 4,000 characters."),
                     status=400,
                 )
+            if safety.denied(body, channel="mail", include_review=True):
+                messages.error(request, safety.message())
+                return redirect(thread)
             # Serialize writes and closure on the same row. No stale form can bypass consent.
             with transaction.atomic():
                 changed = scoped.filter(

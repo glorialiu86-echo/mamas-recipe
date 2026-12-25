@@ -10,7 +10,7 @@ from django.shortcuts import redirect, render
 from django.utils.translation import get_language
 from django.views.decorators.http import require_http_methods, require_safe
 
-from . import community, places, relationships, translations
+from . import community, places, relationships, safety, translations
 from .models import Confirmation, Page, Tribute
 from .templatetags.words import say as t
 
@@ -226,6 +226,8 @@ def setup(request, pk, v):
                 return HttpResponse(
                     t("分享内容已变化，请重新预览。", "Sharing changed. Preview again."), status=409
                 )
+            if community.risk([label, labels]):
+                return HttpResponse(safety.message(), status=400)
             item = get(available, pk=mid, revision=revision) if mid else None
             if (
                 existing

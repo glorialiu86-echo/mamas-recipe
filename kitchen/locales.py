@@ -390,3 +390,11 @@ Check the ingredients in the translation.|Revisa los ingredientes traducidos.|Co
 Recreations cannot use cat or dog meat.|No se admiten versiones con carne de gato o perro.|Le versioni non possono usare carne di gatto o cane.|Les essais ne peuvent pas utiliser de viande de chat ou de chien.|再現記録に猫肉・犬肉は使用できません。|Não se aceitam versões com carne de gato ou cachorro.|Keine Nachkochberichte mit Katzen- oder Hundefleisch.|재현 기록에 고양이 고기나 개고기는 사용할 수 없습니다.
 """)
 )
+
+READING.update(
+    labels("""
+This submission did not pass the community safety check. Please review it.|Revisa el contenido. No ha pasado el control de seguridad.|Controlla il contenuto. Non ha superato la verifica di sicurezza.|Ce contenu n’a pas passé le contrôle de sécurité. Veuillez le vérifier.|安全確認を通過できませんでした。内容をご確認ください。|Revise o conteúdo. Não passou na verificação de segurança.|Bitte prüfe den Beitrag. Die Sicherheitsprüfung war nicht erfolgreich.|안전 검사를 통과하지 못했어요. 내용을 확인해 주세요.
+A maintainer needs to check the context.|El equipo debe comprobar el contexto.|Il team deve verificare il contesto.|L’équipe doit vérifier le contexte.|運営が文脈を確認します。|A equipe precisa verificar o contexto.|Das Team prüft den Kontext.|운영진이 맥락을 확인해야 합니다.
+This photo cannot be saved. Choose another.|No se puede guardar esta foto. Elige otra.|Questa foto non può essere salvata. Scegline un’altra.|Impossible d’enregistrer cette photo. Choisissez-en une autre.|この写真は保存できません。別の写真を選んでください。|Não é possível salvar esta foto. Escolha outra.|Dieses Foto kann nicht gespeichert werden. Wähle ein anderes.|이 사진은 저장할 수 없습니다. 다른 사진을 선택해 주세요.
+""")
+)

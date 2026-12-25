@@ -27,6 +27,10 @@ class NoteAdmin(admin.ModelAdmin):
     list_display = ("id", "family", "page_id", "kind", "hidden")
     fields = ("hidden",)
 
+    def get_readonly_fields(self, request, obj=None):
+        # Restoring a hidden note must use the case and author's re-share flow.
+        return ("hidden",) if obj and obj.hidden else ()
+
 
 @admin.register(Report)
 class ReportAdmin(admin.ModelAdmin):

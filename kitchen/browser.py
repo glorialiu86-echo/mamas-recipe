@@ -2441,3 +2441,65 @@ class IngredientFlow(StaticLiveServerTestCase):
             expect(a.locator("[value=withdraw]")).to_be_visible()
             self.assertFalse(errors)
             browser.close()
+
+
+class SafetyJourney(StaticLiveServerTestCase):
+    def test_hold_appeal_and_publish(self):
+        from unittest.mock import patch
+
+        from django.contrib.auth.models import User
+
+        from .test_safety import DENY, WAIT, simulated
+
+        cache.clear()
+        errors = []
+        base = self.live_server_url
+        self.client.force_login(
+            User.objects.create(username="reviewer", is_superuser=True, is_staff=True)
+        )
+        with sync_playwright() as pw, patch("kitchen.safety.evaluate", side_effect=simulated):
+            browser = pw.chromium.launch()
+            a = household(browser, base, errors, "author", "zh-CN", 375)
+            reviewer = browser.new_page(locale="zh-CN", viewport={"width": 375, "height": 850})
+            reviewer.context.add_cookies(
+                [{"name": k, "value": v.value, "url": base} for k, v in self.client.cookies.items()]
+            )
+            visitor = browser.new_page(locale="zh-CN")
+            doc = dict(
+                title="TEST",
+                language="zh",
+                country="CN",
+                region="浙江",
+                cook="TEST",
+                ingredients=["面粉"],
+            )
+            a.fill("#raw", json.dumps(dict(recipe={**doc, "steps": [DENY]})))
+            a.click("button[name=import]")
+            expect(a.get_by_text("这段内容未通过社区安全检查", exact=False)).to_be_visible()
+            expect(a.locator("#save")).to_have_count(0)
+            a.fill("#raw", json.dumps(dict(recipe=doc)))
+            a.click("button[name=import]")
+            a.fill("#id_pride", WAIT)
+            a.locator("#save > button").last.click()
+            expect(a.locator("#release")).to_be_visible()
+            url = a.url
+            a.check("[name=consent]")
+            a.click("[value=publish]")
+            expect(a.get_by_text("这条还没公开", exact=False)).to_be_visible()
+            self.assertEqual(visitor.goto(url).status, 404)
+            a.goto(base + "/community/")
+            a.fill("textarea[name=text]", "TEST context")
+            a.click("[value=appeal]")
+            reviewer.goto(base + "/community/")
+            expect(reviewer.get_by_text("TEST context")).to_be_visible()
+            reviewer.fill("textarea[name=text]", "TEST checked")
+            reviewer.click("[value=clear]")
+            self.assertEqual(visitor.goto(url).status, 404)
+            a.goto(url)
+            a.check("[name=consent]")
+            a.click("[value=publish]")
+            a.click(".party-close")
+            expect(a.locator("[value=withdraw]")).to_be_visible()
+            self.assertEqual(visitor.goto(url).status, 200)
+            self.assertFalse(errors)
+            browser.close()
