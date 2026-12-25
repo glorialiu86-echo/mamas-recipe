@@ -9,7 +9,7 @@ import tarfile
 import tempfile
 from pathlib import Path
 
-from portable import pieces, restore, verify
+from portable import pieces, restore, snapshot_option, verify
 
 
 def stream(package, output):
@@ -89,7 +89,7 @@ def unpack(source, package):
                 shutil.copyfileobj(data, target)
 
 
-def recover(identity, encrypted, target):
+def recover(identity, encrypted, target, *, snapshot=None):
     """Use a protected offline volume. Never publish partially decrypted output."""
     if target.exists() or target.is_symlink():
         raise FileExistsError(target)
@@ -107,7 +107,7 @@ def recover(identity, encrypted, target):
                     pass
             if decoder.wait():
                 raise RuntimeError("Decryption failed")
-        restore(package, target)
+        restore(package, target, snapshot=snapshot)
 
 
 if __name__ == "__main__":
@@ -117,9 +117,9 @@ if __name__ == "__main__":
         stream(Path(args[1]), sys.stdout.buffer)
     elif len(args) >= 4 and args[0] == "seal":
         seal(Path(args[1]), Path(args[2]), args[3:])
-    elif len(args) == 4 and args[0] == "recover":
-        recover(*map(Path, args[1:]))
+    elif len(args) >= 4 and args[0] == "recover":
+        recover(*map(Path, args[1:4]), snapshot=snapshot_option(args[4:]))
     else:
         raise SystemExit(
-            "Usage: offsite.py stream PACKAGE | seal RECIPIENTS NEW_ARCHIVE COMMAND ... | recover IDENTITY ARCHIVE NEW_DIRECTORY"
+            "Usage: offsite.py stream PACKAGE | seal RECIPIENTS NEW_ARCHIVE COMMAND ... | recover IDENTITY ARCHIVE NEW_DIRECTORY [--snapshot DATABASE TRUSTED_SHA256]"
         )
