@@ -304,3 +304,62 @@ class CoverFlow(StaticLiveServerTestCase):
             ["mask" in item.sizes for item in Portrait.objects.order_by("pk")],
             [False, False, False, True],
         )
+
+    def test_decoded_photo_before_cover_script(self):
+        import io
+
+        from PIL import Image
+
+        photo = io.BytesIO()
+        Image.new("RGB", (480, 320), "brown").save(photo, "JPEG")
+        sample = dict(name="sample.jpg", mimeType="image/jpeg", buffer=photo.getvalue())
+        raw = (Path(__file__).parent / "fixtures/direct.txt").read_text()
+        with sync_playwright() as pw:
+            for engine in (pw.chromium, pw.webkit):
+                with self.subTest(engine=engine.name):
+                    browser = engine.launch()
+                    p = browser.new_page(is_mobile=True, viewport={"width": 375, "height": 810})
+                    p.context.add_cookies(
+                        [
+                            dict(
+                                name="sessionid",
+                                value=self.client.cookies["sessionid"].value,
+                                url=self.live_server_url,
+                            )
+                        ]
+                    )
+                    p.route(
+                        "**/static/cover.js",
+                        lambda route: route.fulfill(content_type="application/javascript", body=""),
+                    )
+                    workers = []
+
+                    def worker(route):
+                        workers.append(route.request.url)
+                        route.fulfill(
+                            content_type="application/javascript",
+                            body="""onmessage=()=>{
+                            const mask=new Uint8ClampedArray(192*192);
+                            for(let i=0;i<mask.length;i++)if(i%192<90)mask[i]=255;
+                            postMessage(mask);
+                        }""",
+                        )
+
+                    p.route("**/seg/worker.js", worker)
+                    p.goto(self.live_server_url + "/record/")
+                    p.fill("#raw", raw)
+                    p.click("[name=import]")
+                    p.set_input_files("#id_image", sample)
+                    expect(p.locator(".upload-preview")).to_be_visible()
+                    self.assertFalse(workers)
+                    p.add_script_tag(url="/static/cover.js?late")
+                    expect(p.locator("#cover-preview.layered")).to_be_visible(timeout=2500)
+                    self.assertEqual(len(workers), 1)
+                    p.check("#id_permission")
+                    p.set_input_files("#id_image", [])
+                    expect(p.locator("#cover-options")).to_be_hidden()
+                    expect(p.locator("#id_permission")).not_to_be_checked()
+                    p.set_input_files("#id_image", sample)
+                    expect(p.locator("#cover-preview.layered")).to_be_visible()
+                    self.assertEqual(len(workers), 2)
+                    browser.close()
