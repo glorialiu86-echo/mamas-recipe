@@ -288,7 +288,7 @@ nav .record:hover {background:var(--flare)}
 .caption>a {flex-shrink:0;text-wrap:balance}
 
 .holiday h2,.interview-intro h1 {transform:rotate(-2deg);text-shadow:2px 2px var(--flare)}
-nav .login-link {white-space:nowrap}
+nav .login-link {white-space:nowrap;flex:none}
 @media(max-width:760px) {
   nav {gap:5px}
   nav .logo {width:min(52vw,228px)}

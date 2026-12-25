@@ -437,7 +437,7 @@ async function copyPrompt(){
   try {
     await navigator.clipboard.writeText(prompt.value);
     const sameChat=["export-text","repair-text"].includes(prompt.id);
-    this.textContent=sameChat ? local("已复制 · 贴回原对话","Copied · paste in the same chat") :
+    this.textContent=sameChat ? document.body.dataset.sameChat :
       document.body.dataset.copied || local("已复制 · 贴到新对话","Copied · paste into a new chat");
   } catch {
     prompt.closest("details").open=true;

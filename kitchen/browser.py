@@ -2632,3 +2632,81 @@ class MobileProvenance(StaticLiveServerTestCase):
                     p.click("#save")
                     expect(p.locator("#poster")).to_be_visible()
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+
+
+class MobileInterviewLanguage(StaticLiveServerTestCase):
+    def test_new_chat_same_chat_and_correction(self):
+        from pathlib import Path
+
+        from .locales import READING
+
+        cache.clear()
+        sample = (Path(__file__).parent / "fixtures/chatgpt-split-draft.txt").read_text()
+        with sync_playwright() as tool:
+            for engine, code in [(tool.chromium, "es"), (tool.webkit, "ja"), (tool.chromium, "fr")]:
+                with engine.launch() as browser:
+                    p = browser.new_page(
+                        locale=code,
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport={"width": 360, "height": 800},
+                    )
+                    p.set_default_timeout(4500)
+                    clipboard = engine.name == "chromium"
+                    if clipboard:
+                        p.context.grant_permissions(["clipboard-read", "clipboard-write"])
+                    else:
+                        p.add_init_script(
+                            "Object.defineProperty(navigator,'clipboard',{value:undefined})"
+                        )
+                    p.goto(self.live_server_url + "/start/")
+                    self.assertTrue(
+                        p.locator(".login-link").evaluate("el=>el.scrollWidth<=el.clientWidth")
+                    )
+                    p.tap(".guide summary")
+                    first = p.locator(".question blockquote:visible").inner_text()
+                    p.tap(".question .draw")
+                    expect(p.locator(".question blockquote:visible")).not_to_have_text(first)
+                    p.tap(".guide summary")
+                    for kind in ("interview", "export", "repair"):
+                        if kind == "repair":
+                            p.fill("#raw", "TEST_PRIVATE_INPUT")
+                            p.tap("[name=import]")
+                        btn = p.locator(f'[data-copy-prompt="{kind}-text"]')
+                        field = p.locator(f"#{kind}-text")
+                        expected = field.input_value()
+                        self.assertNotIn("TEST_PRIVATE_INPUT", expected)
+                        if kind == "interview":
+                            self.assertIn(READING["Organize recipe"][code], expected)
+                        else:
+                            self.assertIn("$schema", expected)
+                        btn.tap()
+                        if clipboard:
+                            message = (
+                                "Copied · paste into a new chat"
+                                if kind == "interview"
+                                else "Copied · paste in the same chat"
+                            )
+                            expect(btn).to_have_text(READING[message][code])
+                            self.assertEqual(p.evaluate("navigator.clipboard.readText()"), expected)
+                        else:
+                            expect(field).to_be_visible()
+                            self.assertEqual(
+                                field.evaluate(
+                                    "el => el.value.substring(el.selectionStart, el.selectionEnd)"
+                                ),
+                                expected,
+                            )
+                            expect(btn).to_have_text(READING["Selected · copy now"][code])
+                        self.assertTrue(
+                            p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                        )
+                    p.fill("#raw", sample)
+                    p.tap("[name=import]")
+                    expect(p.locator("h1")).to_have_text("回家小碗")
+                    expect(p.locator("#keep")).to_contain_text(
+                        READING["Want to keep this page?"][code]
+                    )
+                    expect(p.locator("#id_pride")).to_have_count(0)
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+        self.assertFalse(Page.objects.exists())

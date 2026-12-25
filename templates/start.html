@@ -2,7 +2,7 @@
 <article class="narrow journal">
 {% include "repair.html" %}
 <div class="interview-intro"><div>
-<h1>{% if parent %}{% say "换我家来做！" "Our family’s version" %}{% elif branch %}{% say "一起改一改" "Adapt their suggestion" %}{% elif prev %}{% say "又问到了一点？" "Learned a little more?" %}{% else %}{% say "春节，采访妈妈！" "Interview Mum this Lunar New Year!" %}{% endif %}</h1>
+<h1>{% if parent %}{% say "换我家来做！" "Our family’s version" %}{% elif branch %}{% say "一起改一改" "Adapt their suggestion" %}{% elif prev %}{% say "又问到了一点？" "Learned a little more?" %}{% else %}{% say "春节，采访妈妈！" "Interview Mum this Lunar New Year" %}{% endif %}</h1>
 {% if parent or branch %}{% include "adapted.html" %}{% elif not prev %}<p>{% say "「妈，今天不洗碗，改当您的随身记者，行吗？」" "“Mum, can I be your reporter instead of doing the dishes?”" %}</p>{% endif %}
 </div><span class="youjiang" aria-hidden="true"></span></div>
 {% if not prev and not parent %}<details class="guide"><summary>{% say "第一句问什么？" "What should I ask first?" %}</summary>
@@ -17,7 +17,7 @@
 <dl class="facts">{% for label,value in previous_facts %}<dt>{{ label }}</dt><dd dir="auto">{{ value|linebreaksbr }}</dd>{% endfor %}</dl>
 <p>{% say "请先问过家人。只复制上面的配方记录和采访指令，不含相册、宣言、来信或译文。粘贴到外部 AI 前，请再核对署名与地域。" "Ask your family first. Only the notes above and interview instructions are copied. Photos, memories, pride, letters and translations stay out. Check names and locations before pasting into another service." %}</p>
 <button type="button" data-copy-prompt="follow-text">{% say "复制旧记录和采访指令" "Copy notes and interview instructions" %}</button>
-<details><summary>{% say "查看完整指令" "Read the full prompt" %}</summary><textarea id="follow-text" readonly rows="10" aria-label="Interview">{{ follow_prompt }}</textarea></details>
+<details><summary>{% say "查看完整指令" "Read the full prompt" %}</summary><textarea id="follow-text" readonly rows="10" aria-label="{% say '开始采访' 'Start interview' %}">{{ follow_prompt }}</textarea></details>
 </details>
 </section>
 {% endif %}{% endif %}
@@ -25,12 +25,12 @@
 <section class="paper prompt-card">
 <button type="button" id="interview-copy" data-copy-prompt="interview-text">01　{% say "开始采访" "Start interview" %} {% include "icon.html" with name="copy" only %}</button>
 <details id="instructions"><summary>{% say "查看" "Read" %}</summary>
-<textarea id="interview-text" readonly rows="10" aria-label="Interview">{{ prompt }}</textarea></details>
+<textarea id="interview-text" readonly rows="10" aria-label="{% say '开始采访' 'Start interview' %}">{{ prompt }}</textarea></details>
 <p>{% if parent %}{% say "带上原做法，去新对话聊聊我家改了哪一步。" "Take the original method into a new chat. What did your family change?" %}{% else %}{% say "复制到 AI 新对话，先问家人愿不愿意。" "Paste into a new AI chat. Ask your family first." %}{% endif %}</p>
 {% if previous_facts %}</section></details><section class="paper prompt-card">{% else %}<hr>{% endif %}
 <button type="button" id="export-copy" data-copy-prompt="export-text">02　{% say "整理菜谱" "Organize recipe" %} {% include "icon.html" with name="copy" only %}</button>
 <details><summary>{% say "查看" "Read" %}</summary>
-<textarea id="export-text" readonly rows="10" aria-label="Export">{{ export_prompt }}</textarea></details>
+<textarea id="export-text" readonly rows="10" aria-label="{% say '整理菜谱' 'Organize recipe' %}">{{ export_prompt }}</textarea></details>
 <p>{% say "贴回原对话，没聊完也能先存草稿。" "Paste into the same chat. You can save a draft anytime." %}</p>
 </section>
 <section class="paper import-card">

@@ -11,6 +11,7 @@ from jsonschema import ValidationError
 
 from . import measures, places, protocol
 from .forms import fields, initial
+from .locales import LANGUAGES, READING
 from .templatetags.words import language_name
 from .templatetags.words import say as t
 
@@ -37,7 +38,23 @@ def instructions(r):
             encoding="utf-8-sig"
         )
 
-    return dict(prompt=read("interview"), export_prompt=read("export"))
+    prompt, export = read("interview"), read("export")
+    # Only use static locale data. The chat UI locale says nothing about the cook.
+    lang = r.LANGUAGE_CODE
+    if lang in READING["Organize recipe"]:
+        name = dict(LANGUAGES)[lang]
+        opening = READING["Interview me in my selected language."][lang]
+        prompt = opening + "\n\n" + prompt.replace(
+            "Speak my language.",
+            f"Use {name} ({lang}) from your first question unless I request another language. "
+            "Preserve the cook’s own words in their original language.",
+        ).replace("“Organize recipe”", "“" + READING["Organize recipe"][lang] + "”")
+        export = (
+            f"If clarification is necessary, ask in {name} ({lang}). "
+            "This preference is not evidence of the cook’s language or location. "
+            "Do not translate the recipe or change protocol keys.\n\n" + export
+        )
+    return dict(prompt=prompt, export_prompt=export)
 
 
 def feedback(r, context, error):

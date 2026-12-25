@@ -1,0 +1,1 @@
+{"format":"mama/1","recipe":{"title":"拌黄瓜","cook":"外婆","language":"zh","ingredients":[{"name":"黄瓜","amount":"","unit":""},{"name":"盐","amount":"","unit":"","original":"两根手指捏一撮"}]}}
