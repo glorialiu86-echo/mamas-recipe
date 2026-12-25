@@ -58,8 +58,13 @@ def instructions(r):
         # A fresh interview can return in any browser. Never copy a draft path or query.
         link = r.build_absolute_uri("/start/#export-copy")
         reminder = t(
-            "只有在提醒我整理菜谱时，才单独一行给我下面的回程链接，方便我复制第二条指令。不要访问链接、添加参数或把它写进菜谱。现在仍然只问家人是否同意。",
-            "Only when reminding me to organize the recipe, show this return link on its own line so I can copy the second instruction. Do not open it, add parameters or include it in the recipe. For now ask only about consent.",
+            "收工或想存草稿时，只提醒我「还没保存。切回原网页点 02 整理菜谱，把指令贴回这里。导入后亲自确认保存。」"
+            "再说「原网页关了？复制下面的地址到浏览器。」把以下地址原样放在纯文本代码块里，不做超链接，不搜索、不访问、不写进菜谱。现在只问家人是否同意。",
+            "When I pause or ask to save a draft, only tell me in my language: “Not saved yet. "
+            "Switch back to the original page, tap 02 and paste the instructions here. "
+            "Confirm saving on the site after import. Closed the page? Copy this address into your browser.” "
+            "Then put this exact address in a plain text code block, never a hyperlink. "
+            "Do not search, open it or include it in the recipe. For now ask only about consent.",
         )
         prompt += f"\n{reminder}\n{link}"
     return dict(prompt=prompt, export_prompt=export)

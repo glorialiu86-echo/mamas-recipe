@@ -32,7 +32,12 @@ class GuestPreview(TestCase):
             def check(client, path):
                 context = client.get(path + "?invitation=SECRET", **options).context
                 link = "https://example.org/start/#export-copy"
-                self.assertIn(link, context["prompt"])
+                self.assertEqual(context["prompt"].splitlines()[-1], link)
+                self.assertIn("Not saved yet", context["prompt"])
+                self.assertIn("plain text code block", context["prompt"])
+                chinese = client.get(path, HTTP_ACCEPT_LANGUAGE="zh-CN", **options).context["prompt"]
+                self.assertIn("还没保存", chinese)
+                self.assertIn("纯文本代码块", chinese)
                 self.assertNotIn("SECRET", context["prompt"])
                 self.assertNotIn(link, context["export_prompt"])
                 self.assertNotIn("$schema", context["prompt"])
