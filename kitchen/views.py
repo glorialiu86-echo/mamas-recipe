@@ -22,7 +22,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from jsonschema import ValidationError
 
 from . import community, discovery, intake, mail, media, memories, protocol, translations
-from .forms import Recipe, Reply, Review, Signup, initial, warm_print
+from .forms import Recipe, Reply, Review, Signup, initial, tag_values, warm_print
 from .models import Book, Family, Note, Page, Tribute
 from .templatetags.words import say as t
 
@@ -385,7 +385,7 @@ def keep_preview(r):
             doc=doc,
             entries=memories.extract(doc.copy()),
             gaps=intake.missing(doc),
-            form=Review(),
+            form=Review(initial=tag_values(doc)),
             token=intake.seal(r, doc, 0, path="/record/"),
             resume=True,
         ),
@@ -424,6 +424,8 @@ def saved_page(page, asynchronous):
 
 def review_document(r, context, doc, base):
     compare = context["prev"] or context["parent"]
+    if not context["form"].is_bound:
+        context["form"].initial.update(tag_values(doc))
     if context["branch"]:
         base = [base, context["source"].pk]
     return render(
@@ -453,6 +455,8 @@ def save_fingerprint(r, submission, data):
                 data["warm"],
                 data["remove"],
                 r.POST.get("photo_key", ""),
+                data["relation"],
+                data["festivals"],
             ]
         ),
         algorithm="sha256",
@@ -511,7 +515,16 @@ def edit(r, pk=None, fork=None, proposal=None):
     source = branch.proposal if branch else parent or prev
     data = initial(source.doc) if source else {"language": r.LANGUAGE_CODE}
     if parent:
-        data.update(cook="", language="", country="", region="", city="", no_region=False)
+        data.update(
+            relation="",
+            festivals="",
+            cook="",
+            language="",
+            country="",
+            region="",
+            city="",
+            no_region=False,
+        )
     if parent and community.blocked(family, parent.book.family):
         raise Http404
     if branch and community.blocked(family, branch.family):
@@ -526,6 +539,9 @@ def edit(r, pk=None, fork=None, proposal=None):
         method = {k: source.doc[k] for k in (*intake.METHOD_FIELDS, "language")}
         identity = {k: prev.doc[k] for k in ("cook", "country", "region", "city", "no_region")}
         proposal_doc = dict(**method, **identity, pride="", story="")
+        for tag in ("relation", "festivals"):
+            if tag in prev.doc:
+                proposal_doc[tag] = prev.doc[tag]
         data = initial(proposal_doc)
     data.update(pride="", story="")
     data.update(base=prev.number if prev else 0, warm=prev.warm if prev else True)
@@ -576,6 +592,7 @@ def edit(r, pk=None, fork=None, proposal=None):
             return review_document(r, context, doc, base)
         d = form.cleaned_data
         doc["pride"] = d["pride"]
+        form.apply_tags(doc)
         submitted_values = save_fingerprint(r, submission, d)
     else:
         form = Recipe(r.POST if r.method == "POST" else None, r.FILES, initial=data)
@@ -909,6 +926,14 @@ def languages(r, pk, v):
             page.translations = updated
             page.save(update_fields=["translations"])
             return redirect(page)
+        except translations.MissingEnglish:
+            messages.error(
+                r,
+                t(
+                    "缺少英语。请让 AI 加上英文译文，再贴回完整回复。",
+                    "Please ask your AI to include English and paste the full reply again.",
+                ),
+            )
         except (ValueError, RecursionError):
             messages.error(
                 r,

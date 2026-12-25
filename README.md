@@ -62,14 +62,16 @@ python ops/smoke.py
 ruff check album kitchen ops
 ```
 
-Browser tests use throwaway households and a simulated provider. The smoke test creates a temporary database, verifies a backup restore, then runs Gunicorn on loopback with production settings and a simulated TLS proxy header.
+Browser tests use throwaway households and simulated AI replies. The smoke test creates a temporary database, verifies a backup restore, then runs Gunicorn on loopback with production settings and a simulated TLS proxy header.
 
 - [Ordinary chat trials and guest previews](docs/chat-trials.md)
 - [Protocol and content permissions](docs/protocol.md) · [External interview skill](static/SKILL.md)
 - [Deployment and recovery](docs/operations.md)
 - [MIT license for software](LICENSE). Family content stays outside the repository. Never commit photos, notes, secrets or production data.
 
-The editor supports Chinese and English. Core browsing labels also support Spanish, Italian, French, Japanese, Portuguese, German and Korean. Other labels fall back to English. Public pages prefer a family-reviewed translation in the visitor’s language, then use an installed browser translator if available. Otherwise they show the original. BYOK is optional and requires a browser-accessible HTTPS chat completions provider. The browser asks before sending interview notes to that provider. Keys are never needed for recording by hand.
+The editor supports Chinese and English. Core browsing labels also support Spanish, Italian, French, Japanese, Portuguese, German and Korean. Other labels fall back to English. Public pages prefer a family-reviewed translation in the visitor’s language, then use an installed browser translator if available. Otherwise they show the original. Families choose languages and copy a prompt to their own chat. Paste the reply or upload its text file and review each line. Translation submissions include English unless the original is English. Other languages are optional. No provider credentials or direct model requests are involved.
+
+[Explore family dishes](/docs/search.md) at `/search/`. SQLite with FTS5 is required.
 
 ## Contribute
 

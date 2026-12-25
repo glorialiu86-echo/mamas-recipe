@@ -367,3 +367,37 @@ nav .login-link {white-space:nowrap}
 #copy-prompt {margin-top:12px}
 #review li {margin-bottom:16px;white-space:pre-line}
 #review small {font-size:16px;color:var(--ink)}
+
+/* Explore */
+.explore {max-width:700px;margin:18px auto 12px}
+#explore {display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:start}
+.find-bar {grid-column:1/-1;display:flex;background:var(--paper);border:var(--frame);border-radius:18px;box-shadow:var(--lift);overflow:hidden;align-items:center;padding:4px}
+.find-bar label {flex:1;min-width:0}
+#explore .find-bar input[type=search] {appearance:none;border:0;margin:0;background:transparent;border-radius:12px;font-size:18px}
+.find-bar button {min-width:52px;padding:10px;box-shadow:none}
+.refine {grid-column:1/-1;grid-row:2;min-width:0;border:0;padding:0}
+.refine summary,.dice,.reset-search {min-height:44px;display:inline-flex;gap:7px;align-items:center}
+.refine summary {width:fit-content}
+.refine summary::-webkit-details-marker {display:none}
+.refine[open] summary,.tag-links a {color:var(--rust);text-decoration:underline;text-underline-offset:4px}
+.filters {margin:12px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.filters label {font-weight:700;font-size:14px}
+#explore .filters input {margin:2px 0;padding:8px 11px;min-height:44px}
+.refine>button {display:flex;margin-left:auto}
+.dice,.roll .dice {background:var(--cream);color:var(--ink);padding:7px 12px;box-shadow:1px 2px var(--ink)}
+.dice {grid-column:3;grid-row:2;z-index:1}
+.dice:hover {background:var(--flare)}
+.reset-search {min-width:44px;justify-content:center;grid-column:2;grid-row:2;z-index:1}
+.roll {text-align:center;margin-top:26px}
+.tag-links {display:flex;flex-wrap:wrap;gap:6px 14px;font-size:15px}
+@media(max-width:375px) {
+  html:not(:lang(zh)) #explore .dice span {display:none}
+}
+@media(max-width:450px) {
+  nav {gap:2px}
+  nav .nav-icon,nav form[action="/language/"] {min-width:38px;width:38px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .dice:hover svg {transform:rotate(25deg)}
+  .dice svg {transition:transform .18s}
+}

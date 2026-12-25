@@ -1,0 +1,222 @@
+"""Small multilingual public catalog. Match fields on one and the same public revision."""
+
+import random
+import re
+from functools import lru_cache
+
+from django.core.paginator import Paginator
+from django.db.models import F, Q
+from django.db.models.expressions import RawSQL
+from django.http import HttpResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_safe
+
+from . import catalog, community, translations
+from . import vocabulary as vocab
+from .models import Page, SearchTag
+from .templatetags.words import say as t
+
+FIELDS = ("q", "title", "ingredient", "festival", "country", "region", "family", "relation", "cook")
+MAX_TERMS = 12
+GROUPS = {
+    "title": vocab.DISHES + vocab.FOODS,
+    "ingredient": vocab.FOODS,
+    "region": vocab.REGIONS,
+    "festival": vocab.FESTIVALS,
+    "relation": vocab.RELATIONS,
+}
+
+
+@lru_cache(maxsize=1)
+def aliases():
+    result = {}
+    for kind, groups in GROUPS.items():
+        for group in groups:
+            for word in group:
+                result.setdefault(word, {})[kind] = group
+    for code, names in vocab.country_names().items():
+        for name in names:
+            result.setdefault(name, {}).setdefault("country", set()).add(code.lower())
+    return result
+
+
+def parts(kind, text):
+    # A phrase such as "new york" or "spring onion" is one concept.
+    for value in vocab.split_tags(text):
+        words = vocab.normalize(value).split()
+        while words:
+            length = 1
+            for n in range(min(len(words), 6), 1, -1):
+                entry = aliases().get(" ".join(words[:n]))
+                if entry and (kind == "q" or kind in entry):
+                    length = n
+                    break
+            yield " ".join(words[:length])
+            del words[:length]
+
+
+def contains(words, *, whole=False):
+    # Parameterized, quoted phrases only. User input is normalized before
+    # building FTS syntax and cannot supply operators or field names.
+    def phrase(word):
+        text = catalog.tokens(word)
+        if whole and re.fullmatch("[a-z ]+", word):
+            text = "gap " + text + " gap"
+        return '"' + text + '"'
+
+    query = " OR ".join(phrase(w) for w in sorted(set(words)) if w)
+    return Q(pk__in=RawSQL("SELECT rowid FROM kitchen_fts WHERE kitchen_fts MATCH %s", (query,)))
+
+
+def match(kind, word):
+    lookup = aliases().get(word, {})
+    where = Q(pk__in=[])
+    if kind != "country":
+        literal = contains([word])
+        where |= (literal & ~Q(kind="country")) if kind == "q" else (literal & Q(kind=kind))
+    for field, group in lookup.items():
+        if kind not in ("q", field):
+            continue
+        if field == "country":
+            where |= Q(kind="country", value__in=group)
+        elif field == "relation":
+            where |= Q(kind=field, value__in=group)
+        else:
+            where |= Q(kind=field) & contains(group, whole=True)
+    if kind == "country" and "country" not in lookup:
+        codes = [
+            code.lower()
+            for code, names in vocab.country_names().items()
+            if any(word in name for name in names)
+        ]
+        where |= Q(kind="country", value__in=codes)
+    return where
+
+
+def close(a, b):
+    """One insertion, deletion, substitution or transposition."""
+    if abs(len(a) - len(b)) > 1:
+        return False
+    if len(a) > len(b):
+        a, b = b, a
+    for i, c in enumerate(a):
+        if c != b[i]:
+            if len(a) < len(b):
+                return a[i:] == b[i + 1 :]
+            return a[i + 1 :] == b[i + 1 :] or (
+                a[i : i + 2] == b[i : i + 2][::-1] and a[i + 2 :] == b[i + 2 :]
+            )
+    return True
+
+
+def typo_candidate(word):
+    return 4 <= len(word) <= 45 or (len(word) == 3 and re.fullmatch(r"[一-鿿]{3}", word))
+
+
+def compounds(terms):
+    """Try adjacent known concepts such as 春节番茄鸡蛋 only after a literal miss."""
+    for kind, word in terms:
+        if kind not in ("q", "ingredient") or not re.fullmatch(r"[一-鿿]{4,24}", word):
+            yield kind, word
+            continue
+        remaining = word
+        pieces = []
+        while remaining:
+            for n in range(min(8, len(remaining)), 1, -1):
+                entry = aliases().get(remaining[:n])
+                if entry and (kind == "q" or kind in entry):
+                    pieces.append(remaining[:n])
+                    remaining = remaining[n:]
+                    break
+            else:
+                break
+        if not remaining and len(pieces) > 1:
+            yield from ((kind, part) for part in pieces)
+        else:
+            yield kind, word
+
+
+def alternatives(kind, word, visible):
+    if not typo_candidate(word):
+        return set()
+    options = {
+        s for s, fields in aliases().items() if (kind == "q" or kind in fields) and close(s, word)
+    }
+    if kind != "country":
+        # One transposition can touch two adjacent segments. At least one
+        # of the three survives, so shortlist via FTS before comparing.
+        n = len(word) // 3
+        segments = [word[:n], word[n : 2 * n], word[2 * n :]]
+        candidates = SearchTag.objects.filter(contains(segments), page__in=visible)
+        if kind != "q":
+            candidates = candidates.filter(kind=kind)
+        for value in candidates.values_list("value", flat=True).distinct()[:800]:
+            options.update(w for w in value.split() if close(w, word))
+    return sorted(options - {word})[:6]
+
+
+def results(pages, terms, fuzzy=False):
+    selected = pages
+    for kind, word in terms:
+        predicate = match(kind, word)
+        if fuzzy:
+            for alternate in alternatives(kind, word, pages):
+                predicate |= match(kind, alternate)
+        tags = SearchTag.objects.filter(predicate)
+        selected = selected.filter(pk__in=tags.values("page_id"))
+    return selected
+
+
+@require_safe
+def explore(r):
+    from .views import me
+
+    values = {k: r.GET.get(k, "").strip() for k in FIELDS}
+    if any(len(v) > 100 for v in values.values()) or sum(map(len, values.values())) > 280:
+        return HttpResponse(t("关键词太长了。", "Shorten your search."), status=400)
+    terms = list(dict.fromkeys((k, w) for k, v in values.items() if v for w in parts(k, v)))
+    if len(terms) > MAX_TERMS:
+        return HttpResponse(t("请减少关键词。", "Try fewer keywords."), status=400)
+    pages = catalog.current_pages(Page.objects.all()).exclude(
+        book__family_id__in=community.ignored(me(r))
+    )
+    matches = results(pages, terms)
+    fuzzy = False
+    if any(values.values()) and not terms:
+        matches = pages.none()
+    if terms and not matches.exists():
+        split = list(compounds(terms))
+        if split != terms and len(split) <= MAX_TERMS:
+            matches = results(pages, split)
+        if any(typo_candidate(w) for _, w in terms) and (split == terms or not matches.exists()):
+            matches = results(pages, terms, True)
+            fuzzy = True
+    matches = (
+        matches.select_related("book__family", "portrait")
+        .annotate(shared_cover=F("portrait__memory__public"))
+        .order_by("-pk")
+    )
+    paginator = Paginator(matches, 18)
+    if r.GET.get("random") and paginator.count:
+        offset = random.randrange(paginator.count)
+        chosen = matches[offset : offset + 1].first()
+        if chosen:
+            return redirect(chosen)
+    cards = paginator.get_page(r.GET.get("page"))
+    for page in cards:
+        translations.prepare(page, r)
+    query = r.GET.copy()
+    for key in list(query):
+        if key not in FIELDS or not values[key]:
+            del query[key]
+    return render(
+        r,
+        "search.html",
+        dict(
+            cards=cards,
+            filters=values,
+            advanced=any(values[k] for k in FIELDS if k != "q"),
+            query=query.urlencode(),
+            fuzzy=fuzzy and bool(cards),
+        ),
+    )

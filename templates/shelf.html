@@ -20,7 +20,7 @@
   <h1 class="sr-only">Mama’s Recipe</h1>
   {% if not cards %}{% include 'spring_hero.html' %}{% endif %}
 {% endif %}
-<button type="button" class="plain" hidden id="shelf-switch" data-target="{{ cards.0.target }}" data-device="{% say '设备机翻' 'On-device' %}" data-switch="{% say '查看译文' 'Show translation' %}">{% say "原文" "Original" %}</button>
+{% include "shelf_switch.html" %}
 <div class="snapshots">
   {% for p in cards %}
     {% include 'pride.html' %}
@@ -36,6 +36,7 @@
       </div>{% endif %}{% endif %}
     {% endfor %}
   </div>
+{% if not album and cards %}<div class="roll"><a class="btn dice" href="/search/?random=1">{% include "icon.html" with name="dice" only %} {% say "随机发现" "Surprise me" %}</a></div>{% endif %}
 {% if cards.has_other_pages %}
   <div class="row turnpage">
     {% if cards.has_previous %}<a href="?{% if album %}cook={{ request.GET.cook|urlencode }}{% else %}draw={{ draw_token }}{% endif %}&amp;page={{ cards.previous_page_number }}">← {% say "上一页" "Previous" %}</a>{% endif %}

@@ -1,5 +1,9 @@
 <svg class="icon" width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" fill="none" focusable="false" aria-hidden="true">
-{% if name == 'album' %}<path d="M4 5Q4 3 6 3H19Q20 3 20 5V20H6Q4 20 4 18ZM4 17H20M8 3V17"/><path d="M14 13s-4-2.6-3.1-4.6Q12 6 14 8.1q2-2.1 3.1.3C18 10.4 14 13 14 13Z"/>
+{% if name == 'search' %}<circle cx="10" cy="10" r="7.2"/><path d="M15.7 15.7 21 21M6.4 9q.7-2.4 3-2.9" stroke-width="2.8"/>
+{% elif name == 'clear' %}<path d="M3 10a9 9 0 1 1 2 8M3 4v6h6"/><path d="m10 10 5 5m0-5-5 5" stroke-width="2"/>
+{% elif name == 'filter' %}<path d="M3 6h6m5 0h7M3 17h10m5 0h3"/><circle cx="11.5" cy="6" r="2.5"/><circle cx="15.5" cy="17" r="2.5"/>
+{% elif name == 'dice' %}<g transform="rotate(-12 12 12)"><rect x="3" y="3" width="18" height="18" rx="5"/><path stroke-width="3.2" d="M8 8h.1M16 16h.1M12 12h.1M8 16h.1M16 8h.1"/></g>
+{% elif name == 'album' %}<path d="M4 5Q4 3 6 3H19Q20 3 20 5V20H6Q4 20 4 18ZM4 17H20M8 3V17"/><path d="M14 13s-4-2.6-3.1-4.6Q12 6 14 8.1q2-2.1 3.1.3C18 10.4 14 13 14 13Z"/>
 {% elif name == 'mail' %}<rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="m3 6 9 7 9-7"/>
 {% elif name == 'star' %}<path {% if filled %}fill="var(--caramel)"{% endif %} d="M10 4Q12 0 14 4L16 8 21 9Q24 10 21 13L18 16 18.5 20Q19 23 16 21.5L12 19 8 21.5Q5 23 5.5 20L6 16 3 13Q0 10 3 9L8 8Z"/>
 {% elif name == 'share' %}<path d="M12 15V2m-4.5 4.5L12 2l4.5 4.5M7 10H5a2 2 0 0 0-2 2v7q0 2 2 2h14q2 0 2-2v-7q0-2-2-2h-2"/>

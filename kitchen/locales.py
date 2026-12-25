@@ -166,3 +166,22 @@ Family album name (public credit)|Nombre público del álbum familiar|Nome pubbl
 My family authorized me to manage this album|Mi familia me autorizó a gestionar el álbum.|La mia famiglia mi autorizza a gestire l’album.|Ma famille m’autorise à gérer cet album.|家族の許可を得て管理します。|Minha família me autorizou a gerenciar este álbum.|Meine Familie erlaubt mir, dieses Album zu verwalten.|가족에게 앨범 관리 동의를 받았습니다.
 """)
 )
+
+READING.update(
+    labels("""
+Explore|Explorar|Esplora|Explorer|見つける|Explorar|Entdecken|탐색
+Search|Buscar|Cerca|Rechercher|検索|Buscar|Suchen|검색
+Surprise me|Al azar|A sorpresa|Au hasard|おまかせ|Surpreenda-me|Zufallsrezept|무작위 추천
+Filters|Filtros|Filtri|Filtres|絞り込み|Filtros|Filter|필터
+Clear|Borrar|Azzera|Effacer|クリア|Limpar|Zurücksetzen|초기화
+Dish, ingredient, family…|Plato, ingrediente, familia…|Piatto, ingrediente, famiglia…|Plat, ingrédient, famille…|料理名、食材、家族…|Prato, ingrediente, família…|Gericht, Zutat, Familie…|요리, 재료, 가족…
+Dish|Plato|Piatto|Plat|料理名|Prato|Gericht|요리
+Festival|Fiesta|Festività|Fête|祝祭日|Festa|Fest|명절
+Relationship|Parentesco|Parentela|Lien familial|続柄|Parentesco|Verwandtschaft|가족 관계
+Region|Región|Regione|Région|地域|Região|Region|지역
+Family|Familia|Famiglia|Famille|家族|Família|Familie|가족
+Cook|Cocinero/a|Cuoco/a|Chef|作った人|Cozinheiro/a|Koch/Köchin|요리한 분
+Showing close matches|Resultados similares|Risultati simili|Résultats proches|近い結果を表示|Resultados semelhantes|Ähnliche Treffer|비슷한 결과
+No matches. Try another word?|¿Probamos otra palabra?|Proviamo un’altra parola?|Essayer un autre mot ?|別の言葉で探しますか？|Tentar outra palavra?|Ein anderes Wort versuchen?|다른 단어로 찾아볼까요?
+""")
+)

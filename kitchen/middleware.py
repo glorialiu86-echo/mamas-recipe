@@ -32,7 +32,7 @@ def guard(get_response):
             response["Content-Security-Policy"] = (
                 f"default-src 'self'; img-src 'self' blob: data:{images}; "
                 "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; "
-                f"connect-src 'self' https:{images}"
+                f"connect-src 'self'{images}"
             )
         return response
 

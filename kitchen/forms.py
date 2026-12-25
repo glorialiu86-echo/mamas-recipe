@@ -149,7 +149,41 @@ fields = {
 }
 
 
-class Recipe(PhotoForm):
+class TaggedPhoto(PhotoForm):
+    relation = forms.CharField(required=False, max_length=50)
+    festivals = forms.CharField(required=False, max_length=420)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["relation"].label = t("大厨是我的…", "The cook is my…")
+        self.fields["festivals"].label = t(
+            "节日 · 多个用逗号隔开", "Festivals · separate with commas"
+        )
+        self.fields["relation"].widget.attrs["placeholder"] = t("妈妈、外公…", "Mum, Grandpa…")
+        self.fields["festivals"].widget.attrs["placeholder"] = t(
+            "春节、中秋节…", "Lunar New Year, Christmas…"
+        )
+
+    def clean_festivals(self):
+        from .vocabulary import split_tags
+
+        tags = split_tags(self.cleaned_data["festivals"])
+        if len(tags) > 8 or any(len(tag) > 50 for tag in tags):
+            raise ValidationError(
+                t("最多 8 个节日，每个 50 字以内。", "Up to 8 festivals, 50 characters each.")
+            )
+        return tags
+
+    def apply_tags(self, doc):
+        for key in ("relation", "festivals"):
+            if key in self.data:
+                if self.cleaned_data[key]:
+                    doc[key] = self.cleaned_data[key]
+                else:
+                    doc.pop(key, None)
+
+
+class Recipe(TaggedPhoto):
     no_region = forms.BooleanField(required=False)
     warm = forms.BooleanField(required=False, initial=True)
     remove = forms.BooleanField(required=False)
@@ -184,6 +218,8 @@ class Recipe(PhotoForm):
         self.order_fields(
             [
                 *list(fields)[:7],
+                "relation",
+                "festivals",
                 "no_region",
                 *list(fields)[7:],
                 "image",
@@ -230,6 +266,7 @@ class Recipe(PhotoForm):
 
     def document(self):
         d = {k: self.cleaned_data[k] for k in [*fields, "no_region"]}
+        self.apply_tags(d)
         d["ingredients"] = [
             dict(zip(("name", "amount", "unit"), (parts + ["", ""])[:3]))
             for line in d["ingredients"].splitlines()
@@ -239,9 +276,14 @@ class Recipe(PhotoForm):
         return d
 
 
+def tag_values(doc):
+    return {"relation": doc.get("relation", ""), "festivals": ", ".join(doc.get("festivals", []))}
+
+
 def initial(doc):
     return {
         **doc,
+        **tag_values(doc),
         "ingredients": "\n".join(
             " | ".join(i[k] for k in ("name", "amount", "unit")) for i in doc["ingredients"]
         ),
@@ -304,7 +346,7 @@ class Reply(PhotoForm):
         return d
 
 
-class Review(PhotoForm):
+class Review(TaggedPhoto):
     pride = forms.CharField(max_length=180, strip=True, required=False)
     warm = forms.BooleanField(initial=True, required=False)
     remove = forms.BooleanField(required=False)

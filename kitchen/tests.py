@@ -374,7 +374,7 @@ class Journey(TestCase):
         self.save(pride="原话", steps="测试标记 123")
         self.publish()
         path = self.url + "languages/"
-        bundle = {"it": ["It " + s for s in lines(self.p.doc)]}
+        bundle = {k: [k.title() + " " + s for s in lines(self.p.doc)] for k in ("it", "en")}
         submit = {"bundle": json.dumps(bundle), "reviewed": "on"}
         self.assertEqual(self.guest.post(path, submit).status_code, 404)
         self.client.post(path, {**submit, "bundle": submit["bundle"].replace("123", "456")})
@@ -409,10 +409,13 @@ class Journey(TestCase):
             return response.status_code
 
         it, es, fr = ([lang + " " + s for s in lines(self.p.doc)] for lang in ("it", "es", "fr"))
-        raw = json.dumps({"es": es})
-        self.assertEqual(submit(json.dumps({"it": it})), 302)
+        en = ["EN " + s for s in lines(self.p.doc)]
+        self.assertEqual(submit(json.dumps({"it": it})), 200)
+        self.assertEqual(self.p.translations, {})
+        raw = json.dumps({"es": es, "en": en})
+        self.assertEqual(submit(json.dumps({"it": it, "en": en})), 302)
         self.assertEqual(submit("Resultado\n```json\n" + raw + "\n```"), 302)
-        self.assertEqual(self.p.translations, {"it": it, "es": es})
+        self.assertEqual(self.p.translations, {"it": it, "es": es, "en": en})
         for bad in (
             raw + raw,
             raw.replace("12\\u00b0", "15\\u00b0"),
@@ -421,10 +424,11 @@ class Journey(TestCase):
         ):
             self.assertEqual(submit(bad), 200)
         self.assertEqual(submit(json.dumps({"fr": fr}), remove="invalid"), 200)
-        self.assertEqual(self.p.translations, {"it": it, "es": es})
+        self.assertEqual(self.p.translations, {"it": it, "es": es, "en": en})
         self.assertEqual(self.client.post(path, {"remove": "it"}).status_code, 302)
         self.p.refresh_from_db()
-        self.assertEqual(self.p.translations, {"es": es})
+        self.assertEqual(self.p.translations, {"es": es, "en": en})
+        self.assertEqual(self.client.post(path, {"remove": "en"}).status_code, 302)
         for path in ("/", self.home.get_absolute_url(), self.url):
             self.assertContains(self.anon.get(path, HTTP_ACCEPT_LANGUAGE="es-MX"), "es 原话")
             self.assertNotContains(self.anon.get(path, HTTP_ACCEPT_LANGUAGE="it-IT"), "it 原话")

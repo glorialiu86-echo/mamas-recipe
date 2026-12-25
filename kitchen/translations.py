@@ -57,6 +57,10 @@ def unique_languages(pairs):
     return result
 
 
+class MissingEnglish(ValueError):
+    pass
+
+
 def validate_bundle(raw, doc, existing=None):
     if len(raw) > 500000:
         raise ValueError
@@ -68,6 +72,8 @@ def validate_bundle(raw, doc, existing=None):
         raise ValueError
     if not isinstance(bundle, dict) or not 1 <= len(bundle) <= 12:
         raise ValueError
+    if primary(doc["language"]) != "en" and "en" not in bundle:
+        raise MissingEnglish
     source = lines(doc)
     for language, values in bundle.items():
         if not re.fullmatch("[a-z]{2,3}", language) or primary(doc["language"]) == language:

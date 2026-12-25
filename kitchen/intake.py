@@ -245,6 +245,8 @@ def interview_fields():
     return {
         "title": t("菜名", "Dish"),
         "cook": t("家人署名", "Cook’s credit"),
+        "relation": t("亲属关系", "Relationship"),
+        "festivals": t("节日", "Festivals"),
         "language": t("原话语言", "Original language"),
         "country": t("手艺来自", "Origin"),
         "region": t("省或州", "Region"),
@@ -269,6 +271,8 @@ def display_fact(key, value):
             " · ".join(filter(None, [item.get("name"), item.get("amount"), item.get("unit")]))
             for item in value
         )
+    if key == "festivals":
+        return ", ".join(value)
     if key == "steps":
         return "\n".join(f"{i}. {step}" for i, step in enumerate(value, 1))
     if key == "no_region":
