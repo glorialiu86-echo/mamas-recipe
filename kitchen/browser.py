@@ -616,14 +616,117 @@ class MobileShare(StaticLiveServerTestCase):
             self.assertFalse(book.public)
 
 
+def check_recovered_covers():
+    """Run in a child process using only the recovered database and local files."""
+    from django.conf import settings
+    from django.contrib.sessions.models import Session
+    from django.contrib.staticfiles.handlers import StaticFilesHandler
+    from django.test import Client
+    from django.test.testcases import LiveServerThread
+
+    assert not settings.PHOTO_BUCKET and not Session.objects.exists()
+    guest = Client(HTTP_HOST="localhost")
+    owner = Client(HTTP_HOST="localhost")
+    shared, hidden = Page.objects.order_by("pk")
+    owner.force_login(shared.book.family.manager)
+    for p in (shared, hidden):
+        url = p.get_absolute_url()
+        assert guest.get(url).status_code == 200
+        for part in ("", "?thumb=1", "?mask=1"):
+            path = url + "picture/" + part
+            assert guest.get(path).status_code == (200 if p == shared else 404)
+            assert owner.get(path).status_code == 200
+        assert guest.get(url + "original/").status_code == 404
+        assert owner.get(url + "original/").status_code == 200
+
+    server = LiveServerThread("127.0.0.1", StaticFilesHandler)
+    server.start()
+    try:
+        assert server.is_ready.wait(10)
+        if server.error:
+            raise server.error
+        base = f"http://127.0.0.1:{server.port}"
+        external = []
+
+        def local_only(route):
+            if route.request.url.startswith(base + "/"):
+                return route.continue_()
+            external.append(route.request.resource_type)
+            route.abort()
+
+        with sync_playwright() as pw:
+            for engine in (pw.chromium, pw.webkit):
+                with engine.launch() as browser:
+                    page = browser.new_page(
+                        is_mobile=True,
+                        has_touch=True,
+                        locale="zh-CN",
+                        viewport=dict(width=360, height=800),
+                    )
+                    page.route("**/*", local_only)
+                    assert page.goto(base + shared.get_absolute_url()).status == 200
+                    expect(page.locator(".full-photo.layered")).to_be_visible()
+                    page.tap("#save", timeout=5000)
+                    poster = page.locator("#poster")
+                    expect(poster).to_be_visible(timeout=8000)
+                    assert poster.evaluate("e=>e.naturalWidth") == 1080
+                    assert page.goto(base + hidden.get_absolute_url()).status == 200
+                    expect(page.locator(".full-photo")).to_have_count(0)
+                    assert not external, external
+    finally:
+        server.terminate()
+
+
 class DirectStorage(StaticLiveServerTestCase):
-    def test_browser_bucket(self):
-        import io
+    def open_bucket(self):
         import logging
 
-        from django.contrib.auth.models import User
-        from django.test import Client, override_settings
+        from django.test import override_settings
         from moto.server import ThreadedMotoServer
+
+        from . import media
+
+        log = logging.getLogger("werkzeug")
+        self.addCleanup(log.setLevel, log.level)
+        log.setLevel(logging.ERROR)
+        server = ThreadedMotoServer(ip_address="127.0.0.1", port=0, verbose=False)
+        server.start()
+        self.addCleanup(server.stop)
+        host, port = server.get_host_and_port()
+        self.assertEqual(host, "127.0.0.1")
+        bucket = "private-test"
+        endpoint = f"http://{host}:{port}"
+        self.enterContext(
+            override_settings(
+                PHOTO_BUCKET=bucket,
+                PHOTO_ENDPOINT=endpoint,
+                PHOTO_REGION="us-east-1",
+                PHOTO_STYLE="path",
+                PHOTO_ACCESS_KEY="test",
+                PHOTO_SECRET_KEY="test",
+            )
+        )
+        client = media.s3()
+        client.create_bucket(Bucket=bucket)
+        client.put_bucket_cors(
+            Bucket=bucket,
+            CORSConfiguration={
+                "CORSRules": [
+                    dict(
+                        AllowedOrigins=[self.live_server_url],
+                        AllowedHeaders=["*"],
+                        AllowedMethods=["PUT", "GET"],
+                    )
+                ]
+            },
+        )
+        return bucket, endpoint
+
+    def test_browser_bucket(self):
+        import io
+
+        from django.contrib.auth.models import User
+        from django.test import Client
         from PIL import Image
 
         from . import media
@@ -635,102 +738,224 @@ class DirectStorage(StaticLiveServerTestCase):
         book = Book.objects.create(family=family)
         book.pages.create(number=1, doc={"title": "test"})
         self.client.force_login(user)
-        log = logging.getLogger("werkzeug")
-        self.addCleanup(log.setLevel, log.level)
-        log.setLevel(logging.ERROR)
-        server = ThreadedMotoServer(ip_address="127.0.0.1", port=0, verbose=False)
-        server.start()
-        self.addCleanup(server.stop)
-        host, port = server.get_host_and_port()
-        self.assertEqual(host, "127.0.0.1")
-        bucket = "private-test"
-        endpoint = f"http://{host}:{port}"
-        with override_settings(
-            PHOTO_BUCKET=bucket,
-            PHOTO_ENDPOINT=endpoint,
-            PHOTO_REGION="us-east-1",
-            PHOTO_STYLE="path",
-            PHOTO_ACCESS_KEY="test",
-            PHOTO_SECRET_KEY="test",
-        ):
-            with sync_playwright() as tool:
-                client = media.s3()
-                client.create_bucket(Bucket=bucket)
-                client.put_bucket_cors(
-                    Bucket=bucket,
-                    CORSConfiguration={
-                        "CORSRules": [
+        bucket, endpoint = self.open_bucket()
+        client = media.s3()
+        with sync_playwright() as tool:
+            browser = tool.chromium.launch()
+            p = browser.new_page(is_mobile=True, viewport={"width": 375, "height": 812})
+            p.context.add_cookies(
+                [
+                    {
+                        "name": "sessionid",
+                        "value": self.client.cookies["sessionid"].value,
+                        "url": self.live_server_url,
+                    }
+                ]
+            )
+            puts = []
+            posts = []
+
+            def record(req):
+                if req.method == "PUT":
+                    puts.append(req.url)
+                if req.method == "POST":
+                    posts.append(req.post_data_buffer or b"")
+
+            p.on("request", record)
+            p.goto(self.live_server_url + f"/r/{book.pk}/memories/")
+            source = io.BytesIO()
+            exif = Image.Exif()
+            exif[270] = "private location"
+            Image.new("RGB", (2000, 1500), "orange").save(source, "JPEG", exif=exif)
+            p.set_input_files(
+                "[name=photos]",
+                dict(name="personal.jpg", mimeType="image/jpeg", buffer=source.getvalue()),
+            )
+            p.check("[name=permission]")
+            with p.expect_navigation(timeout=6000):
+                p.locator("form:has([name=photos]) button").click()
+            browser.close()
+        item = book.memories.get()
+        self.assertEqual(len(puts), 2)
+        self.assertEqual(len(posts), 3)
+        self.assertTrue(
+            all(b"personal.jpg" not in data and b"\xff\xd8" not in data for data in posts)
+        )
+        link = item.get_absolute_url() + "image/"
+        self.assertEqual(Client().get(link).status_code, 404)
+        for query, width in [("", 1440), ("?thumb=1", 480)]:
+            resp = self.client.get(link + query)
+            self.assertEqual(resp.status_code, 302)
+            self.assertIn("no-store", resp["Cache-Control"])
+            self.assertIn("X-Amz-Expires=60", resp.url)
+            from urllib.request import urlopen
+
+            self.assertTrue(resp.url.startswith(endpoint + "/"))
+            with urlopen(resp.url) as response:
+                body = response.read()
+            self.assertNotIn(b"private location", body)
+            self.assertEqual(Image.open(io.BytesIO(body)).width, width)
+        self.assertIn("content-length", puts[0])
+        last = media.path(item.portrait.key, "base")
+        before = client.get_object(Bucket=bucket, Key=last)["Body"].read()
+        client.put_object(
+            Bucket=bucket,
+            Key=media.path(item.portrait.key, "base", "incoming"),
+            Body=b"replacement",
+        )
+        self.assertEqual(client.get_object(Bucket=bucket, Key=last)["Body"].read(), before)
+
+    def test_bucket_cover_and_disk_recovery(self):
+        import hashlib
+        import io
+        import os
+        import subprocess
+        import sys
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+
+        from django.contrib.auth.models import User
+
+        from ops.portable import export, restore
+
+        from . import media
+        from .models import Family, Portrait
+
+        cache.clear()
+        user = User.objects.create_user("recorder")
+        Family.objects.create(manager=user, name="TEST")
+        self.client.force_login(user)
+        bucket, endpoint = self.open_bucket()
+        base = self.live_server_url
+        with sync_playwright() as pw:
+            for engine in (pw.chromium, pw.webkit):
+                with self.subTest(engine=engine.name), engine.launch() as browser:
+                    options = dict(
+                        locale="zh-CN",
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport=dict(width=360, height=800),
+                    )
+                    owner = browser.new_page(**options)
+                    owner.set_default_timeout(6500)
+                    owner.context.add_cookies(
+                        [
                             dict(
-                                AllowedOrigins=[self.live_server_url],
-                                AllowedHeaders=["*"],
-                                AllowedMethods=["PUT", "GET"],
+                                name="sessionid",
+                                value=self.client.cookies["sessionid"].value,
+                                url=base,
                             )
                         ]
-                    },
-                )
-                browser = tool.chromium.launch()
-                p = browser.new_page(is_mobile=True, viewport={"width": 375, "height": 812})
-                p.context.add_cookies(
-                    [
-                        {
-                            "name": "sessionid",
-                            "value": self.client.cookies["sessionid"].value,
-                            "url": self.live_server_url,
-                        }
-                    ]
-                )
-                puts = []
-                posts = []
+                    )
+                    owner.route(
+                        "**/seg/worker.js",
+                        lambda route: route.fulfill(
+                            content_type="application/javascript",
+                            body="""onmessage=()=>{
+                        const mask=new Uint8ClampedArray(192*192);
+                        for(let i=0;i<mask.length;i++)if(i%192<90)mask[i]=255;
+                        postMessage(mask);
+                    }""",
+                        ),
+                    )
+                    uploads = []
+                    forms = []
 
-                def record(req):
-                    if req.method == "PUT":
-                        puts.append(req.url)
-                    if req.method == "POST":
-                        posts.append(req.post_data_buffer or b"")
+                    def track(req):
+                        if req.method == "PUT":
+                            uploads.append(
+                                req.url.startswith(endpoint + "/" + bucket + "/incoming/")
+                            )
+                        if req.method == "POST":
+                            forms.append(b"\xff\xd8" not in (req.post_data_buffer or b""))
 
-                p.on("request", record)
-                p.goto(self.live_server_url + f"/r/{book.pk}/memories/")
-                source = io.BytesIO()
-                exif = Image.Exif()
-                exif[270] = "private location"
-                Image.new("RGB", (2000, 1500), "orange").save(source, "JPEG", exif=exif)
-                p.set_input_files(
-                    "[name=photos]",
-                    dict(name="personal.jpg", mimeType="image/jpeg", buffer=source.getvalue()),
-                )
-                p.check("[name=permission]")
-                with p.expect_navigation(timeout=6000):
-                    p.locator("form:has([name=photos]) button").click()
-                browser.close()
-            item = book.memories.get()
-            self.assertEqual(len(puts), 2)
-            self.assertEqual(len(posts), 3)
-            self.assertTrue(
-                all(b"personal.jpg" not in data and b"\xff\xd8" not in data for data in posts)
+                    owner.on("request", track)
+                    owner.goto(base + "/record/")
+                    owner.fill("#raw", (Path(__file__).parent / "fixtures/direct.txt").read_text())
+                    owner.tap("[name=import]")
+                    owner.fill("#id_pride", "TEST!")
+                    source = io.BytesIO()
+                    color = "orange" if engine.name == "chromium" else "green"
+                    Image.new("RGB", (960, 720), color).save(source, "JPEG")
+                    owner.set_input_files(
+                        "#id_image",
+                        dict(name="test.jpg", mimeType="image/jpeg", buffer=source.getvalue()),
+                    )
+                    expect(owner.locator("#cover-preview.layered")).to_be_visible()
+                    owner.check("#id_permission")
+                    if engine.name == "chromium":
+                        # The last variant fails after the browser has already sent the others.
+                        owner.route(
+                            "**/incoming/**/warm.jpg?*", lambda route: route.abort(), times=1
+                        )
+                        owner.tap("#save > button")
+                        expect(owner.locator("#save > [role=status]")).to_contain_text("重试")
+                        expect(owner.locator("#id_pride")).to_have_value("TEST!")
+                        expect(owner.locator("#cover-preview.layered")).to_be_visible()
+                    owner.tap("#save > button")
+                    expect(owner.locator("#release")).to_be_visible()
+                    self.assertEqual(uploads, [True] * (8 if engine.name == "chromium" else 4))
+                    self.assertTrue(forms and all(forms))
+                    url = owner.url
+                    visitor = browser.new_page(**options)
+                    self.assertEqual(visitor.request.get(url + "picture/").status, 404)
+                    owner.check("#release [name=consent]")
+                    owner.check("#release [name=cover_release]")
+                    owner.tap("#release [value=publish]")
+                    if engine.name == "chromium":
+                        owner.tap(".party-close")
+                    expect(owner.locator("[value=withdraw]")).to_be_visible()
+                    visitor.goto(url)
+                    expect(visitor.locator(".full-photo.layered")).to_be_visible()
+                    visitor.tap("#save")
+                    expect(visitor.locator("#poster")).to_be_visible(timeout=8000)
+                    if engine.name == "webkit":
+                        owner.tap('a[href$="/memories/"]')
+                        owner.tap("[value=hide]")
+                        expect(owner.locator("[value=preview]")).to_be_visible()
+                        self.assertEqual(visitor.request.get(url + "picture/?mask=1").status, 404)
+                        visitor.tap("#save")
+                        expect(visitor.locator("#poster")).not_to_be_visible()
+                        expect(visitor.locator("#message")).to_contain_text("刷新")
+
+        self.assertEqual(Portrait.objects.count(), 2)
+        self.assertEqual(Page.objects.count(), 2)
+        with TemporaryDirectory() as folder:
+            package = Path(folder) / "backup"
+            recovered = Path(folder) / "recovered"
+            export(package)
+            restore(package, recovered)
+            self.assertEqual(len(list(package.rglob("*.jpg"))), 8)
+            self.assertFalse((package / "incoming").exists())
+            # Reboot the copied DB separately, with no bucket configuration.
+            env = dict(
+                PATH=os.environ["PATH"],
+                HOME=os.environ["HOME"],
+                LOCAL_DEV="1",
+                DATABASE=str(recovered / "db/album.sqlite3"),
+                PHOTO_ROOT=str(recovered / "media"),
             )
-            link = item.get_absolute_url() + "image/"
-            self.assertEqual(Client().get(link).status_code, 404)
-            for query, width in [("", 1440), ("?thumb=1", 480)]:
-                resp = self.client.get(link + query)
-                self.assertEqual(resp.status_code, 302)
-                self.assertIn("no-store", resp["Cache-Control"])
-                self.assertIn("X-Amz-Expires=60", resp.url)
-                from urllib.request import urlopen
-
-                self.assertTrue(resp.url.startswith(endpoint + "/"))
-                with urlopen(resp.url) as response:
-                    body = response.read()
-                self.assertNotIn(b"private location", body)
-                self.assertEqual(Image.open(io.BytesIO(body)).width, width)
-            self.assertIn("content-length", puts[0])
-            last = media.path(item.portrait.key, "base")
-            before = client.get_object(Bucket=bucket, Key=last)["Body"].read()
-            client.put_object(
-                Bucket=bucket,
-                Key=media.path(item.portrait.key, "base", "incoming"),
-                Body=b"replacement",
+            subprocess.run(
+                [
+                    sys.executable,
+                    "manage.py",
+                    "shell",
+                    "-v",
+                    "0",
+                    "-c",
+                    "from kitchen.browser import check_recovered_covers; check_recovered_covers()",
+                ],
+                env=env,
+                check=True,
             )
-            self.assertEqual(client.get_object(Bucket=bucket, Key=last)["Body"].read(), before)
+            for page in Page.objects.all():
+                for part in ("base", "warm", "thumb", "mask"):
+                    key = media.path(page.portrait.key, part)
+                    with media.s3().get_object(Bucket=bucket, Key=key)["Body"] as obj:
+                        self.assertEqual(
+                            hashlib.sha256((recovered / "media" / key).read_bytes()).digest(),
+                            hashlib.sha256(obj.read()).digest(),
+                        )
 
 
 class MobileCommunity(StaticLiveServerTestCase):
