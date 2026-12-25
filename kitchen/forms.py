@@ -99,6 +99,7 @@ def validate_area(form, data):
 
 
 PHOTO_PIXELS = 25_000_000
+FALLBACK_WEBP_PIXELS = 8_000_000
 
 
 def photo(file):
@@ -110,6 +111,15 @@ def photo(file):
         raise ValidationError(t("请选 10 MB 以内的照片", "Choose a photo under 10 MB"))
     try:
         with Image.open(file, formats=["JPEG", "PNG", "WEBP"]) as src:
+            # WebP cannot use JPEG draft decoding. This limit applies only
+            # to raw multipart fallback, never to browser-compressed photos.
+            if src.format == "WEBP" and src.width * src.height > FALLBACK_WEBP_PIXELS:
+                raise ValidationError(
+                    t(
+                        "请开启浏览器脚本，或改用 JPG、PNG 或 800 万像素以内的 WebP。",
+                        "Enable JavaScript or use JPEG, PNG or a WebP up to 8 MP.",
+                    )
+                )
             if src.width * src.height > PHOTO_PIXELS:
                 raise ValueError
             # Shrink before rotating to avoid multiple full-size decoded copies.

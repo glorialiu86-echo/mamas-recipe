@@ -9,7 +9,7 @@ from django.core.cache import cache
 from playwright.sync_api import expect, sync_playwright
 
 
-def camera_image(size=(5712, 4284)):
+def camera_image(size=(5712, 4284), fmt="JPEG"):
     import io
 
     from PIL import Image
@@ -21,8 +21,9 @@ def camera_image(size=(5712, 4284)):
     metadata[274] = 6
     metadata[270] = "private camera note"
     out = io.BytesIO()
-    image.save(out, "JPEG", exif=metadata)
-    return dict(name="camera.jpg", mimeType="image/jpeg", buffer=out.getvalue())
+    image.save(out, fmt, exif=metadata)
+    ext = fmt.lower()
+    return dict(name=f"camera.{ext}", mimeType=f"image/{ext}", buffer=out.getvalue())
 
 
 class SameOriginJourney(StaticLiveServerTestCase):
@@ -107,7 +108,12 @@ class SameOriginJourney(StaticLiveServerTestCase):
             self.assertLess(gray.getpixel((540, 100)), 40)
             self.assertGreater(gray.getpixel((540, 1300)), 210)
 
-    def journey(self, engine):
+    def test_rotated_webp(self):
+        for engine in ("chromium", "webkit"):
+            with self.subTest(engine=engine):
+                self.journey(engine, "WEBP")
+
+    def journey(self, engine, fmt="JPEG"):
         cache.clear()
         base = self.live_server_url
         external = []
@@ -150,7 +156,7 @@ class SameOriginJourney(StaticLiveServerTestCase):
             a.goto(base + "/signup/")
             password = secrets.token_urlsafe(24)
             for key, value in dict(
-                username="fieldtest", password1=password, password2=password, family="TEST"
+                username="fieldtest" + engine, password1=password, password2=password, family="TEST"
             ).items():
                 field = a.locator("#id_" + key)
                 field.focus()
@@ -175,11 +181,15 @@ class SameOriginJourney(StaticLiveServerTestCase):
             a.tap(".clear-selection")
             expect(invalid).to_have_count(0)
             a.set_input_files(
-                "#id_image", dict(name="camera.jpg", mimeType="image/jpeg", buffer=b"broken")
+                "#id_image",
+                dict(name=f"camera.{fmt.lower()}", mimeType="image/jpeg", buffer=b"broken"),
             )
             expect(invalid).to_have_count(1)
-            a.set_input_files("#id_image", camera_image())
+            a.set_input_files("#id_image", camera_image(fmt=fmt))
             expect(a.locator(".upload-preview")).to_be_visible()
+            self.assertTrue(
+                a.locator(".upload-preview").evaluate("i=>i.naturalHeight>i.naturalWidth")
+            )
             expect(a.locator("#id_pride")).to_have_value("测试家庭的手写宣言")
             a.check("#id_permission")
             # Distinguish the reservation and JPEG submission from the final

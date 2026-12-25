@@ -24,6 +24,29 @@ class Storage(TestCase):
                 photo(sample_image())
             image.thumbnail.assert_not_called()
 
+    def test_webp_fallback_stops_before_full_decode(self):
+        from io import BytesIO
+        from unittest.mock import patch
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        from .forms import photo
+
+        def upload(width):
+            data = BytesIO()
+            Image.new("RGB", (width, 2000), "orange").save(data, "WEBP", lossless=True)
+            # The decoder must use the actual format even if the file is mislabeled.
+            return SimpleUploadedFile("test.jpg", data.getvalue(), "image/jpeg")
+
+        large = upload(4001)
+        with patch("PIL.WebPImagePlugin.WebPImageFile.load") as load:
+            with self.assertRaisesRegex(ValidationError, "WebP"):
+                photo(large)
+            load.assert_not_called()
+        with Image.open(BytesIO(photo(upload(4000)))) as result:
+            self.assertEqual(result.size, (1440, 720))
+
     def test_scope_limits_and_retirement(self):
         family = Family.objects.create(manager=User.objects.create(username="one"), name="family")
         other = Family.objects.create(manager=User.objects.create(username="two"), name="other")
