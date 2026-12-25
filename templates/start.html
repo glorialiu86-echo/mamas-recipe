@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% load words static %}{% block main %}
 <article class="narrow journal">
-{% include "repair.html" %}
+{% if repair %}<details><summary>01　{% say "开始采访" "Start interview" %}　·　02　{% say "整理菜谱" "Organize recipe" %}</summary>{% endif %}
 <div class="interview-intro"><div>
 <h1>{% if parent %}{% say "换我家来做！" "Our family’s version" %}{% elif branch %}{% say "一起改一改" "Adapt their suggestion" %}{% elif prev %}{% say "又问到了一点？" "Learned a little more?" %}{% else %}{% say "春节，采访妈妈！" "Interview Mum this Lunar New Year" %}{% endif %}</h1>
 {% if parent or branch %}{% include "adapted.html" %}{% elif not prev %}<p>{% say "「妈，今天不洗碗，改当您的随身记者，行吗？」" "“Mum, can I be your reporter instead of doing the dishes?”" %}</p>{% endif %}
@@ -33,11 +33,12 @@
 <textarea id="export-text" readonly rows="10" aria-label="{% say '整理菜谱' 'Organize recipe' %}">{{ export_prompt }}</textarea></details>
 <p>{% say "贴回原对话，没聊完也能先存草稿。" "Paste into the same chat. You can save a draft anytime." %}</p>
 </section>
+{% if repair %}</details>{% include "repair.html" %}{% endif %}
 <section class="paper import-card">
 <h2>03　{% say "导入发布" "Import & publish" %}</h2>
 <form method="post" enctype="multipart/form-data" action="{% if not user.is_authenticated %}/start/{% elif b or parent %}{{ request.path }}{% else %}/record/{% endif %}">{% csrf_token %}
 {% if branch %}<input type="hidden" name="proposal" value="{{ source.pk }}">{% endif %}
-<label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea id="raw" autocorrect="off" spellcheck="false" autocapitalize="none" name="raw" rows="3" maxlength="{{ max_bytes|stringformat:'d' }}" placeholder="{% say '不用删开头和结尾，也不用自己改格式。' 'No need to edit the formatting.' %}">{{ request.POST.raw }}</textarea></label>
+<label>{% if repair %}{% say "直接粘贴修正后的回复" "Paste the corrected reply" %}{% else %}{% say "粘贴 AI 的整段回复" "Paste the full reply" %}{% endif %}<textarea id="raw" autocomplete="off" dir="auto" autocorrect="off" spellcheck="false" autocapitalize="none" name="raw" rows="3" maxlength="{{ max_bytes|stringformat:'d' }}" placeholder="{% say '不用删开头和结尾，也不用自己改格式。' 'No need to edit the formatting.' %}">{% if not repair %}{{ request.POST.raw }}{% endif %}</textarea></label>
 <p><label>{% say "或上传文档 · ≤ 500 KB" "Or choose its document (up to 500 KB)" %}<input type="file" name="document" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label></p>
 {% include "import_source.html" %}
 <button name="import">{% say "预览 →" "Preview →" %}</button></form>

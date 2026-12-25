@@ -1,4 +1,8 @@
 {% load words %}{% if repair %}<section class="paper repair"><button type="button" data-copy-prompt="repair-text">{% say "复制修正指令" "Copy correction request" %}</button>
 <details><summary>{% say "只复制这段话，不含家庭资料" "Only this instruction is copied, without family data" %}</summary>
 <textarea id="repair-text" readonly rows="6" aria-label="{% say '复制修正指令' 'Copy correction request' %}">{{ repair }}</textarea></details>
-<a href="{% if retry_path %}{{ retry_path }}?import=1{% endif %}#raw">{% say "直接粘贴修正后的回复" "Paste the corrected reply" %} ↓</a></section>{% endif %}
+{% if request.POST.raw and not retry_path %}
+<details><summary>{% say "查看上次粘贴的内容" "View previous paste" as previous %}{{ previous }}</summary>
+<textarea readonly rows="4" autocomplete="off" spellcheck="false" dir="auto" aria-label="{{ previous }}">{{ request.POST.raw }}</textarea></details>
+{% endif %}
+{% if retry_path %}<a href="{{ retry_path }}?import=1#raw">{% say "直接粘贴修正后的回复" "Paste the corrected reply" %} ↓</a>{% endif %}</section>{% endif %}

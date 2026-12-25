@@ -24,7 +24,7 @@
 <a href="/start/#interview-copy" target="_blank" rel="noopener">{% say "取采访指令" "Get interview prompts" %} ↗</a>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}
 {% include "repair.html" %}
-<label>{% say "粘贴完整回复" "Paste the full reply" %}<textarea id="raw" name="raw" rows="4" maxlength="500000" autocapitalize="none" spellcheck="false">{{ request.POST.raw }}</textarea></label>
+<label>{% if repair %}{% say "直接粘贴修正后的回复" "Paste the corrected reply" %}{% else %}{% say "粘贴完整回复" "Paste the full reply" %}{% endif %}<textarea id="raw" autocomplete="off" dir="auto" name="raw" rows="4" maxlength="500000" autocapitalize="none" spellcheck="false">{% if not repair %}{{ request.POST.raw }}{% endif %}</textarea></label>
 <label>{% say "或者选择文档" "Or choose a document" %}<input type="file" name="document" accept=".json,.md,.txt,text/plain,application/json,text/markdown"></label>
 {% include "import_source.html" with private_album=True %}
 <button name="import">{% say "只把记忆放进私人相册" "Save only memories privately" %}</button>
