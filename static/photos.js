@@ -4,6 +4,79 @@
   const words=JSON.parse(document.getElementById("save-messages")?.textContent || "{}");
   const message = (zh,en) => document.documentElement.lang.startsWith("zh") ? zh : words[en] || en;
   const retry = message("照片没有保存，请重试或先移除照片。","Could not save this photo. Retry or remove it.");
+
+  // WebKit applies WebP orientation; Chromium can ignore it. Read only IFD0's
+  // orientation and neutralize it in a temporary Blob before drawing once.
+  function webpTag(data) {
+    if(data.byteLength<30 || data.getUint32(0)!==0x52494646 ||
+       data.getUint32(8)!==0x57454250 || data.getUint32(12)!==0x56503858 ||
+       !(data.getUint8(20)&8)) return;
+    for(let at=12;at+8<=data.byteLength;){
+      const size=data.getUint32(at+4,true), end=at+8+size;
+      if(end>data.byteLength) return;
+      if(data.getUint32(at)===0x45584946){
+        let base=at+8;
+        if(size>=6 && data.getUint32(base)===0x45786966) base+=6;
+        if(base+8>end) return;
+        const little=data.getUint16(base)===0x4949;
+        if((!little && data.getUint16(base)!==0x4d4d) || data.getUint16(base+2,little)!==42) return;
+        const dir=base+data.getUint32(base+4,little);
+        if(dir<base+8 || dir+2>end) return;
+        const count=data.getUint16(dir,little);
+        for(let i=0;i<count;i++){
+          const entry=dir+2+i*12;
+          if(entry+12>end) return;
+          if(data.getUint16(entry,little)!==274) continue;
+          if(data.getUint16(entry+2,little)!==3 || data.getUint32(entry+4,little)!==1) return;
+          const turn=data.getUint16(entry+8,little);
+          if(turn<2 || turn>8) return;
+          data.setUint16(entry+8,1,little);
+          return turn;
+        }
+        return;
+      }
+      at=end+(size%2);
+    }
+  }
+  async function upright(file){
+    const bytes=await file.arrayBuffer();
+    const turn=webpTag(new DataView(bytes));
+    if(!turn) return file;
+    const raw=new Image(), url=URL.createObjectURL(new Blob([bytes],{type:file.type}));
+    try{
+      raw.src=url;
+      await raw.decode();
+      const width=raw.naturalWidth,height=raw.naturalHeight;
+      if(width*height>maxPixels) throw Error(retry);
+      const scale=Math.min(1,1440/Math.max(width,height));
+      const w=Math.max(1,Math.round(width*scale)),h=Math.max(1,Math.round(height*scale));
+      const canvas=document.createElement("canvas");
+      canvas.width=turn>=5?h:w;
+      canvas.height=turn>=5?w:h;
+      const ctx=canvas.getContext("2d");
+      ctx.setTransform(...[null,null,[-1,0,0,1,w,0],[-1,0,0,-1,w,h],[1,0,0,-1,0,h],
+        [0,1,1,0,0,0],[0,1,-1,0,h,0],[0,-1,-1,0,h,w],[0,-1,1,0,0,w]][turn]);
+      ctx.drawImage(raw,0,0,w,h);
+      const result=await new Promise(resolve=>canvas.toBlob(resolve,"image/png"));
+      canvas.width=canvas.height=1;
+      if(!result) throw Error(retry);
+      return result;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  const oriented=new WeakMap();
+  let pending=Promise.resolve();
+  function source(file){
+    if(file.type!=="image/webp") return file;
+    // Album batches can contain ten large files. Decode rotated originals serially.
+    if(!oriented.has(file)){
+      const result=pending.then(()=>upright(file));
+      oriented.set(file,result);
+      pending=result.then(()=>{},()=>oriented.delete(file));
+    }
+    return oriented.get(file);
+  }
+  window.mamaPhotoSource=source;
+
   // WebKit adds APP1 and APP13 even for a fresh canvas.
   async function cleanJPEG(blob) {
     const data=new DataView(await blob.arrayBuffer());
@@ -78,7 +151,7 @@
     const shown=form.querySelector(".upload-preview");
     const reuse=shown?.sourceFile===file && shown.complete && shown.naturalWidth;
     const image=reuse ? shown : new Image();
-    const src=reuse ? null : URL.createObjectURL(file);
+    const src=reuse ? null : URL.createObjectURL(await source(file));
     const parts={};
     try {
       if (!["image/jpeg","image/webp","image/png"].includes(file.type)) throw Error(retry);
@@ -179,7 +252,9 @@
         }
         img.onerror=invalid;
         img.onload=()=>{if(img.naturalWidth*img.naturalHeight>maxPixels) invalid();};
-        img.src=URL.createObjectURL(file);
+        Promise.resolve(source(file)).then(blob=>{
+          if(tile.isConnected) img.src=URL.createObjectURL(blob);
+        }).catch(invalid);
         tile.append(img,warning);
         if (files.length>1 && typeof DataTransfer==="function") {
           const remove=document.createElement("button");

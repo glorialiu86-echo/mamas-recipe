@@ -599,7 +599,7 @@ for (const input of document.querySelectorAll('input[type=file][name=image]')) {
   preview.hidden = true;
   preview.className = "upload-preview";
   input.after(tip,preview);
-  input.onchange = () => {
+  input.onchange = async () => {
     input.setCustomValidity("");
     if (preview.src) URL.revokeObjectURL(preview.src);
     preview.removeAttribute("src");
@@ -623,7 +623,12 @@ for (const input of document.querySelectorAll('input[type=file][name=image]')) {
       preview.hidden = false;
       tip.textContent = input.dataset.check;
     };
-    preview.src = URL.createObjectURL(file);
+    try {
+      const blob = await (window.mamaPhotoSource?.(file) ?? file);
+      if (preview.sourceFile === file) preview.src = URL.createObjectURL(blob);
+    } catch {
+      if (preview.sourceFile === file) reject();
+    }
   };
   input.form.addEventListener("reset",()=>queueMicrotask(()=>input.onchange()));
   // A photo may have been selected while this deferred script was loading.
