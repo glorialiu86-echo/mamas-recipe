@@ -1,4 +1,5 @@
 (() => {
+  const labels = document.currentScript.dataset;
   for (const box of document.querySelectorAll(".question")) {
     const lines = box.querySelectorAll("blockquote");
     let current = 0;
@@ -111,13 +112,13 @@
       try {
         if (navigator.share) return await navigator.share({url});
         await navigator.clipboard.writeText(url);
-        status.textContent = local("链接已复制", "Link copied");
+        status.textContent = labels.copied;
       } catch (err) {
         if (err.name !== "AbortError") {
           const field = document.createElement("input");
           field.readOnly = true;
           field.value = url;
-          status.replaceChildren(local("长按复制链接","Press and hold to copy"),field);
+          status.replaceChildren(labels.hold,field);
           field.select();
         }
       }
@@ -143,13 +144,13 @@
           send.onclick = async () => {
             try { await navigator.share(data); }
             catch (err) {
-              if (err.name !== "AbortError") status.textContent = local("请先保存图片。", "Save the image first.");
+              if (err.name !== "AbortError") status.textContent = labels.save;
             }
           };
         }
       } catch {
         make.disabled = false;
-        status.textContent = local("未能生成图片，请重试或分享链接。", "Try again or share the link.");
+        status.textContent = labels.retry;
       }
     };
   }

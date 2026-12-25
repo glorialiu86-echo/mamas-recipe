@@ -238,3 +238,25 @@ class TributeTest(TestCase):
         data = self.anon.get(self.url + "card/?art=1&lang=en").json()["content"]
         self.assertFalse(data["show_role"])
         self.assertEqual(data["quote"], "我爸最棒！")
+
+
+class HonorLabels(TestCase):
+    def test_counts_follow_selected_language(self):
+        from django.utils.translation import override
+
+        from .locales import LANGUAGES
+        from .templatetags.words import honor_count
+
+        for lang, _ in LANGUAGES:
+            with override(lang):
+                for kind in ("star", "like", "made", "place"):
+                    self.assertEqual(honor_count(kind, 0), "")
+                    for value in (1, 2, 101):
+                        label = honor_count(kind, value)
+                        self.assertIn(str(value), label)
+                        if lang != "en":
+                            with override("en"):
+                                self.assertNotEqual(label, honor_count(kind, value), lang)
+        with override("en"):
+            self.assertEqual(honor_count("made", 1), "1 successful recreation")
+            self.assertEqual(honor_count("made", 2), "2 successful recreations")

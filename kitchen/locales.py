@@ -228,7 +228,6 @@ Copy link|Copiar enlace|Copia link|Copier le lien|リンクをコピー|Copiar l
 Names|Tratamiento|Appellativi|Appellations|呼び方|Tratamento|Anrede|호칭
 Save HD poster|Guardar póster HD|Salva poster HD|Enregistrer l’affiche HD|高画質で保存|Salvar pôster HD|HD-Poster speichern|고화질 포스터 저장
 Save HD image ↓|Guardar imagen HD ↓|Salva immagine HD ↓|Enregistrer l’image HD ↓|高画質で保存 ↓|Salvar imagem HD ↓|HD-Bild speichern ↓|고화질 이미지 저장 ↓
-family likes|familias a las que les gusta|famiglie a cui piace|familles qui aiment|家族がいいね|famílias curtiram|Familien gefällt das|가족의 좋아요
 """)
 )
 
@@ -396,5 +395,66 @@ READING.update(
 This submission did not pass the community safety check. Please review it.|Revisa el contenido. No ha pasado el control de seguridad.|Controlla il contenuto. Non ha superato la verifica di sicurezza.|Ce contenu n’a pas passé le contrôle de sécurité. Veuillez le vérifier.|安全確認を通過できませんでした。内容をご確認ください。|Revise o conteúdo. Não passou na verificação de segurança.|Bitte prüfe den Beitrag. Die Sicherheitsprüfung war nicht erfolgreich.|안전 검사를 통과하지 못했어요. 내용을 확인해 주세요.
 A maintainer needs to check the context.|El equipo debe comprobar el contexto.|Il team deve verificare il contesto.|L’équipe doit vérifier le contexte.|運営が文脈を確認します。|A equipe precisa verificar o contexto.|Das Team prüft den Kontext.|운영진이 맥락을 확인해야 합니다.
 This photo cannot be saved. Choose another.|No se puede guardar esta foto. Elige otra.|Questa foto non può essere salvata. Scegline un’altra.|Impossible d’enregistrer cette photo. Choisissez-en une autre.|この写真は保存できません。別の写真を選んでください。|Não é possível salvar esta foto. Escolha outra.|Dieses Foto kann nicht gespeichert werden. Wähle ein anderes.|이 사진은 저장할 수 없습니다. 다른 사진을 선택해 주세요.
+""")
+)
+
+# Each count is a complete phrase. Keep numerals and counters together in CJK.
+READING.update(
+    labels("""
+Family honors|Orgullo familiar|Orgoglio di famiglia|Fierté de famille|わが家の自慢|Orgulho da família|Familienstolz|우리 집 자랑
+See the recipe|Ver receta|Vedi la ricetta|Voir la recette|レシピを見る|Ver receita|Zum Rezept|레시피 보기
+Read their letter|Leer su carta|Leggi la lettera|Lire leur lettre|手紙を読む|Ler a carta|Brief lesen|편지 읽기
+Your dish made it to another table.|¡Tu plato llegó a otra mesa!|Il tuo piatto è arrivato su un’altra tavola!|Votre plat a rejoint une autre table !|よその食卓にもこの一品が！|Seu prato chegou a outra mesa!|Euer Gericht steht jetzt auch auf einem anderen Tisch!|다른 집 식탁에도 이 요리가 올랐어요!
+Show the cook! Someone left a Star.|¡Avísale a quien cocinó! ¡Nos dieron una estrella!|Dillo a chi ha cucinato! È arrivata una stella!|Vite, dites-le en cuisine ! Une étoile !|作った人に知らせよう！星が届いたよ！|Avise quem cozinhou! Ganhamos uma estrela!|Sag in der Küche Bescheid! Ein Stern für euch!|요리한 분께 알려 드려요! 별이 도착했어요!
+Read your words of pride to the cook.|Léele tu elogio a quien cocinó.|Leggi il tuo elogio a chi ha cucinato.|Lisez votre compliment à la personne qui a cuisiné.|自慢のひと言を作った人に読んであげよう。|Leia seu elogio para quem cozinhou.|Lies dein Lob der Person vor, die gekocht hat.|요리한 분께 자랑 글을 읽어 드려요.
+Look! Another family made it too!|¡Mira! ¡Otra familia también lo preparó!|Guarda! L’ha fatto anche un’altra famiglia!|Regardez ! Une autre famille l’a préparé !|見て！ほかの家でも作ってくれたよ！|Olha! Outra família também fez!|Schau mal! Eine andere Familie hat es nachgekocht!|다른 집에서도 만들어 봤대요!
+{n} Star|{n} estrella|{n} stella|{n} étoile|星{n}個|{n} estrela|{n} Stern|별 {n}개
+{n} Stars|{n} estrellas|{n} stelle|{n} étoiles|星{n}個|{n} estrelas|{n} Sterne|별 {n}개
+{n} successful recreation|{n} preparación con éxito|{n} prova riuscita|{n} recette reproduite avec succès|再現成功{n}回|{n} reprodução bem-sucedida|{n} Mal gelungen|재현 성공 {n}회
+{n} successful recreations|{n} preparaciones con éxito|{n} prove riuscite|{n} réalisations réussies|再現成功{n}回|{n} reproduções bem-sucedidas|{n} Mal gelungen|재현 성공 {n}회
+{n} country or territory|{n} país o territorio|{n} paese o territorio|{n} pays ou territoire|{n}の国・地域|{n} país ou território|{n} Land oder Gebiet|{n}개 국가·지역
+{n} countries or territories|{n} países o territorios|{n} paesi o territori|{n} pays ou territoires|{n}の国・地域|{n} países ou territórios|{n} Länder oder Gebiete|{n}개 국가·지역
+Mum, you’re my cover story!|¡Mamá, hoy sales en portada!|Mamma, oggi sei in copertina!|Maman, tu fais la une !|お母さん、今日は表紙を飾ってね！|Mãe, hoje você é capa!|Mama, du bist meine Titelstory!|엄마, 오늘 표지 모델은 엄마야!
+Meet the cooks I get to call family.|¡Mira cómo cocina mi familia!|Guarda come cucina la mia famiglia!|Regardez comme on cuisine chez moi !|うちの自慢の料理人たちを見て！|Olha como a minha família cozinha!|Schaut mal, wie gut meine Familie kocht!|우리 집 요리 솜씨 좀 보세요!
+From our family to yours.|De nuestra familia a la tuya.|Dalla nostra famiglia alla tua.|De notre famille à la vôtre.|わが家から、あなたの食卓へ。|Da nossa família para a sua.|Von unserer Familie für eure.|우리 집에서 여러분의 식탁으로.
+I’ll hold the microphone. You’re the star.|Yo llevo el micro. Tú eres la estrella.|Io tengo il microfono. La star sei tu.|Je tiens le micro. La vedette, c’est toi.|マイクは任せて。主役はお母さん！|Eu seguro o microfone. A estrela é você.|Ich halte das Mikro. Du bist der Star.|마이크는 내가 잡을게. 주인공은 엄마야!
+Let’s each interview our family. Who gets the first laugh?|¡Entrevistemos a nuestras familias! ¿Quién consigue la primera risa?|Intervistiamo le nostre famiglie. Chi strappa la prima risata?|Interviewons nos familles. Qui fera rire en premier ?|お互いの家族に取材しよう。先に笑わせるのはどっち？|Vamos entrevistar nossas famílias. Quem arranca a primeira risada?|Wir interviewen unsere Familien. Wer bringt sie zuerst zum Lachen?|각자 가족을 인터뷰해 보자. 누가 먼저 웃길까?
+Enjoy the story for free. Try it and write back to the cook.|Lee la historia gratis. ¡Prueba la receta y escribe a quien la preparó!|Leggi la storia gratis. Prova la ricetta e scrivi a chi ha cucinato!|Découvrez gratuitement l’histoire. Essayez la recette et envoyez un petit mot en cuisine !|物語は無料で読めます。作ったら、教えてくれた人にお便りを！|Leia a história grátis. Experimente e escreva para quem cozinhou!|Lies die Geschichte kostenlos. Koch das Gericht nach und schreib der Familie!|이야기를 무료로 읽고 직접 만들어 본 뒤 요리한 분께 편지를 보내세요!
+Make an invitation|Crear invitación|Crea invito|Créer une invitation|招待状を作る|Criar convite|Einladung gestalten|초대장 만들기
+Make a family card|Crear tarjeta familiar|Crea cartolina di famiglia|Créer une carte de famille|家族カードを作る|Criar cartão da família|Familienkarte erstellen|가족 카드 만들기
+Make a recipe card|Crear tarjeta de receta|Crea scheda ricetta|Créer une fiche recette|レシピカードを作る|Criar cartão da receita|Rezeptkarte erstellen|레시피 카드 만들기
+Share link ↗|Compartir enlace ↗|Condividi link ↗|Partager le lien ↗|リンクを共有 ↗|Compartilhar link ↗|Link teilen ↗|링크 공유 ↗
+Share image ↗|Compartir imagen ↗|Condividi immagine ↗|Partager l’image ↗|画像を共有 ↗|Compartilhar imagem ↗|Bild teilen ↗|이미지 공유 ↗
+Card preview|Vista previa|Anteprima|Aperçu de la carte|カードのプレビュー|Prévia do cartão|Kartenvorschau|카드 미리보기
+Save image ↓|Guardar imagen ↓|Salva immagine ↓|Enregistrer l’image ↓|画像を保存 ↓|Salvar imagem ↓|Bild speichern ↓|이미지 저장 ↓
+You can also press and hold to save.|También puedes mantener pulsada la imagen para guardarla.|Puoi anche tenere premuta l’immagine per salvarla.|Un appui long permet aussi d’enregistrer l’image.|長押しでも保存できます。|Você também pode tocar e segurar para salvar.|Zum Speichern kannst du das Bild auch gedrückt halten.|길게 눌러 저장할 수도 있어요.
+Local previews have no public QR code.|La vista local no incluye un QR público.|L’anteprima locale non ha un QR pubblico.|L’aperçu local n’a pas de QR code public.|ローカルプレビューには公開用QRコードがありません。|A prévia local não tem QR público.|Die lokale Vorschau enthält keinen öffentlichen QR-Code.|로컬 미리보기에는 공개 QR 코드가 없어요.
+Saved copies remain after withdrawal.|Las copias guardadas no se pueden retirar.|Le copie salvate non si possono ritirare.|Les copies enregistrées ne peuvent pas être retirées.|保存済みの画像は取り消せません。|Não é possível recolher cópias salvas.|Gespeicherte Kopien bleiben erhalten.|저장된 사본은 회수할 수 없어요.
+Link copied|Enlace copiado|Link copiato|Lien copié|リンクをコピーしました|Link copiado|Link kopiert|링크를 복사했어요
+Press and hold to copy|Mantén pulsado para copiar|Tieni premuto per copiare|Appui long pour copier|長押しでコピー|Toque e segure para copiar|Zum Kopieren gedrückt halten|길게 눌러 복사하세요
+Save the image first.|Guarda la imagen primero.|Prima salva l’immagine.|Enregistrez d’abord l’image.|先に画像を保存してください。|Salve a imagem primeiro.|Speichere zuerst das Bild.|먼저 이미지를 저장하세요.
+Try again or share the link.|Inténtalo de nuevo o comparte el enlace.|Riprova o condividi il link.|Réessayez ou partagez le lien.|もう一度試すか、リンクを共有してください。|Tente novamente ou compartilhe o link.|Versuch es erneut oder teile den Link.|다시 시도하거나 링크를 공유하세요.
+Please refresh to check the latest public version.|Actualiza para ver la última versión pública.|Aggiorna per vedere l’ultima versione pubblica.|Actualisez pour voir la dernière version publique.|更新して最新の公開版をご確認ください。|Atualize para ver a versão pública mais recente.|Lade die aktuelle öffentliche Version neu.|새로고침해서 최신 공개 버전을 확인하세요.
+You can also share from the WeChat menu.|También puedes compartir desde el menú de WeChat.|Puoi condividere anche dal menu di WeChat.|Partage possible via le menu WeChat.|WeChatのメニューからも共有できます。|Você também pode compartilhar pelo menu do WeChat.|Du kannst auch über das WeChat-Menü teilen.|위챗 메뉴에서도 공유할 수 있어요.
+Fan poster preview|Vista previa del póster|Anteprima del poster|Aperçu de l’affiche|応援ポスターのプレビュー|Prévia do pôster|Postervorschau|응원 포스터 미리보기
+Press and hold to save. Saved copies cannot be recalled.|Mantén pulsado para guardar. Las copias guardadas no se pueden retirar.|Tieni premuto per salvare. Le copie salvate non si possono ritirare.|Appui long pour enregistrer. Les copies enregistrées ne peuvent pas être retirées.|長押しで保存。保存済みの画像は取り消せません。|Toque e segure para salvar. Cópias salvas não podem ser recolhidas.|Zum Speichern gedrückt halten. Gespeicherte Kopien bleiben erhalten.|길게 눌러 저장하세요. 저장된 사본은 회수할 수 없어요.
+""")
+)
+
+READING.update(
+    labels("""
+{n} family like|{n} familia dio un me gusta|Piace a {n} famiglia|{n} famille a aimé|{n}家族がいいね|{n} família curtiu|{n} Familie gefällt das|{n}가족이 좋아해요
+{n} family likes|{n} familias dieron un me gusta|Piace a {n} famiglie|{n} familles ont aimé|{n}家族がいいね|{n} famílias curtiram|{n} Familien gefällt das|{n}가족이 좋아해요
+""")
+)
+
+READING.update(
+    labels("""
+Preview · not shared yet|Vista previa · aún sin compartir|Anteprima · non ancora condivisa|Aperçu · pas encore partagé|プレビュー · 未共有|Prévia · ainda não compartilhada|Vorschau · noch nicht geteilt|미리보기 · 공유 전
+The cook|Quien cocinó|Chi ha cucinato|La personne qui a cuisiné|作った人|Quem cozinhou|Wer gekocht hat|요리한 분
+Photo terms|Permiso de imagen|Consenso per le foto|Droit à l’image|写真の利用許諾|Uso de imagem|Einwilligung für Fotos|사진 사용 동의
+The cook and everyone pictured agree to publish this relationship, quote and chosen photo and allow others to save and share them. Saved copies cannot be recalled.|Quien cocinó y quienes aparecen en la foto aceptan publicar el vínculo, la cita y la foto elegida, y que se guarden y compartan. Las copias guardadas no se pueden retirar.|Chi ha cucinato e le persone ritratte accettano che il rapporto, la citazione e la foto scelta siano pubblicati, salvati e condivisi. Le copie salvate non si possono ritirare.|La personne qui a cuisiné et celles qui figurent sur la photo acceptent la publication du lien entre nous, de la citation et de la photo choisie, ainsi que leur enregistrement et leur partage. Les copies enregistrées ne peuvent pas être retirées.|料理を作った人と写真に写った全員が、続柄・言葉・選んだ写真の公開と保存・共有に同意しています。保存された画像は取り消せません。|Quem cozinhou e as pessoas na foto autorizam a publicação, o salvamento e o compartilhamento do vínculo, da frase e da foto escolhida. Cópias salvas não podem ser recolhidas.|Die Person, die gekocht hat, und alle Abgebildeten sind damit einverstanden, dass die Beziehung, das Zitat und das gewählte Foto veröffentlicht, gespeichert und geteilt werden. Gespeicherte Kopien bleiben erhalten.|요리한 분과 사진 속 모든 분이 관계, 인용문과 선택한 사진의 공개 및 저장과 공유에 동의했어요. 저장된 사본은 회수할 수 없어요.
+Confirm and share|Confirmar y compartir|Conferma e condividi|Confirmer et partager|確認して共有|Confirmar e compartilhar|Bestätigen und teilen|확인 후 공유
+Make changes|Editar|Modifica|Modifier|修正する|Editar|Bearbeiten|수정하기
 """)
 )

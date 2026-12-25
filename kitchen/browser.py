@@ -197,7 +197,9 @@ class TwoKitchens(StaticLiveServerTestCase):
                 page.goto(base + path if path.startswith("/") else path)
                 if path in (album_path, url):
                     expect(page.locator(".honor a[href^='/recreation/']")).to_be_visible()
-                    expect(page.locator(".card-stats")).to_contain_text("1 Star")
+                    expect(page.locator(".card-stats")).to_contain_text(
+                        "1 颗星" if page == a else "1 Star"
+                    )
                 if path in ("/", album_path, url):
                     expect(page.locator("blockquote.pride")).to_have_text(pride)
                 self.assertTrue(
@@ -2503,3 +2505,70 @@ class SafetyJourney(StaticLiveServerTestCase):
             self.assertEqual(visitor.goto(url).status, 200)
             self.assertFalse(errors)
             browser.close()
+
+
+class ShareLanguages(StaticLiveServerTestCase):
+    def test_family_card_canvas_and_copy_fallback(self):
+        from django.contrib.auth.models import User
+
+        from .models import Family
+        from .test_discovery import BASE
+
+        cache.clear()
+        owner, visitor = [
+            Family.objects.create(manager=User.objects.create(username=name), name=name)
+            for name in ("测试相册", "TEST")
+        ]
+        book = owner.books.create(public=True)
+        page = book.pages.create(number=1, approved=True, doc={**BASE, "pride": "TEST!"})
+        book.stars.add(visitor)
+        Note.objects.create(
+            page=page,
+            family=visitor,
+            kind="success",
+            country="FR",
+            share_origin=True,
+            result="TEST",
+        )
+        link = self.live_server_url + owner.get_absolute_url() + "honors/"
+        with sync_playwright() as tool:
+            for engine, lang, button, phrases, hold in [
+                (
+                    tool.chromium,
+                    "ja",
+                    "家族カードを作る",
+                    ("星1個", "再現成功1回", "1の国・地域"),
+                    "長押しでコピー",
+                ),
+                (
+                    tool.webkit,
+                    "fr",
+                    "Créer une carte de famille",
+                    ("1 étoile", "1 recette reproduite avec succès", "1 pays ou territoire"),
+                    "Appui long pour copier",
+                ),
+            ]:
+                with engine.launch() as browser:
+                    p = browser.new_page(
+                        locale=lang, viewport={"width": 360, "height": 780}, is_mobile=True
+                    )
+                    p.set_default_timeout(5000)
+                    p.add_init_script("""
+                    Object.defineProperty(navigator,'share',{value:undefined});
+                    Object.defineProperty(navigator,'clipboard',{value:undefined});
+                    window.drawn=[];
+                    const ctx=CanvasRenderingContext2D.prototype, draw=ctx.fillText;
+                    ctx.fillText=function(text,...args){window.drawn.push(text);return draw.call(this,text,...args)};
+                    """)
+                    p.goto(link)
+                    p.get_by_role("button", name=button).click()
+                    image = p.locator(".card-output img")
+                    expect(image).to_be_visible()
+                    self.assertEqual(image.evaluate("img => img.naturalWidth"), 1080)
+                    lines = p.evaluate("drawn.join(' ')")
+                    for phrase in (*phrases, owner.name):
+                        self.assertIn(phrase, lines)
+                    p.click(".postcard .share")
+                    expect(p.locator(".card-status")).to_contain_text(hold)
+                    expect(p.locator(".card-status input")).to_have_value(link)
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))

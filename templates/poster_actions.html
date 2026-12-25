@@ -4,7 +4,7 @@
 {% for fact in poster_info.highlights %}<div dir="auto">{{ fact }}</div>{% endfor %}</aside>{% endif %}
 {{ poster_info|json_script:"poster-info" }}
 <section class="postcard fan-kit" id="actions" data-path="{{ p.get_absolute_url }}" data-public="{{ poster_info.path }}" data-qr="{{ qr }}" data-logo="{% static 'masthead.svg' %}" data-star="{% static 'spark.svg' %}" data-copy="{% say '链接已复制' 'Link copied' %}" data-failed="{% say '请刷新页面，核对最新公开内容。' 'Please refresh to check the latest public version.' %}" data-auto="{% say '机翻' 'Machine translated' %}">
-{% if not cook_view %}<div hidden><span class="card-quote">{{ d.pride }}</span><span class="card-stats">{% if stars %}{{ stars }} Star{{ stars|pluralize }}{% endif %}</span></div>{% endif %}
+{% if not cook_view %}<div hidden><span class="card-quote">{{ d.pride }}</span><span class="card-stats">{% if stars %}{% honor_count "star" stars %}{% endif %}</span></div>{% endif %}
 <div class="voices">
 {% if cook_view %}<a href="{{ p.get_absolute_url }}card/{{ poster_info.suffix }}">{% say "我来炫耀" "Show it off" %}</a><strong aria-current="page">{% say "发给家人" "Send to family" %}</strong>
 {% else %}<button type="button" class="make-card" id="save">{% include "icon.html" with name="star" filled=True only %}{% say "我来炫耀" "Show it off" %}</button>
