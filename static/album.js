@@ -718,10 +718,13 @@ if (kitchen) {
   } catch {} // Restricted webviews can still use the live checklist.
   let index = Number.isInteger(saved?.index) && steps[saved.index] ? saved.index : 0;
   let single = steps.length > 1 && saved?.single === true;
+  let atStep = saved?.atStep;
   function remember() {
+    const bounds = single && steps[index].getBoundingClientRect();
+    atStep = single && bounds.top < innerHeight && bounds.bottom > 0;
     const checked = checks.flatMap((box,i)=>box.checked ? [i] : []);
     try {
-      history.replaceState({...history.state, cooking:{version, checked, index, single}}, "");
+      history.replaceState({...history.state, cooking:{version, checked, index, single, atStep}}, "");
     } catch {} // History can be unavailable or rate limited.
   }
   for (const item of kitchen.querySelectorAll(".ingredient")) {
@@ -761,11 +764,31 @@ if (kitchen) {
         for(const step of steps) step.removeAttribute("aria-describedby");
       }
       if (restore) return; // Leave scroll and focus to the browser.
-      remember();
       byId("directions").scrollIntoView({block:"start"});
+      remember();
     }
     toggle.hidden=false;
-    if (single) draw(true,true);
+    if (single) {
+      draw(true,true);
+      // WebKit may return to the ingredients anchor instead of the visible step.
+      if (saved.atStep) window.addEventListener("pageshow", event=>{
+        if (event.persisted || !single || !["","#recipe","#directions"].includes(location.hash)) return;
+        requestAnimationFrame(()=>{
+          const bounds = steps[index].getBoundingClientRect();
+          if (bounds.top >= innerHeight || bounds.bottom <= 0) {
+            byId("directions").scrollIntoView({block:"start"});
+          }
+        });
+      },{once:true});
+    }
+    // Some engines stop accepting history writes before pagehide.
+    // Observe only the list boundary, never record individual scroll positions.
+    if ("IntersectionObserver" in window) {
+      const observer = new IntersectionObserver(([entry])=>{
+        if (single && entry.isIntersecting !== atStep) remember();
+      });
+      observer.observe(byId("steps"));
+    }
     toggle.onclick=()=>draw(!single);
     back.onclick=()=>{if(index>0){index--;draw(true);}};
     next.onclick=()=>{if(index<steps.length-1){index++;draw(true);}};

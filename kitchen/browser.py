@@ -2442,7 +2442,7 @@ class AcrossTables(StaticLiveServerTestCase):
                 region="浙江",
                 language="zh",
                 pride="手写测试",
-                ingredients=[dict(name="物品甲", amount="未知", unit="")],
+                ingredients=[dict(name=f"物品{n}", amount="未知", unit="") for n in range(20)],
                 steps=["第一步待确认", "第二步待确认"],
                 cues="未知",
                 conditions="未知",
@@ -2464,7 +2464,7 @@ class AcrossTables(StaticLiveServerTestCase):
                 p.click(".method-link")
                 expect(p.locator("#recipe")).to_contain_text("待问家人")
                 p.click(".ingredient strong")
-                expect(p.locator(".ingredient input")).to_be_checked()
+                expect(p.locator(".ingredient input").first).to_be_checked()
                 p.click("#one-step")
                 expect(p.locator("#steps li:visible")).to_have_text("第一步待确认")
                 p.click("#forward-step")
@@ -2473,16 +2473,32 @@ class AcrossTables(StaticLiveServerTestCase):
                 current = p.url
                 self.assertEqual(
                     p.evaluate("history.state.cooking"),
-                    dict(version=first.get_absolute_url(), checked=[0], index=1, single=True),
+                    dict(
+                        version=first.get_absolute_url(),
+                        checked=[0],
+                        index=1,
+                        single=True,
+                        atStep=True,
+                    ),
                 )
                 p.reload()
-                expect(p.locator(".ingredient input")).to_be_checked()
+                expect(p.locator(".ingredient input").first).to_be_checked()
                 expect(p.locator("#steps li:visible")).to_have_text("第二步待确认")
                 expect(p.locator("#step-count")).to_have_text("2 / 2")
+                expect(p.locator("#step-2")).to_be_in_viewport()
+                self.assertEqual(p.locator(".ingredient input:checked").count(), 1)
                 expect(p).to_have_url(current)
+                p.locator("#recipe").evaluate("el=>el.scrollIntoView()")
+                p.evaluate(
+                    "() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))"
+                )
+                self.assertFalse(p.evaluate("history.state.cooking.atStep"))
+                p.reload()
+                expect(p.locator("#step-2")).not_to_be_in_viewport()
+                expect(p.locator("#step-count")).to_have_text("2 / 2")
                 shared = p.context.new_page()
                 shared.goto(current)
-                expect(shared.locator(".ingredient input")).not_to_be_checked()
+                expect(shared.locator(".ingredient input").first).not_to_be_checked()
                 expect(shared.locator("#steps li:visible")).to_have_count(2)
                 # The latest-version URL first resolves to v1, then to real v2.
                 latest = self.live_server_url + book.get_absolute_url()
@@ -2496,7 +2512,7 @@ class AcrossTables(StaticLiveServerTestCase):
                 shared.click("#forward-step")
                 shared.reload()
                 expect(shared.locator("#dish")).to_contain_text("新版")
-                expect(shared.locator(".ingredient input")).not_to_be_checked()
+                expect(shared.locator(".ingredient input").first).not_to_be_checked()
                 expect(shared.locator("#steps li:visible")).to_have_count(2)
                 shared.evaluate(
                     "() => { history.replaceState=()=>{throw new Error('unavailable')}; }"
@@ -2505,7 +2521,7 @@ class AcrossTables(StaticLiveServerTestCase):
                 shared.click("#one-step")
                 shared.click("#forward-step")
                 expect(shared.locator("#steps li:visible")).to_have_text("第二步待确认")
-                expect(shared.locator(".ingredient input")).to_be_checked()
+                expect(shared.locator(".ingredient input").first).to_be_checked()
                 shared.close()
                 p.click("#back-step")
                 p.click("#one-step")
