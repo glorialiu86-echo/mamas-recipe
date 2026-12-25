@@ -543,12 +543,19 @@ class ChatImport(StaticLiveServerTestCase):
             p.set_default_timeout(4000)
             p.goto(self.live_server_url + "/start/")
             p.click("#interview-copy")
-            self.assertEqual(
-                p.evaluate("navigator.clipboard.readText()"),
-                (fixtures.parent.parent / "static/interview-zh.txt").read_text(
-                    encoding="utf-8-sig"
-                ),
+            interview = p.evaluate("navigator.clipboard.readText()")
+            self.assertTrue(
+                interview.startswith(
+                    (fixtures.parent.parent / "static/interview-zh.txt").read_text(
+                        encoding="utf-8-sig"
+                    )
+                )
             )
+            link = interview.splitlines()[-1]
+            self.assertEqual(link, self.live_server_url + "/start/#export-copy")
+            p.goto(self.live_server_url + "/")
+            p.goto(link)
+            expect(p.locator("#export-copy")).to_be_in_viewport()
             p.click("#export-copy")
             self.assertEqual(
                 p.evaluate("navigator.clipboard.readText()"),
@@ -1448,6 +1455,55 @@ class MobileTribute(StaticLiveServerTestCase):
 
 
 class GuestInterview(StaticLiveServerTestCase):
+    def test_return_to_guest_tab_after_signing_in_elsewhere(self):
+        from pathlib import Path
+
+        from django.contrib.auth.models import User
+
+        from .models import Family
+
+        cache.clear()
+        password = secrets.token_urlsafe(24)
+        manager = User.objects.create_user("returning", password=password)
+        family = Family.objects.create(name="TEST ALBUM", manager=manager)
+        fixture = Path(__file__).parent / "fixtures/chatgpt-draft.txt"
+        with sync_playwright() as pw:
+            for engine in (pw.webkit, pw.chromium):
+                with self.subTest(engine=engine.name), engine.launch() as browser:
+                    context = browser.new_context(
+                        locale="zh-CN",
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport=dict(width=320, height=760),
+                    )
+                    p = context.new_page()
+                    p.set_default_timeout(4000)
+                    p.goto(self.live_server_url + "/spring/")
+                    p.tap(".holiday .btn")
+                    link = p.input_value("#interview-text").splitlines()[-1]
+                    p.goto(self.live_server_url + "/")
+                    p.goto(link)
+                    expect(p.locator("#export-copy")).to_be_in_viewport()
+                    if engine.name == "webkit":
+                        p.set_input_files("input[name=document]", fixture)
+                    else:
+                        p.fill("#raw", fixture.read_text())
+                    other = context.new_page()
+                    other.goto(self.live_server_url + "/login/")
+                    other.fill("[name=username]", "returning")
+                    other.fill("[name=password]", password)
+                    other.locator("form:has([name=password]) button").last.click()
+                    expect(other.locator('a[href="/mine/"]')).to_be_visible()
+                    p.bring_to_front()
+                    p.tap("button[name=import]")
+                    expect(p.locator("h1")).to_have_text("团圆汤", timeout=2000)
+                    expect(p.locator("#keep")).to_contain_text("TEST ALBUM")
+                    expect(p.locator("#id_pride")).to_have_value("")
+                    p.tap("#save > button")
+                    p.wait_for_url("**/r/**")
+        self.assertEqual(family.books.count(), 2)
+        self.assertFalse(family.books.filter(public=True).exists())
+
     def test_guest_chat(self):
         from pathlib import Path
 

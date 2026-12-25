@@ -472,8 +472,6 @@ def start(r):
     context = intake.instructions(r)
     if r.method == "GET":
         return render(r, "start.html", context)
-    if r.user.is_authenticated:
-        return redirect("/record/")
     if community.limited("preview:" + r.writer_key, 20, 600):
         return HttpResponse(status=429)
     try:
@@ -486,6 +484,11 @@ def start(r):
     if ingredients.assess(doc) == ingredients.Rule.REJECT:
         messages.error(r, ingredients.notice(ingredients.Rule.REJECT))
         return render(r, "start.html", context)
+    if r.user.is_authenticated:
+        # A guest may have signed in on another tab while interviewing.
+        if not me(r):
+            raise Http404
+        return album_review(r, doc)
     # Only a random binding lives in the session. The document travels in
     # the private response and subsequent same-origin POST body, never a URL.
     binding = r.session.setdefault("guest_preview", secrets.token_urlsafe(32))
@@ -525,6 +528,10 @@ def keep_preview(r):
     else:
         return HttpResponse(status=400)
     r.session.pop("guest_preview", None)
+    return album_review(r, doc)
+
+
+def album_review(r, doc):
     return render(
         r,
         "review.html",

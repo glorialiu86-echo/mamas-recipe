@@ -497,6 +497,15 @@ function languagePicker(field) {
   };
 }
 if (byId("id_language")) languagePicker(byId("id_language"));
+// A sign-in in another tab rotates the CSRF cookie. Only a guest's first
+// preview is account-neutral. Keep signed saves and edits bound to their owner.
+const guestImport = document.querySelector('.import-card form[action="/start/"]');
+guestImport?.addEventListener("submit", () => {
+  if (guestImport.action !== location.origin + "/start/") return;
+  const token = document.cookie.match(/(?:^|;\s*)csrftoken=([a-zA-Z0-9]{32})(?:;|$)/);
+  if (token) guestImport.elements.csrfmiddlewaretoken.value = token[1];
+});
+
 for (const button of document.querySelectorAll("[data-copy-prompt]")) button.onclick=copyPrompt;
 async function copyPrompt(){
   const prompt=byId(this.dataset.copyPrompt);

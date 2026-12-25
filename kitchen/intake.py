@@ -54,6 +54,14 @@ def instructions(r):
             "This preference is not evidence of the cook’s language or location. "
             "Do not translate the recipe or change protocol keys.\n\n" + export
         )
+    if r.path in ("/start/", "/record/"):
+        # A fresh interview can return in any browser. Never copy a draft path or query.
+        link = r.build_absolute_uri("/start/#export-copy")
+        reminder = t(
+            "只有在提醒我整理菜谱时，才单独一行给我下面的回程链接，方便我复制第二条指令。不要访问链接、添加参数或把它写进菜谱。现在仍然只问家人是否同意。",
+            "Only when reminding me to organize the recipe, show this return link on its own line so I can copy the second instruction. Do not open it, add parameters or include it in the recipe. For now ask only about consent.",
+        )
+        prompt += f"\n{reminder}\n{link}"
     return dict(prompt=prompt, export_prompt=export)
 
 
