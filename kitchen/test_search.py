@@ -2,7 +2,7 @@ import json
 
 from django.contrib.auth.models import User
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from . import community, translations
 from .models import Book, Family, Memory, Page, SearchTag
@@ -180,6 +180,69 @@ class Search(TestCase):
         self.assertFalse(self.found(title="饺子"))
         call_command("rebuild_search")
         self.assertFalse(SearchTag.objects.filter(page__book=p.book).exists())
+
+    @override_settings(COVER_QUEUE=True, COVER_RPM=2, COVER_DAILY_FEN=1)
+    def test_public_caption_is_searchable_without_a_second_translation(self):
+        from unittest.mock import patch
+
+        from . import covers
+        from .models import CoverUsage
+
+        p = self.cn
+        p.doc["relation"] = "楼下那位大厨"
+        p.save()
+        twin = self.make(self.it, relation=p.doc["relation"], steps=["another method"])
+        other = self.make(self.it, relation="阿姨", pride="另一句")
+        reply = dict(title="Ravioles Esmeralda", pride="EXCLUDEDQUOTE", relation="Dad")
+        with patch(
+            "kitchen.short_provider.translate", return_value=(json.dumps(reply), 100, 20)
+        ) as call:
+            self.client.get("/cards/translation/", {"ids": p.pk}, HTTP_ACCEPT_LANGUAGE="es")
+            self.assertFalse(self.found(title="Esmeralda"))
+            self.assertTrue(covers.run_one())
+            self.assertEqual(self.found(title="esmeralda"), {p.pk, twin.pk})
+            self.assertEqual(self.found(q="esmeralda", ingredient="tomato", family="小满"), {p.pk})
+            self.assertEqual(self.found(title="esmerladA"), {p.pk, twin.pk})
+            self.assertEqual(self.found(relation="dad"), {p.pk, twin.pk})
+            self.assertFalse(self.found(parent="dad", alignment="good"))
+            for field, term in (
+                ("q", "EXCLUDEDQUOTE"),
+                ("ingredient", "Esmeralda"),
+                ("cook", "Dad"),
+            ):
+                self.assertFalse(self.found(**{field: term}))
+            self.assertNotIn(other.pk, self.found(title="esmeralda"))
+            self.assertFalse(covers.run_one())
+            call.assert_called_once()
+            self.assertEqual(CoverUsage.objects.count(), 1)
+        call_command("rebuild_search")
+        self.assertEqual(self.found(title="esmeralda", relation="Dad"), {p.pk, twin.pk})
+        p.translations = {
+            "es": ["FirmaFamiliar" if s == p.doc["title"] else s for s in translations.lines(p.doc)]
+        }
+        p.save(update_fields=["translations"])
+        self.assertEqual(self.found(title="esmeralda"), {twin.pk})
+        self.assertEqual(self.found(title="FirmaFamiliar"), {p.pk})
+        self.assertEqual(self.found(relation="dad"), {twin.pk, p.pk})
+        # Older translations rejected by the reader cannot displace a visible title.
+        p.translations["es"][0] = "UnpublishedAlias 9876"
+        p.save(update_fields=["translations"])
+        self.assertEqual(self.found(title="esmeralda"), {p.pk, twin.pk})
+        self.assertFalse(self.found(title="UnpublishedAlias"))
+        p.translations["es"][0] = "FirmaFamiliar"
+        p.save(update_fields=["translations"])
+        newer = twin.book.pages.create(
+            number=2, approved=True, doc={**twin.doc, "steps": ["updated"]}
+        )
+        self.assertEqual(self.found(title="esmeralda"), {newer.pk})
+        newer.doc["country"] = "IT"
+        newer.save(update_fields=["doc"])
+        self.assertFalse(self.found(title="esmeralda"))
+        community.take_down(newer)
+        self.assertEqual(self.found(title="esmeralda"), {twin.pk})
+        twin.book.public = False
+        twin.book.save(update_fields=["public"])
+        self.assertFalse(self.found(title="esmeralda"))
 
     def test_block_and_random(self):
         self.client.force_login(self.user)

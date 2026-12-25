@@ -5,7 +5,7 @@ from django.db.models.signals import post_save
 from django.dispatch import receiver
 
 from . import places, translations
-from .models import Book, Family, Page, SearchTag
+from .models import Book, CoverTranslation, Family, Page, SearchTag
 from .vocabulary import credit_role, normalize
 
 
@@ -15,7 +15,25 @@ def tokens(value):
     return " ".join(ch if ch != " " else "gap" for ch in value)
 
 
-def entries(page):
+def caption_keys(page, target):
+    from . import covers
+
+    doc = page.doc
+    if not doc.get("language") or translations.primary(doc["language"]) == target:
+        return
+    if doc.get("title") and doc.get("pride") and not translations.family_lines(page, target):
+        yield covers.identity(page, target), ("title", "title")
+    role = covers.role_key(page, target)
+    if role:
+        # A translated nickname is searchable, never evidence of kinship.
+        yield role, ("role_alias", "relation")
+
+
+def tag(page, kind, value):
+    return dict(page_id=page.pk, kind=kind, value=value, tokens="gap " + tokens(value) + " gap")
+
+
+def entries(page, *, include_covers=False):
     d = page.doc
     code = d.get("country", "")
     found = places.resolve(code, d.get("region", ""))
@@ -31,18 +49,54 @@ def entries(page):
         "relation": [d.get("relation") or credit_role(d.get("cook"))],
         "festival": d.get("festivals", []),
     }
-    if page.translations:
-        source = translations.lines(d)
-        for values in page.translations.values():
-            if len(source) == len(values):
-                lookup = dict(zip(source, values))
-                fields["title"].append(lookup.get(d.get("title")))
-                fields["ingredient"].extend(lookup.get(name) for name in names)
+    for target in page.translations:
+        lookup = translations.family_lines(page, target)
+        if lookup:
+            fields["title"].append(lookup.get(d.get("title")))
+            fields["ingredient"].extend(lookup.get(name) for name in names)
+    # Migration 0015 runs before the translation table exists.
+    if include_covers:
+        from .covers import LANGS
+
+        keys = dict(pair for target in LANGS for pair in caption_keys(page, target))
+        for key, row in CoverTranslation.objects.in_bulk(keys).items():
+            kind, field = keys[key]
+            fields.setdefault(kind, []).append(row.ready.get(field))
     for kind, items in fields.items():
         for value in sorted({normalize(s) for s in items if s} - {""}):
-            yield dict(
-                page_id=page.pk, kind=kind, value=value, tokens="gap " + tokens(value) + " gap"
-            )
+            yield tag(page, kind, value)
+
+
+@receiver(post_save, sender=CoverTranslation)
+def caption_ready(sender, instance, raw, **kwargs):
+    from .covers import LANGS
+
+    if raw or not instance.ready or not instance.page_id or instance.target not in LANGS:
+        return
+    pair = dict(caption_keys(instance.page, instance.target)).get(instance.pk)
+    if not pair:
+        return
+    kind, field = pair
+    value = normalize(instance.ready.get(field) or "")
+    if not value:
+        return
+    # Identical public versions can share one cached response.
+    source = instance.page.doc[field]
+    candidates = Page.objects.only("doc", "translations")
+    if term := normalize(source):
+        candidates = candidates.filter(search_tags__kind=field, search_tags__value=term)
+    else:
+        candidates = candidates.filter(**{"doc__" + field: source})
+    indexed = SearchTag.objects.filter(kind=kind, value=value).values("page_id")
+    pages = current_pages(candidates).exclude(pk__in=indexed)
+    SearchTag.objects.bulk_create(
+        [
+            SearchTag(**tag(page, kind, value))
+            for page in pages.iterator()
+            if (instance.pk, pair) in caption_keys(page, instance.target)
+        ],
+        batch_size=200,
+    )
 
 
 def current_pages(pages):
@@ -67,7 +121,9 @@ def refresh(book_id):
         .first()
     )
     if page:
-        SearchTag.objects.bulk_create([SearchTag(**row) for row in entries(page)], batch_size=200)
+        SearchTag.objects.bulk_create(
+            [SearchTag(**row) for row in entries(page, include_covers=True)], batch_size=200
+        )
 
 
 @receiver(post_save, sender=Page)

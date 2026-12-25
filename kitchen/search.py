@@ -71,19 +71,25 @@ def contains(words, *, whole=False):
     return Q(pk__in=RawSQL("SELECT rowid FROM kitchen_fts WHERE kitchen_fts MATCH %s", (query,)))
 
 
+def kinds(kind):
+    return ("relation", "role_alias") if kind == "relation" else (kind,)
+
+
 def match(kind, word):
     lookup = aliases().get(word, {})
     where = Q(pk__in=[])
     if kind != "country":
         literal = contains([word])
-        where |= (literal & ~Q(kind="country")) if kind == "q" else (literal & Q(kind=kind))
+        where |= (
+            (literal & ~Q(kind="country")) if kind == "q" else (literal & Q(kind__in=kinds(kind)))
+        )
     for field, group in lookup.items():
         if kind not in ("q", field):
             continue
         if field == "country":
             where |= Q(kind="country", value__in=group)
         elif field == "relation":
-            where |= Q(kind=field, value__in=group)
+            where |= Q(kind__in=kinds(field), value__in=group)
         else:
             where |= Q(kind=field) & contains(group, whole=True)
     if kind == "country" and "country" not in lookup:
@@ -155,7 +161,7 @@ def alternatives(kind, word, visible):
         segments = [word[:n], word[n : 2 * n], word[2 * n :]]
         candidates = SearchTag.objects.filter(contains(segments), page__in=visible)
         if kind != "q":
-            candidates = candidates.filter(kind=kind)
+            candidates = candidates.filter(kind__in=kinds(kind))
         for value in candidates.values_list("value", flat=True).distinct()[:800]:
             options.update(w for w in value.split() if close(w, word))
     return sorted(options - {word})[:6]

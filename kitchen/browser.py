@@ -1563,7 +1563,9 @@ class MobileReading(StaticLiveServerTestCase):
                     with second.expect_response(endpoint, timeout=3000):
                         second.goto(self.live_server_url + family.get_absolute_url())
                     result = dict(
-                        title=locale + " TEST", pride=locale + " TEST!", relation=locale + " ROLE"
+                        title="Ravioles Esmeralda" if locale == "es" else "Ravioles Émeraude",
+                        pride=locale + " TEST!",
+                        relation="Tía del barrio" if locale == "es" else "Tante du quartier",
                     )
                     with patch(
                         "kitchen.short_provider.translate",
@@ -1587,6 +1589,18 @@ class MobileReading(StaticLiveServerTestCase):
                         first.reload()
                         expect(first.locator(".pride .reading")).to_have_text(result["pride"])
                         expect(first.locator("[data-cover-key]")).to_have_count(0)
+                        title = first.locator(".card-title .reading").inner_text()
+                        role = first.locator(".card-role .reading").inner_text()
+                        first.goto(self.live_server_url + "/search/")
+                        first.fill("#explore input[name=q]", title)
+                        first.tap(".refine summary")
+                        first.fill("#explore input[name=relation]", role)
+                        first.tap(".refine button")
+                        expect(first.locator(".card-title .reading")).to_have_text(result["title"])
+                        first.tap(".card-title .reading")
+                        expect(first).to_have_url(self.live_server_url + page.get_absolute_url())
+                        expect(first.locator("main")).to_contain_text("测试原话！")
+                        expect(first.locator("main")).not_to_contain_text("PRIVATE_MEMORY")
                         self.assertFalse(pool.submit(work).result(timeout=5))
                         provider.assert_called_once()
                         self.assertNotIn("PRIVATE", str(provider.call_args))

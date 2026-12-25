@@ -119,15 +119,20 @@ def validate_lines(raw, source, original, existing=None):
     return merged
 
 
+def family_lines(page, target):
+    translated = page.translations.get(target)
+    if translated:
+        source = lines(page.doc)
+        if len(translated) == len(source) and all(
+            numbers(a) == numbers(b) for a, b in zip(source, translated)
+        ):
+            return dict(zip(source, translated))
+    return {}
+
+
 def prepare(page, request, *, display=None):
     page.target = display or preferred(request)
     page.localized = {}
     if page.approved and page.book.public and not page.book.hidden:
-        translated = page.translations.get(page.target)
-        if translated:
-            source = lines(page.doc)
-            if len(translated) == len(source) and all(
-                numbers(a) == numbers(b) for a, b in zip(source, translated)
-            ):
-                page.localized = dict(zip(source, translated))
+        page.localized = family_lines(page, page.target)
     return page
