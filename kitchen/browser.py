@@ -1816,3 +1816,87 @@ class MobilePractice(StaticLiveServerTestCase):
                     browser.close()
         self.assertEqual(page.notes.count(), 2)
         self.assertFalse(book.latest.notes.exists())
+
+
+class MobilePride(StaticLiveServerTestCase):
+    def test_own_words_only(self):
+        from django.contrib.auth.models import User
+
+        from .models import Family
+
+        user = User.objects.create_user("pride-author")
+        Family.objects.create(manager=user, name="家庭测试")
+        self.client.force_login(user)
+        with sync_playwright() as pw:
+            for engine in [pw.webkit, pw.chromium]:
+                browser = engine.launch()
+                try:
+                    for locale, words, ending in [
+                        ("zh-CN", "我家的第一", "我家的第一！"),
+                        ("ja-JP", "うちが一番", "うちが一番！"),
+                        ("en-US", "My favorite", "My favorite!"),
+                        ("ko-KR", "최고", "최고!"),
+                        ("de-DE", "Die besten", "Die besten!"),
+                        ("it-IT", "Il migliore", "Il migliore!"),
+                        ("pt-BR", "O melhor", "O melhor!"),
+                        ("es-ES", "Mi favorita", "¡Mi favorita!"),
+                        ("fr-FR", "Ma préférée", "Ma préférée !"),
+                    ]:
+                        p = browser.new_page(
+                            is_mobile=True,
+                            has_touch=True,
+                            locale=locale,
+                            viewport={"width": 320 if engine == pw.webkit else 390, "height": 780},
+                        )
+                        p.context.add_cookies(
+                            [
+                                dict(
+                                    name="sessionid",
+                                    value=self.client.cookies["sessionid"].value,
+                                    url=self.live_server_url,
+                                )
+                            ]
+                        )
+                        p.set_default_timeout(4000)
+                        p.goto(self.live_server_url + "/record/?manual=1")
+                        line = p.locator("#id_pride")
+                        mark = p.locator("#pride-mark")
+                        expect(line).to_have_value("")
+                        expect(mark).to_be_visible()
+                        self.assertEqual(
+                            line.evaluate("el=>new FormData(el.form).getAll('pride')"), [""]
+                        )
+                        self.assertTrue(
+                            p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                        )
+                        if locale == "zh-CN":
+                            expect(line).to_have_attribute(
+                                "placeholder", "我妈包的饺子是全世界得肉率最高的饺子！"
+                            )
+                        for value in [words + "？", words + "!!!", words + "。", words + "！"]:
+                            line.fill(value)
+                            expect(mark).not_to_be_visible()
+                            expect(line).to_have_value(value)
+                        line.dispatch_event("compositionstart")
+                        line.fill(words)
+                        line.dispatch_event("compositionend")
+                        expect(line).to_have_value(words)
+                        self.assertEqual(
+                            line.evaluate("el=>new FormData(el.form).get('pride')"), words
+                        )
+                        mark.tap()
+                        expect(line).to_have_value(ending)
+                        line.press("Backspace")
+                        expect(line).to_have_value(ending[:-1])
+                        expect(mark).not_to_be_visible()
+                        p.reload()
+                        mark.tap()
+                        expect(mark).not_to_be_visible()
+                        expect(line).to_have_value("")
+                        p.reload()
+                        line.press("Backspace")
+                        expect(mark).not_to_be_visible()
+                        expect(line).to_have_value("")
+                        p.close()
+                finally:
+                    browser.close()

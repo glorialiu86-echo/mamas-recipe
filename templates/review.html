@@ -34,7 +34,7 @@
 {% if doc.highlights %}<fieldset class="picks"><legend>{% say "菜谱亮点" "Recipe highlights" %}</legend>
 <small>{% say "只勾选核实过、愿意放上海报的细节。" "Only tick verified details you want on the poster." %}</small>
 {% for line in doc.highlights %}<label><input type="checkbox" name="confirmed_highlights" value="{{ forloop.counter0 }}" {% if forloop.counter0|stringformat:"s" in checked %}checked{% endif %}> <bdi>{{ line }}</bdi></label>{% endfor %}</fieldset>{% endif %}
-<p class="pridefield">{{ form.pride.errors }}{{ form.pride.label_tag }}<span>{% say "不讲文采，怎么夸都行。今天可以先空着，公开前再亲手写。" "This line is yours. What’s the first thing you’d tell a friend?" %}</span>{{ form.pride }}</p>
+{% include "pride_input.html" with field=form.pride only %}
 <p>{{ form.relation.errors }}{{ form.relation.label_tag }}{{ form.relation }}</p>
 <details class="optional-place" {% if form.festivals.value or form.festivals.errors %}open{% endif %}><summary>{% say "节日 · 可选" "Festivals · optional" %}</summary>
 <p>{{ form.festivals.errors }}{{ form.festivals.label_tag }}{{ form.festivals }}</p>

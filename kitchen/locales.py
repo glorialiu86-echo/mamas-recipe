@@ -268,3 +268,15 @@ Less per portion|Menos por ración|In meno per porzione|En moins par portion|一
 Same proportion|Misma proporción|Stessa proporzione|Même proportion|同じ割合|Mesma proporção|Gleiches Verhältnis|같은 비율
 """)
 )
+
+READING.update(
+    labels("""
+Brag about your family!|¡Presume de tu familia!|Vantati della tua famiglia!|Vante les talents de ta famille !|家族の自慢、思いっきりどうぞ！|Mostre seu orgulho pela família!|Gib mit deiner Familie an!|우리 가족 자랑, 마음껏 해 봐요!
+Don’t hold back. This is your family’s fan club.|Sin modestia. Este es el club de fans de tu familia.|Niente modestia, qui siamo nel fan club della tua famiglia.|Pas de modestie, c’est le fan-club de ta famille.|遠慮はいりません。ここはあなたの家族のファンクラブです。|Sem timidez. Este é o fã-clube da sua família.|Nur zu, das ist der Fanclub deiner Familie.|여긴 우리 가족 팬클럽이에요. 사양하지 마세요.
+My mom packs more meat into a dumpling than anyone in the world!|¡Nadie en el mundo pone tanta carne en un dumpling como mi mamá!|Nessuno al mondo mette più carne nei ravioli di mia mamma!|Personne au monde ne met autant de viande dans ses raviolis que ma mère !|うちのお母さんの餃子は、お肉のぎっしり度が世界一！|Ninguém no mundo põe tanta carne nos bolinhos quanto a minha mãe!|Niemand auf der Welt packt so viel Fleisch in Teigtaschen wie meine Mama!|우리 엄마 만두는 고기가 꽉 찬 정도로 세계 1등이에요!
+Please set modesty aside!!!|¡¡¡Hoy nada de modestia!!!|Oggi niente modestia!!!|Un peu moins de modestie !!!|謙遜はちょっとお休み！！！|Hoje, nada de modéstia!!!|Bescheidenheit hat heute frei!!!|겸손은 잠시 내려놔요!!!
+!|!|!|!|！|!|!|!
+Hide exclamation hint|Ocultar exclamación|Nascondi punto esclamativo|Masquer le point d’exclamation|感嘆符を隠す|Ocultar exclamação|Ausrufezeichen ausblenden|느낌표 숨기기
+Add exclamation mark|Añadir signos de exclamación|Aggiungi punto esclamativo|Ajouter un point d’exclamation|感嘆符を付ける|Adicionar exclamação|Ausrufezeichen einfügen|느낌표 넣기
+""")
+)

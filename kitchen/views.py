@@ -635,7 +635,7 @@ def edit(r, pk=None, fork=None, proposal=None):
         if not form.is_valid():
             if asynchronous:
                 return JsonResponse({"error": next(iter(form.errors.values()))[0]}, status=400)
-            return review_document(r, context, doc, base)
+            return review_document(r, {**context, "form": form}, doc, base)
         d = form.cleaned_data
         selected = r.POST.getlist("confirmed_highlights")
         chosen = [line for i, line in enumerate(doc.pop("highlights", [])) if str(i) in selected]

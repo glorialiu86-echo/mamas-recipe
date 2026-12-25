@@ -1,0 +1,11 @@
+{% load words %}
+<div class="pridefield">
+  <label for="id_pride">{% say "大胆炫耀你的家人！" "Brag about your family!" %}</label>
+  <div id="pride-help">{% say "别谦虚，这里是你家的后援会。" "Don’t hold back. This is your family’s fan club." %}</div>
+  {{ field.errors }}
+  <div class="pride-editor">
+    <textarea id="id_pride" name="pride" dir="auto" rows="3" maxlength="180" aria-describedby="pride-help" {% if publishing %}required{% endif %} placeholder="{% say '我妈包的饺子是全世界得肉率最高的饺子！' 'My mom packs more meat into a dumpling than anyone in the world!' %}">{{ field.value|default_if_none:"" }}</textarea>
+    <input type="button" id="pride-mark" hidden value="{% say '！' '!' %}" data-hide="{% say '隐藏感叹号提示' 'Hide exclamation hint' %}" data-add="{% say '加感叹号' 'Add exclamation mark' %}" aria-controls="id_pride">
+  </div>
+  <small>{% say "请适当放弃谦虚！！！" "Please set modesty aside!!!" %}</small>
+</div>

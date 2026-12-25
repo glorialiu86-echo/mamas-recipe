@@ -704,3 +704,55 @@ if(byId("note-permission")){
   image.addEventListener("change",()=>{byId("id_permission").checked=false;update();});
   update();
 }
+
+// A separate, unnamed control keeps the hint out of FormData and cover previews.
+if (byId("pride-mark")) {
+  const input=byId("id_pride"), mark=byId("pride-mark");
+  const lang=document.documentElement.lang.split("-")[0];
+  let dismissed=false, composing=false;
+  function suffix(){
+    const value=input.value;
+    if(lang==="fr" && !/\s$/u.test(value)) return "\u202f!";
+    return mark.value;
+  }
+  function update(){
+    const words=input.value.trim();
+    const paired=lang==="es" && !words.startsWith("¡");
+    mark.hidden=dismissed || /[\p{P}‼⁉❗❕]$/u.test(words) ||
+      input.value.length+suffix().length+Number(paired)>input.maxLength;
+    mark.parentElement.classList.toggle("has-mark",!mark.hidden);
+    mark.parentElement.dataset.example=input.value?"":input.placeholder;
+    mark.setAttribute("aria-label",words?mark.dataset.add:mark.dataset.hide);
+    mark.title=mark.getAttribute("aria-label");
+  }
+  function dismiss(){
+    if(!composing && !input.value) {dismissed=true;update();}
+  }
+  input.addEventListener("compositionstart",()=>{composing=true;});
+  input.addEventListener("compositionend",()=>{composing=false;update();});
+  input.addEventListener("input",()=>{if(!composing) update();});
+  input.addEventListener("keydown",event=>{
+    if(!event.isComposing && ["Backspace","Delete"].includes(event.key)) dismiss();
+  });
+  input.addEventListener("beforeinput",event=>{
+    if(!event.isComposing && event.inputType?.startsWith("delete")){
+      if(mark.hidden && input.selectionEnd===input.value.length) dismissed=true;
+      dismiss();
+    }
+  });
+  mark.onclick=()=>{
+    if(composing || mark.hidden) return;
+    input.focus();
+    dismissed=true;
+    if(input.value.trim()){
+      const end=input.value.length;
+      input.setRangeText(suffix(),end,end,"end");
+      if(lang==="es" && !input.value.trimStart().startsWith("¡")){
+        input.setRangeText("¡",0,0,"preserve");
+      }
+      input.dispatchEvent(new Event("input",{bubbles:true}));
+    }
+    update();
+  };
+  update();
+}
