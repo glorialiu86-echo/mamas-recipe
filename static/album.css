@@ -102,7 +102,30 @@ li::marker {color:var(--rust);font:bold 18px var(--face)}
 .reel form {border-top:1px solid var(--line);margin-top:12px;padding-top:8px;font-size:14px;color:var(--faint)}
 .reel details {padding:6px;margin:0;box-shadow:none;border:0}
 .picks {grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}
+.keepsakes .memory-note {font-size:15px;color:var(--faint);margin-block:6px 16px}
+.keepsakes select[name=kind] {height:44px}
+.pick-tools.ready {display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px}
+.pick-tools.ready label {position:relative;flex:1 1 max-content;min-width:0}
+.pick-tools.ready .pick-label {
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;min-height:46px;
+  border:2px solid var(--ink);border-radius:var(--control);background:var(--cream);font-weight:850
+}
+.pick-label small {margin-inline-start:auto;font-size:13px;color:var(--faint);white-space:nowrap}
+.pick-tools.ready label:focus-within {outline:3px solid var(--rust);outline-offset:2px;border-radius:var(--control)}
+.pick-tools.ready label input[type=file]:not([type=hidden]) {
+  position:absolute;inset:0;opacity:0;margin:0;height:100%;cursor:pointer;padding:0
+}
+.pick-tools .clear-selection {font-size:14px}
+.pick-tools+p:empty,.reel.picks:empty {display:none}
 .picks img {height:110px}
+.picks [aria-busy=true] img {visibility:hidden}
+.picks [aria-busy=true]:before {
+  content:"";position:absolute;top:calc(50% - 12px);left:calc(50% - 12px);
+  width:24px;aspect-ratio:1;background:url(spark.svg) center/contain no-repeat
+}
+@media(prefers-reduced-motion:no-preference) {
+  .picks [aria-busy=true]:before {animation:twinkle .9s ease-in-out infinite}
+}
 .reel.picks>div {position:relative;min-width:0;border-radius:10px;background:var(--cream)}
 .reel.picks .invalid,.reel.picks .failed {outline:2px solid var(--rust)}
 .reel.picks small:not(:empty) {display:block;min-height:110px;padding:32px 9px 9px;color:var(--rust);font-weight:700}
