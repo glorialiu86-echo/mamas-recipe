@@ -6,9 +6,12 @@
  data-error="{% say '没有匹配这份原文。请让 AI 核对行数、数字和单位，再贴回完整回复。' 'Ask your AI to check the lines, numbers and units, then paste the complete reply again.' %}"
  data-download="{% say '下载设备语言包并翻译' 'Download language pack and translate' %}">
 {% if not letter %}
-<div class="row"><button type="button" data-copy-prompt="full-request" hidden id="copy-recipe">{% include "icon.html" with name="translate" only %} {% say "复制翻译指令" "Copy translation request" %} · {{ p.reader_target|language_name }}</button>
+<div class="row coach-row"><button type="button" data-copy-prompt="coach-prompt" id="coach">{% include "icon.html" with name="dish" only %} {% say "让 AI 教我做" "Cook with AI" %}</button>
+<button type="button" class="plain" title="{% say '复制翻译指令' 'Copy translation request' %}" data-copy-prompt="full-request" hidden id="copy-recipe">{% include "icon.html" with name="translate" only %} {{ p.reader_target|language_name }}</button>
 {% for code in p.translations %}{% if code != p.target %}<a href="?read={{ code|urlencode }}">{{ code|language_name }}</a>{% endif %}{% endfor %}</div>
-<details><summary>{% say "查看" "Read" %}</summary><textarea readonly id="full-request" rows="7" aria-label="{% say '翻译指令' 'Translation request' %}"></textarea></details>
+<details><summary>{% say "复制后，贴到常用的 AI 对话里" "Copy and paste into your AI chat" %}</summary>
+<label>{% say "让 AI 教我做" "Cook with AI" %}<textarea readonly id="coach-prompt" rows="6" dir="auto">{{ teaching_prompt }}</textarea></label>
+{% say "翻译指令" "Translation request" %}<textarea readonly id="full-request" rows="7" aria-label="{% say '翻译指令' 'Translation request' %}"></textarea></details>
 {% endif %}
 <div class="row"><small id="translation" role="status"></small>
 <button type="button" id="original" class="plain" hidden data-switch="{% say '查看译文' 'Show translation' %}">{% say "原文" "Original" %}{% if not letter %} · {{ d.language|language_name }}{% endif %}</button></div>

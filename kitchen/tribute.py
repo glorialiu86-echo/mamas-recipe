@@ -11,7 +11,7 @@ from django.utils.translation import get_language
 from django.views.decorators.http import require_http_methods, require_safe
 
 from . import community, places, relationships, translations
-from .models import Page, Tribute
+from .models import Confirmation, Page, Tribute
 from .templatetags.words import say as t
 
 # First-person speech tags, including agreement in each locale.
@@ -235,6 +235,9 @@ def setup(request, pk, v):
                 return redirect(existing)
             if existing:
                 community.close_submission(request, existing)
+            Confirmation.record(page.book.family, "tribute", page)
+            if item:
+                Confirmation.record(page.book.family, "photo-poster", item.portrait)
             card, _ = Tribute.objects.update_or_create(
                 page=page,
                 defaults=dict(

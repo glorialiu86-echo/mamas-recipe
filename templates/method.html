@@ -2,12 +2,12 @@
 <section id="recipe"{% if p.localized and not p.chosen %} class="original-only"{% endif %}{% if public %} data-kitchen{% endif %}>
 {% if d.unknown %}<h3>{% say "还要问家人的事" "Open questions" %}</h3><p>{% line p d.unknown %}</p>{% endif %}
 {% if d.ingredients %}<h2>{% say "食材" "Ingredients" %}</h2>
-{% for item in d.ingredients %}<div class="ingredient"><span id="item-{{ forloop.counter }}">{% line p item.name %}</span><strong translate="no">{{ item.amount|default:gap }} {{ item.unit }}</strong></div>{% endfor %}{% endif %}
+<ul class="ingredient-list">{% for item in d.ingredients %}<li class="ingredient"><span id="item-{{ forloop.counter }}">{% line p item.name %}</span><strong translate="no">{{ item.amount|default:gap }} {{ item.unit }}</strong></li>{% endfor %}</ul>{% endif %}
 {% if d.steps %}
 <div class="method-heading" id="directions"><h2>{% say "做法" "Method" %}</h2>
 {% if public %}<button type="button" id="one-step" class="plain" aria-controls="steps" aria-pressed="false" hidden data-all="{% say '看全部步骤' 'Show all steps' %}">{% say "一步一步看" "One step at a time" %}</button>{% endif %}</div>
 {% if public %}<div id="step-count" hidden></div>{% endif %}
-<ol id="steps">{% for step in d.steps %}<li dir="auto">{% line p step %}</li>{% endfor %}</ol>
+<ol id="steps">{% for step in d.steps %}<li id="step-{{ forloop.counter }}" dir="auto">{% line p step %}</li>{% endfor %}</ol>
 {% if public %}<div id="move-step" hidden>
 <button type="button" class="plain" id="back-step">← {% say "上一步" "Previous step" %}</button>
 <button type="button" id="forward-step">{% say "下一步" "Next step" %} →</button>

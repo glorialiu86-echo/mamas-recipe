@@ -43,6 +43,7 @@ class TwoKitchens(StaticLiveServerTestCase):
                 username=login, family="TEST " + login, password1=password, password2=password
             ).items():
                 p.fill("#id_" + name, value)
+            p.select_option("#id_country", "CN")
             p.check("#id_authority")
             p.locator("form:has(#id_family) button").click()
             expect(p).to_have_url(base + "/record/")
@@ -167,8 +168,7 @@ class TwoKitchens(StaticLiveServerTestCase):
         b.fill("#id_result", "TEST result")
         b.click("#write .optional-place summary")
         b.select_option("#id_country", "FR")
-        b.check("#id_share_origin")
-        b.check("#id_consent")
+        expect(b.locator("#id_share_origin")).to_have_count(0)
         b.click("button[value=note]")
         expect(b.locator("body")).to_contain_text("TEST result")
         self.assertEqual(b.request.get(url + "export/").json()["recipe"]["pride"], pride)
@@ -315,6 +315,7 @@ class ChatImport(StaticLiveServerTestCase):
                 "password2": password,
             }.items():
                 p.fill("#id_" + field, value)
+            p.select_option("#id_country", "CN")
             p.check("#id_authority")
             p.locator("form:has(#id_family) button").click()
             expect(p.locator("#id_ingredients")).to_have_count(0)
@@ -763,6 +764,7 @@ class GuestInterview(StaticLiveServerTestCase):
                         password2=password,
                     ).items():
                         p.fill("#id_" + name, value)
+                    p.select_option("#id_country", "CN")
                     p.check("#id_authority")
                 else:
                     p.fill("#login_username", "guest-kitchen")
@@ -1322,6 +1324,7 @@ class AcrossTables(StaticLiveServerTestCase):
                     field.focus()
                     field.fill(val)
                     field.blur()
+                p.select_option("#id_country", "CN")
                 p.check("#id_authority")
                 p.click(".account form button")
                 expect(p).to_have_url(url + "?write=1#write")
@@ -1329,7 +1332,6 @@ class AcrossTables(StaticLiveServerTestCase):
                 expect(p.locator("#id_result")).to_be_visible()
                 p.select_option("#id_kind", mode)
                 p.fill("#id_result", "Carta de prueba")
-                p.check("#id_consent")
                 self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
                 p.click("button[value=note]")
                 letter = p.locator("[id^=letter-]").filter(has_text="TEST " + mode)
@@ -1799,7 +1801,6 @@ class MobilePractice(StaticLiveServerTestCase):
                         dict(name="test.jpg", mimeType="image/jpeg", buffer=sample_image().read()),
                     )
                     p.check("#id_permission")
-                    p.check("#id_consent")
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
                     p.click("button[value=note]")
                     feedback = "模拟试做反馈" if width == 320 else "直接填写"
@@ -1910,7 +1911,9 @@ class MobileLike(StaticLiveServerTestCase):
         from .test_discovery import BASE
 
         cache.clear()
-        home = Family.objects.create(name="TEST", manager=User.objects.create_user("cook"))
+        home = Family.objects.create(
+            name="TEST", manager=User.objects.create_user("cook"), home_country="CN"
+        )
         recipe = home.books.create(public=True).pages.create(
             number=1,
             approved=True,
@@ -1919,7 +1922,7 @@ class MobileLike(StaticLiveServerTestCase):
         url = self.live_server_url + recipe.get_absolute_url()
         for name, reduce in [("chromium", False), ("webkit", True)]:
             user = User.objects.create_user(name)
-            Family.objects.create(name="TEST", manager=user)
+            Family.objects.create(name="TEST", manager=user, home_country="FR" if reduce else "CN")
             self.client.force_login(user)
             with sync_playwright() as pw:
                 b = getattr(pw, name).launch()
@@ -1942,6 +1945,22 @@ class MobileLike(StaticLiveServerTestCase):
                     )
                     p.set_default_timeout(5500)
                     p.goto(url + "?write=1#write")
+                    if name == "chromium":
+                        p.context.grant_permissions(["clipboard-write", "clipboard-read"])
+                        p.tap("#coach")
+                        expect(p.locator("#coach")).to_contain_text("已复制")
+                        copied = p.evaluate("navigator.clipboard.readText()")
+                        self.assertEqual(copied, p.locator("#coach-prompt").input_value())
+                        self.assertIn(url + "?write=1#write", copied)
+                    else:
+                        p.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
+                        p.tap("#coach")
+                        expect(p.locator("#coach-prompt")).to_be_visible()
+                        self.assertTrue(
+                            p.locator("#coach-prompt").evaluate(
+                                "el=>el.selectionEnd===el.value.length && !el.selectionStart"
+                            )
+                        )
                     p.fill("#id_result", "未发送的复现记录")
                     toast = p.locator("#star-thanks")
                     star = p.locator("#star button")
@@ -1951,15 +1970,12 @@ class MobileLike(StaticLiveServerTestCase):
                     expect(star).to_have_attribute("aria-pressed", "false")
                     expect(toast).not_to_have_class("arrived")
                     if reduce:
-                        p.tap("#star-place summary")
-                        p.select_option("#star-place select", "FR")
-                        p.check("#star-place input[name=aggregate]")
-                        p.tap("button[value=star_with_place]")
+                        star.tap()
                         expect(toast).to_contain_text("8,000公里")
                         expect(toast.locator("i")).to_have_css("animation-name", "none")
                     else:
                         star.tap()
-                        expect(toast).to_contain_text("谢谢你的喜欢")
+                        expect(toast).to_contain_text("多吃一碗饭")
                     expect(toast).to_have_css("pointer-events", "none")
                     expect(toast).to_have_class("arrived")
                     expect(p.locator("#id_result")).to_have_value("未发送的复现记录")

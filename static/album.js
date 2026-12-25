@@ -219,7 +219,7 @@ function prepareReader(letter=null) {
   // Never use the whole page, surrounding metadata or a family album.
   const nodes = letter ? [...letter.querySelectorAll("[data-letter-line]")] : [
     ...document.querySelectorAll("#story .dish-title"),
-    ...document.querySelectorAll("#story .pride,#recipe .ingredient>span,#recipe li,#recipe p:not([translate=no])")
+    ...document.querySelectorAll("#story .pride,#recipe .ingredient>span,#steps li,#recipe p:not([translate=no])")
   ];
   const rows = nodes.map(el => (el.querySelector(".source") || el).textContent);
   const ref = Array.from(crypto.getRandomValues(new Uint32Array(2))).join("-");
@@ -761,7 +761,7 @@ if (byId("pride-mark")) {
 // the server confirms that this tap actually created a like.
 if (byId("star-thanks") && window.fetch && window.SubmitEvent && "submitter" in SubmitEvent.prototype) {
   const form=byId("star"), button=form.querySelector("button");
-  const place=byId("star-place"), toast=byId("star-thanks");
+  const toast=byId("star-thanks");
   const status=document.querySelector("#story .share-result");
   let pending=false, timer=0, last=0;
   document.body.append(toast);
@@ -769,7 +769,7 @@ if (byId("star-thanks") && window.fetch && window.SubmitEvent && "submitter" in 
     clearTimeout(timer);
     toast.classList.remove("arrived");
     toast.querySelector("strong").textContent="";
-    toast.querySelector("span").textContent="";
+
   }
   function cheer(feedback){
     const now=Date.now();
@@ -777,8 +777,20 @@ if (byId("star-thanks") && window.fetch && window.SubmitEvent && "submitter" in 
     if(document.hidden || now-last<15000) return;
     last=now;
     try { sessionStorage.setItem("last-star-cheer",String(now)); } catch {}
-    toast.querySelector("strong").textContent=feedback.title;
-    toast.querySelector("span").textContent=feedback.detail;
+    const text=toast.querySelector("strong");
+    text.textContent=feedback.title;
+    if(feedback.punch && feedback.title.endsWith(feedback.punch)){
+      const second=document.createElement("b");
+      second.textContent=feedback.punch;
+      text.replaceChildren(feedback.title.slice(0,-feedback.punch.length),second);
+    }
+    if(feedback.number){
+      const [lead,tail]=feedback.title.split(feedback.number);
+      const amount=document.createElement("b");
+      const approx=lead.endsWith("约")?"约":"";
+      amount.textContent=approx+feedback.number+tail;
+      text.replaceChildren(approx?lead.slice(0,-1):lead,amount);
+    }
     toast.classList.add("arrived");
     timer=setTimeout(hide,3200);
   }
@@ -800,11 +812,11 @@ if (byId("star-thanks") && window.fetch && window.SubmitEvent && "submitter" in 
       button.setAttribute("aria-label",(data.liked?form.dataset.on:form.dataset.off)+" · "+data.stars);
       button.querySelector("span").textContent=data.stars;
       button.querySelector("path").setAttribute("fill",data.liked?"var(--caramel)":"none");
-      place.innerHTML=data.support;
+
       byId("recipe-honors").innerHTML=data.honors;
       const stats=document.querySelector("#actions .card-stats");
       if(stats) stats.textContent=data.stars?data.stars+" Star"+(data.stars===1?"":"s"):"";
-      if(!data.liked || body.get("action")==="forget_place") hide();
+      if(!data.liked) hide();
       if(data.feedback) cheer(data.feedback);
     } catch {
       status.textContent=form.dataset.failed;
@@ -814,6 +826,6 @@ if (byId("star-thanks") && window.fetch && window.SubmitEvent && "submitter" in 
     }
   }
   form.addEventListener("submit",react);
-  place.addEventListener("submit",react);
+
   window.addEventListener("pagehide",hide);
 }

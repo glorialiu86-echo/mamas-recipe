@@ -7,9 +7,14 @@ from django.views.i18n import set_language
 
 from kitchen import community, covers, mail, media, memories, places, protocol, search, tribute
 from kitchen import views as k
+from kitchen.models import TERMS_VERSION
 
 item = "r/<int:pk>/v/<int:v>/"
 urlpatterns = [
+    path(
+        "terms/",
+        TemplateView.as_view(template_name="terms.html", extra_context={"version": TERMS_VERSION}),
+    ),
     path("regions/", places.options),
     path("community/receipts/", community.receipts),
     path("community/", community.desk),
@@ -34,6 +39,7 @@ urlpatterns = [
     path("memory/<int:pk>/image/", memories.image),
     path("memory/<int:pk>/change/", memories.change),
     path("mine/", k.mine, name="mine"),
+    path("mine/location/", k.home_location),
     path("family/<int:pk>/", k.shelf, name="family"),
     path("family/<int:pk>/honors/", k.honor),
     path("recreation/<int:pk>/", k.recreation, name="recreation"),

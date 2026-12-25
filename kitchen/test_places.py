@@ -9,7 +9,8 @@ from .forms import Reply, Signup
 
 class FamilyPlaces(SimpleTestCase):
     def test_provinces_and_static_languages(self):
-        self.assertNotIn("country", Signup().fields)
+        self.assertTrue(Signup().fields["country"].required)
+        self.assertFalse(Signup().fields["region"].required)
         self.assertEqual(len(places.units("CN")), 34)
         self.assertEqual(len(set(places.PROVINCES.values())), 34)
         for lang in places.LANGS:

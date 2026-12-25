@@ -69,6 +69,7 @@ class SameOriginJourney(StaticLiveServerTestCase):
                 field.fill(value)
                 expect(field).to_have_value(value)
                 field.blur()
+            a.select_option("#id_country", "CN")
             a.check("#id_authority")
             a.locator("form:has(#id_family) button").tap()
             expect(a).to_have_url(base + "/record/")

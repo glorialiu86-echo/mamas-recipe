@@ -87,7 +87,8 @@ class CookingNotes(TestCase):
             form = preview.context["reply"]
             self.assertTrue(form.preview)
             self.assertEqual(form.initial["result"], self.raw["result"])
-            self.assertFalse(form["consent"].value())
+            self.assertNotIn("consent", form.fields)
+            self.assertFalse(form["permission"].value())
             self.assertFalse(form["kind"].value())
             self.assertFalse(form.diffs.forms[0]["confirm"].value())
             self.assertNotIn(self.p.doc["pride"], form.prompt)

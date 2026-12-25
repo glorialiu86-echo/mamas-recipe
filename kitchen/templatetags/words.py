@@ -109,3 +109,14 @@ def kitchen_notes(note):
         "after": note.practice.get("actual_yield", ""),
         "rows": practice.compare(note.page.doc, note.practice),
     }
+
+
+@register.simple_tag
+def recipe_ld(data):
+    from django.utils.html import json_script
+    from django.utils.safestring import mark_safe
+
+    # Escape script terminators with Django before changing only the MIME type.
+    return mark_safe(
+        json_script(data).replace('type="application/json"', 'type="application/ld+json"', 1)
+    )

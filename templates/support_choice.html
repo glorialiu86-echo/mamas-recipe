@@ -1,9 +1,0 @@
-{% load words %}
-<details class="optional-place">
-<summary>{% say "点赞来自" "Like from" %} · {% if support_place %}{{ support_place|country }}{% else %}{% say "自愿分享" "Optional" %}{% endif %}</summary>
-<form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}
-{% if support_place %}<button class="plain" name="action" value="forget_place">{% say "撤回统计授权" "Withdraw from public totals" %}</button>
-{% else %}<label>{% say "国家或地区" "Country or territory" %}<select required name="support_country"><option value="">—</option>{% for code,name in support_choices %}<option value="{{ code }}">{{ name }}</option>{% endfor %}</select></label>
-<label><input type="checkbox" name="aggregate" required value="yes"> {% say "同意将此地计入后援会和海报的公开统计" "Include this place in public fan club and poster totals" %}</label>
-<button name="action" {% if starred %}value="support_place">{% say "确认" "Confirm" %}{% else %}value="star_with_place">{% say "带上地域点赞" "Like with location" %}{% endif %}</button>{% endif %}
-</form></details>

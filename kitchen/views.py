@@ -35,8 +35,8 @@ from . import (
     protocol,
     translations,
 )
-from .forms import Recipe, Reply, Review, Signup, initial, tag_values, warm_print
-from .models import Book, Family, Note, Page, SupportOrigin, Tribute
+from .forms import HomeLocation, Recipe, Reply, Review, Signup, initial, tag_values, warm_print
+from .models import Book, Confirmation, Family, Note, Page, SupportOrigin, Tribute
 from .relationships import celebration
 from .templatetags.words import say as t
 
@@ -66,7 +66,13 @@ def read(r, pk, v=None):
 def register(r, form):
     with transaction.atomic():
         user = form.save()
-        Family.objects.create(manager=user, name=form.cleaned_data["family"])
+        family = Family.objects.create(
+            manager=user,
+            name=form.cleaned_data["family"],
+            home_country=form.cleaned_data["country"],
+            home_region=form.cleaned_data["region"],
+        )
+        Confirmation.record(family, "registration", family)
     login(r, user)
 
 
@@ -199,7 +205,22 @@ def recreation(r, pk):
     )
 
 
-def shelf(r, pk=None):
+@login_required
+@require_POST
+def home_location(r):
+    family = me(r)
+    if not family:
+        raise Http404
+    form = HomeLocation(r.POST)
+    if not form.is_valid():
+        return shelf(r, family.pk, location_form=form)
+    family.home_country = form.cleaned_data["country"]
+    family.home_region = form.cleaned_data["region"]
+    family.save(update_fields=["home_country", "home_region"])
+    return redirect(family)
+
+
+def shelf(r, pk=None, location_form=None):
     family = get(Family, pk=pk) if pk else None
     books = (
         visible(r).filter(family=family)
@@ -259,6 +280,14 @@ def shelf(r, pk=None):
         "shelf.html",
         dict(
             album=family,
+            location_form=(
+                location_form
+                or HomeLocation(
+                    initial=dict(country=family.home_country, region=family.home_region)
+                )
+            )
+            if family and family == me(r)
+            else None,
             owner=family and family == me(r),
             cards=cards,
             replies=replies,
@@ -285,7 +314,7 @@ def detail(r, pk, v=None, reply=None):
     translations.prepare(p, r, display=choice if p.chosen else None)
     shared = b.memories.filter(public=True) if public else b.memories.none()
     show_photo = public_cover(p) or (p.photo and owner and not public)
-    from . import posters
+    from . import cooking, posters
 
     reply = reply or Reply()
     if public and not owner and me(r):
@@ -308,6 +337,7 @@ def detail(r, pk, v=None, reply=None):
             owner=owner,
             public=public,
             show_photo=show_photo,
+            **(cooking.public_data(r, p, show_photo) if public else {}),
             poster_info=posters.info(r, p) if public else None,
             tribute=public and Tribute.objects.filter(page=p, enabled=True).exists(),
             memories=shared.exclude(portrait_id=p.portrait_id) if p.photo else shared,
@@ -327,12 +357,6 @@ def detail(r, pk, v=None, reply=None):
             blocked=community.blocked(me(r), b.family),
             **(milestones(b.family, p) if public else {}),
             starred=b.stars.filter(pk=me(r).pk).exists() if me(r) else False,
-            support_place=SupportOrigin.objects.filter(family=me(r), book=b)
-            .values_list("country", flat=True)
-            .first()
-            if me(r)
-            else None,
-            support_choices=places.choices if me(r) and not owner else [],
             proposals=Book.objects.select_related("proposal", "family")
             .filter(
                 parent__book=b,
@@ -689,6 +713,7 @@ def edit(r, pk=None, fork=None, proposal=None):
         portrait_id = prev.portrait_id if prev and not d["remove"] else None
         if new_photo:
             portrait_id = new_photo.pk
+            Confirmation.record(family, "photo-storage", new_photo)
             b.memories.create(kind="photo", portrait_id=portrait_id)
         memories.attach(b, memories.extract(doc))
         credits = list(prev.credits) if prev else []
@@ -724,9 +749,7 @@ def action(r, pk, v):
     a = r.POST.get("action")
     if a in ("publish", "note", "practice") and community.limited(f"contribute:{f.pk}", 30, 600):
         return HttpResponse(status=429)
-    if a in ("star", "star_with_place", "propose", "note", "practice") and community.blocked(
-        f, b.family
-    ):
+    if a in ("star", "propose", "note", "practice") and community.blocked(f, b.family):
         raise Http404
     if b.family == f:
         if a == "withdraw":
@@ -775,6 +798,7 @@ def action(r, pk, v):
                         t("请重新核对文档格式。", "Check the document format."), status=400
                     )
                 p.save(update_fields=["doc", "translations"])
+                Confirmation.record(f, "recipe", p)
                 if community.gate(r, p):
                     return redirect(p)
                 p.approved = True
@@ -799,46 +823,16 @@ def action(r, pk, v):
         else:
             Note.objects.filter(pk=item.pk).update(thanked_at=None)
         return redirect(item)
-    if a in ("support_place", "forget_place"):
-        if a == "forget_place":
-            SupportOrigin.objects.filter(book=b, family=f).delete()
-        else:
-            if (
-                b.family == f
-                or community.blocked(f, b.family)
-                or not b.stars.filter(pk=f.pk).exists()
-            ):
-                raise Http404
-            code = r.POST.get("support_country", "")
-            if code not in places.COUNTRIES or r.POST.get("aggregate") != "yes":
-                return HttpResponse(status=400)
-            SupportOrigin.objects.update_or_create(book=b, family=f, defaults={"country": code})
-        return cheers.respond(r, p, f)
-    if a in ("share_note_place", "forget_note_place"):
-        if not r.POST.get("id", "").isdecimal():
-            raise Http404
-        note = get(Note, page=p, family=f, kind="success", pk=r.POST["id"], hidden=False)
-        consent = a == "share_note_place"
-        if consent and (
-            not note.country or community.blocked(f, b.family) or r.POST.get("aggregate") != "yes"
-        ):
-            return HttpResponse(status=400)
-        note.share_origin = consent
-        note.save(update_fields=["share_origin"])
-        return redirect(p.get_absolute_url() + f"#letter-{note.pk}")
-    if a in ("star", "star_with_place") and b.family != f:
-        code = r.POST.get("support_country", "") if a == "star_with_place" else ""
-        if a == "star_with_place" and (
-            code not in places.COUNTRIES or r.POST.get("aggregate") != "yes"
-        ):
-            return HttpResponse(status=400)
-        _, created = Book.stars.through.objects.get_or_create(book=b, family=f)
-        if code and created:
-            SupportOrigin.objects.create(book=b, family=f, country=code)
+    if a == "star" and b.family != f:
+        with transaction.atomic():
+            _, created = Book.stars.through.objects.get_or_create(book=b, family=f)
+            if created and f.home_country:
+                SupportOrigin.objects.create(book=b, family=f, country=f.home_country)
         return cheers.respond(r, p, f, created=created)
     elif a == "unstar":
-        b.stars.remove(f)
-        SupportOrigin.objects.filter(book=b, family=f).delete()
+        with transaction.atomic():
+            b.stars.remove(f)
+            SupportOrigin.objects.filter(book=b, family=f).delete()
         return cheers.respond(r, p, f)
     elif a == "propose" and b.family == f and b.parent_id:
         if community.blocked(f, b.parent.book.family):
@@ -917,16 +911,19 @@ def action(r, pk, v):
                         r, t("这封信已收到，无需重复发送。", "This letter was already received.")
                     )
                     return redirect(p)
+                if d["kind"] == "success" and not d["country"]:
+                    d["country"], d["region"] = f.home_country, f.home_region
                 note = Note.objects.create(
                     page=p,
                     family=f,
                     practice=details,
-                    share_origin=bool(
-                        d["share_origin"] and d["country"] and d["kind"] == "success"
-                    ),
+                    share_origin=bool(d["country"] and d["kind"] == "success"),
                     picture=save_photo(f, d["image"]) if d["image"] else None,
                     **{k: d[k] for k in ("kind", "changes", "result", "country", "region", "city")},
                 )
+                Confirmation.record(f, "letter", note)
+                if note.picture_id:
+                    Confirmation.record(f, "photo-public", note.picture)
                 if community.gate(r, note):
                     note.hidden = True
                     note.save(update_fields=["hidden"])

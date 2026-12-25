@@ -14,7 +14,7 @@ from jsonschema import ValidationError as InvalidDocument
 
 from . import community, intake, media, protocol
 from .forms import photo
-from .models import Book, Memory
+from .models import Book, Confirmation, Memory
 from .templatetags.words import say as t
 
 
@@ -121,9 +121,12 @@ def album(r, pk):
                 if text:
                     book.memories.create(kind=kind, text=text)
                 for key in keys:
-                    book.memories.create(kind="photo", portrait=media.claim(book.family, key))
+                    portrait = media.claim(book.family, key)
+                    Confirmation.record(book.family, "photo-storage", portrait)
+                    book.memories.create(kind="photo", portrait=portrait)
                 for img in pictures:
                     portrait = media.fallback(book.family, img, None)
+                    Confirmation.record(book.family, "photo-storage", portrait)
                     book.memories.create(kind="photo", portrait=portrait)
             return redirect("memories", pk=pk)
         except ValidationError as exc:
@@ -159,10 +162,17 @@ def change(r, pk):
             return HttpResponse(t("请重新预览这一页。", "Preview this memory again."), status=409)
         if community.limited(f"contribute:{item.book.family_id}", 30, 600):
             return HttpResponse(status=429)
+        Confirmation.record(
+            item.book.family,
+            "photo-public" if item.portrait_id else "story",
+            item.portrait if item.portrait_id else item,
+        )
         if not item.public and community.gate(r, item):
             return redirect("memories", pk=item.book_id)
         item.public = True
     elif action == "hide":
+        if item.portrait_id:
+            Confirmation.record(item.book.family, "photo-withdrawn", item.portrait)
         community.close_submission(r, item)
         item.public = False
     elif action == "edit" and not item.portrait_id:

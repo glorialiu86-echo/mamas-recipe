@@ -18,6 +18,7 @@ class GuestPreview(TestCase):
             username="sample",
             family="Home",
             authority="on",
+            country="CN",
             password1="sample-N7g91_aHp!",
             password2="sample-N7g91_aHp!",
         )
