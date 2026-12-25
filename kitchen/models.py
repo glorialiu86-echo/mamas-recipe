@@ -25,7 +25,9 @@ class Book(models.Model):
     public = models.BooleanField(default=False)
     hidden = models.BooleanField(default=False)
     stars = models.ManyToManyField(Family, blank=True, related_name="stars")
-    proposed = models.BooleanField(default=False)
+    proposal = models.ForeignKey(
+        "Page", null=True, editable=False, on_delete=models.SET_NULL, related_name="+"
+    )
 
     class Meta:
         indexes = [
@@ -83,6 +85,7 @@ class Page(models.Model):
 
 class Note(models.Model):
     thanked_at = models.DateTimeField(null=True, blank=True, editable=False)
+
     def get_absolute_url(self):
         return reverse("recreation", args=[self.pk])
 

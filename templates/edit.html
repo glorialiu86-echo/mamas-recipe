@@ -3,8 +3,8 @@
 <h1>{% say "今天，听谁讲一道菜？" "Whose dish are we keeping?" %}</h1>
 {% if source %}<p><a href="{{ source.get_absolute_url }}">{{ source.book.family }} · {{ source.doc.title }} v{{ source.number }}</a> {% if branch %}{% say "正在审阅改进，保存为私稿后请重新核对。" "Review proposal. Check again before publishing." %}{% endif %}</p>{% endif %}
 <details open class="guide"><summary>{% say "不会做饭也没关系，试着这样问" "Four prompts for a first interview" %}</summary>{% include 'guide.html' %}</details>
-<a href="{{ request.path }}">{% say "整份导入" "Import whole document" %}</a>
-<form method="post" enctype="multipart/form-data" class="paper">{% csrf_token %}{{ form.non_field_errors }}
+<a href="{{ request.path }}{% if branch %}?import=1{% endif %}">{% say "整份导入" "Import whole document" %}</a>
+<form method="post" enctype="multipart/form-data" class="paper">{% csrf_token %}{% if branch %}<input type="hidden" name="proposal" value="{{ source.pk }}">{% endif %}{{ form.non_field_errors }}
 {% for field in form %}
 {% if field.name == 'title' %}<h2>01　{% say "家人与来处" "Family roots" %}</h2>{% endif %}
 {% if field.name == 'ingredients' %}<h2>02　{% say "灶台边的原话" "In their words" %}</h2><p>{% say "可以先留空，没把握的写「未知」。不必把一把、一撮换算成克。" "Leave gaps or write unknown. No need to convert handfuls into grams." %}</p>{% endif %}

@@ -13,6 +13,14 @@ This does not apply to the family’s content.
 - [External interviews](../static/SKILL.md) use a [partial input](interview.schema.json). The importer loads recipe evidence only. It ignores any pride supplied by a tool. Source credits for in-site adaptations are attached via Fork or proposal review. Use Fork for an existing public recipe. Import never authorizes publishing or restores an identity, license, photos or other people's letters.
 - Exporting a private draft does not license it. Public recipe text uses Family Share / 1 below. A withdrawn work may have previously been shared.
 
+## Adaptations and proposals
+
+**Make my version** opens an interview with the published method as reference. Confirm what your family kept and changed. Use the separate export prompt in that chat and import on the same adaptation page. The source link, cook and version are credited by the site even if the assistant omits them. The prompt excludes the original credit, location, pride, memories, letters and images. Manual editing is optional.
+
+A published adaptation can offer a specific version back to the original family. Publishing another revision does not change that offer. A new explicit offer replaces the pending one and invalidates its old preview. The recipient can compare methods before saving a private revision, with their own cook and origin, the offered text and language, and a blank pride field. Publication requires separate confirmation. Withdrawal or removal of the offered version cancels the offer.
+
+Migration 0014 pins older pending offers to the most recent approved version visible to the previous review screen. The former flag did not record which version the sender originally selected.
+
 ## Optional memories
 
 The [interview document](interview.schema.json) accepts an optional `recipe.memories` array. Each entry contains only `kind` and `text`. Choose `first` for a first taste, `why` for a lasting impression, `story` for an anecdote and `interview` for reflections. The maximum is 20 entries of 4,000 characters each. Older `recipe.story` text is treated as one private memory. Do not place memories in steps, cues, unknowns or other recipe fields. Ask before sending any material to an external service. Only polish supplied recollections with confirmation. Never invent a person, event or feeling.
