@@ -772,6 +772,152 @@ class GuestInterview(StaticLiveServerTestCase):
 
 
 class MobileReading(StaticLiveServerTestCase):
+    def test_letter_translation_is_independent(self):
+        from django.contrib.auth.models import User
+
+        from . import intake
+        from .models import Family, Memory
+
+        cache.clear()
+        manager = User.objects.create_user("author")
+        family = Family.objects.create(name="FIRST_PRIVATE_LABEL", manager=manager)
+        other = Family.objects.create(
+            name="SECOND_PRIVATE_LABEL", manager=User.objects.create_user("guest")
+        )
+        book = Book.objects.create(family=family, public=True)
+        doc = intake.unpack(
+            json.dumps(
+                {
+                    "recipe": dict(
+                        title="Sample",
+                        cook="NO_CREDIT",
+                        language="en",
+                        country="US",
+                        region="NO_REGION",
+                        ingredients=["NO_MATERIAL"],
+                        steps=["Test 1"],
+                        cues="Unknown",
+                        conditions="Unknown",
+                    )
+                }
+            )
+        )
+        doc["pride"] = "NO_QUOTE"
+        page = Page.objects.create(book=book, number=1, approved=True, doc=doc)
+        Memory.objects.create(book=book, kind="story", text="NO_STORY", public=True)
+        note = Note.objects.create(
+            page=page,
+            family=other,
+            kind="success",
+            country="FR",
+            city="NO_CITY",
+            result="La familia se reunió.\n¡Gracias!",
+            changes="Prueba 12°C",
+        )
+        second = Note.objects.create(page=page, family=other, kind="attempt", result="OTHER_LETTER")
+        self.client.force_login(manager)
+        url = self.live_server_url + page.get_absolute_url()
+        link = self.live_server_url + note.get_absolute_url()
+        with sync_playwright() as pw:
+            for engine in (pw.chromium, pw.webkit):
+                browser = engine.launch()
+                p = browser.new_page(
+                    locale="zh-CN",
+                    viewport={"width": 360, "height": 780},
+                    is_mobile=True,
+                    has_touch=True,
+                )
+                p.set_default_timeout(4500)
+                p.context.add_cookies(
+                    [
+                        dict(
+                            name="sessionid",
+                            value=self.client.cookies["sessionid"].value,
+                            url=self.live_server_url,
+                        )
+                    ]
+                )
+                p.add_init_script(
+                    "Object.defineProperty(window, 'Translator', {value:undefined});Object.defineProperty(navigator,'clipboard',{value:undefined})"
+                )
+                p.goto(url + "languages/")
+                expect(p.locator(".target-picker input[value=en]")).to_have_count(0)
+                p.check(".target-picker input[value=zh]")
+                p.click("#copy-prompt")
+                expect(p.locator("#notes")).to_be_visible()
+                self.assertIn("into zh.", p.input_value("#notes"))
+                self.assertNotIn("NO_STORY", p.input_value("#notes"))
+                texts = json.loads(p.locator("#lines").text_content())
+                reply = json.dumps({"zh": ["中文 " + line for line in texts]})
+                p.fill("#raw", reply)
+                p.check("input[name=reviewed]")
+                p.fill("#raw", "Result\n" + reply)
+                expect(p.locator("input[name=reviewed]")).not_to_be_checked()
+                expect(p.locator("#review")).to_contain_text("中文 NO_QUOTE")
+                p.check("input[name=reviewed]")
+                p.click("form:has(#raw) button")
+                expect(p).to_have_url(url)
+                p = browser.new_page(
+                    locale="zh-CN",
+                    viewport={"width": 360, "height": 780},
+                    is_mobile=True,
+                    has_touch=True,
+                )
+                p.set_default_timeout(4500)
+                p.add_init_script("Object.defineProperty(window, 'Translator', {value:undefined})")
+                posted = []
+                p.on("request", lambda r: posted.append(r.url) if r.method != "GET" else None)
+                p.goto(url)
+                self.assertNotIn("La familia", p.input_value("#reader-prompt"))
+                scope = p.locator(f'[data-letter="{note.pk}"]')
+                scope.scroll_into_view_if_needed()
+                scope.locator("details>summary").first.click()
+                scope.locator("[data-copy-prompt]").click()
+                prompt = p.input_value(f"#reader-prompt{note.pk}")
+                for forbidden in ("NO_", "PRIVATE_LABEL", "OTHER_LETTER"):
+                    self.assertNotIn(forbidden, prompt)
+                payload = json.loads(prompt.splitlines()[-1])
+                self.assertEqual(payload["lines"], [note.result, note.changes])
+                answer = dict(ref=payload["ref"], lines=["模拟译文", "标记 12°C"])
+                for bad in (dict(answer, ref="wrong"), dict(answer, lines=["模拟", "标记 12°F"])):
+                    p.fill(f"#reader-answer{note.pk}", json.dumps(bad))
+                    p.click(f"#reader-apply{note.pk}")
+                    expect(scope.locator("[role=alert]")).not_to_be_empty()
+                    expect(scope.locator(".reading")).to_have_count(0)
+                p.fill(f"#reader-answer{note.pk}", json.dumps(answer))
+                p.click(f"#reader-apply{note.pk}")
+                expect(scope.locator(".reading").first).to_have_text("模拟译文")
+                p.click("#original")
+                expect(scope.locator(".reading").first).to_be_visible()
+                p.click(f"#original{note.pk}")
+                expect(scope.locator(".reading").first).to_be_hidden()
+                expect(p.locator(".pride .reading")).to_be_hidden()
+                self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                p.goto(link)
+                expect(p.locator(".reading-tools details").first).to_be_visible()
+                self.assertNotIn("模拟译文", p.locator("body").inner_text())
+                self.assertEqual(posted, [])
+                p = browser.new_page(locale="zh-CN")
+                p.add_init_script("""Object.defineProperty(window,'LanguageDetector',{value:{
+                  availability:async()=>'available',create:async()=>({detect:async text=>[{detectedLanguage:"es",confidence:text.includes('OTHER')?.3:.99}],destroy(){}})}});
+                  Object.defineProperty(window,'Translator',{value:{availability:async()=> 'available',create:async opts=>({translate:async text=>opts.sourceLanguage+' > '+opts.targetLanguage+' '+text,destroy(){}})}});""")
+                for dest in (link, url):
+                    p.goto(dest)
+                    letter = p.locator(f'[data-letter="{note.pk}"]')
+                    letter.scroll_into_view_if_needed()
+                    expect(letter.locator(".reading").first).to_contain_text("es > zh La familia")
+                    expect(letter.locator(".source").first).to_have_text(note.result)
+                    expect(p.locator(f'[data-letter="{second.pk}"] .reading')).to_have_count(0)
+                p = browser.new_page(locale="zh-CN")
+                p.add_init_script("""Object.defineProperty(window,'Translator',{value:{availability:()=>new Promise(()=>{})}});
+                  Object.defineProperty(window,'LanguageDetector',{value:{availability:()=>new Promise(()=>{})}});""")
+                p.goto(url)
+                for item in [second, note]:
+                    letter = p.locator(f'[data-letter="{item.pk}"]')
+                    letter.scroll_into_view_if_needed()
+                    expect(letter.locator("summary").first).to_be_visible(timeout=2000)
+                browser.close()
+
     def test_personal_translation(self):
         from django.contrib.auth.models import User
 
@@ -856,7 +1002,8 @@ class MobileReading(StaticLiveServerTestCase):
                 expect(p.locator(".pride .source")).to_have_text("原话")
                 for path in ["/", family.get_absolute_url()]:
                     p.goto(self.live_server_url + path)
-                    expect(p.locator(".pride .reading")).to_contain_text("ES 原话")
+                    expect(p.locator(".pride .reading")).to_have_text("ES 原话")
+                    expect(p.locator(".device-label")).to_be_visible()
                     expect(p.locator(".caption .reading")).to_have_text("ES 测试")
                     p.click("#shelf-switch")
                     expect(p.locator(".pride .reading")).to_be_hidden()

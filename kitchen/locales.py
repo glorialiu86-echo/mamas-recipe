@@ -87,6 +87,8 @@ See how to make it|Ver la receta|Guarda la ricetta|Voir la recette|作り方を�
 
 READING.update(
     labels("""
+Translate letter|Traducir carta|Traduci lettera|Traduire le message|手紙を翻訳|Traduzir carta|Brief übersetzen|편지 번역
+Copy only this public letter. The translation stays in this tab.|Copia solo esta carta pública. La traducción queda en esta pestaña.|Copia solo questa lettera pubblica. La traduzione resta in questa scheda.|Copiez uniquement ce message public. La traduction reste dans cet onglet.|この公開された手紙の本文だけをコピーします。翻訳はこのタブにのみ表示されます。|Copie apenas esta carta pública. A tradução fica nesta aba.|Nur dieser öffentliche Brief wird kopiert. Die Übersetzung bleibt in diesem Tab.|공개 편지 본문만 복사합니다. 번역은 이 탭에만 표시됩니다.
 Show translation|Ver traducción|Mostra traduzione|Voir la traduction|訳文を見る|Ver tradução|Übersetzung zeigen|번역 보기
 On-device translation · check the original|Traducción del dispositivo · comprueba el original|Traduzione sul dispositivo · verifica l’originale|Traduction sur cet appareil · vérifier l’original|端末での翻訳・原文もご確認ください|Tradução no aparelho · confira o original|Auf dem Gerät übersetzt · Original prüfen|기기 번역 · 원문도 확인하세요
 Translation reviewed by the family|Traducción revisada por la familia|Traduzione rivista dalla famiglia|Traduction relue par la famille|ご家族が確認した訳文|Tradução revisada pela família|Von der Familie geprüfte Übersetzung|가족이 확인한 번역

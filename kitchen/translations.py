@@ -48,10 +48,24 @@ def numbers(text):
     return [re.sub(r"[ \t]", "", token) for token in tokens]
 
 
-def validate_bundle(raw, doc):
+def unique_languages(pairs):
+    result = {}
+    for code, values in pairs:
+        if code in result:
+            raise ValueError
+        result[code] = values
+    return result
+
+
+def validate_bundle(raw, doc, existing=None):
     if len(raw) > 500000:
         raise ValueError
-    bundle = json.loads(raw)
+    # Accept a whole chat reply, including a code fence, but never choose
+    # between multiple results or silently overwrite duplicate languages.
+    start = raw.index("{")
+    bundle, end = json.JSONDecoder(object_pairs_hook=unique_languages).raw_decode(raw, start)
+    if "{" in raw[end:] or "}" in raw[end:]:
+        raise ValueError
     if not isinstance(bundle, dict) or not 1 <= len(bundle) <= 12:
         raise ValueError
     source = lines(doc)
@@ -64,11 +78,17 @@ def validate_bundle(raw, doc):
             if (
                 not isinstance(translated, str)
                 or not translated.strip()
+                or "\x00" in translated
                 or len(translated) > 40000
                 or numbers(text) != numbers(translated)
             ):
                 raise ValueError
-    return bundle
+    merged = {**(existing or {}), **bundle}
+    encoded = json.dumps(merged, ensure_ascii=False)
+    if len(merged) > 12 or len(encoded) > 500000:
+        raise ValueError
+    encoded.encode("utf-8")
+    return merged
 
 
 def prepare(page, request):

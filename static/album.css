@@ -207,7 +207,16 @@ nav form[action="/language/"]:before {content:"";position:absolute;inset:0;point
 #star button {min-width:44px}
 #star .icon,.honor .icon {width:27px;height:27px}
 .share-result:empty {display:none}
-#reader {font-size:14px;margin-block:12px}
+.reading-tools {font-size:14px;margin-block:12px}
+[data-letter-line] {white-space:pre-line}
+[data-letter] .reading-tools details {border:0;padding:0;box-shadow:none}
+[data-letter] .reading-tools summary {padding:8px 0}
+[data-letter] .reading-tools details[open] {padding-bottom:10px}
+[data-letter] .row:has(button[hidden]):has(small:empty) {display:none}
+.caption .device-label {font-size:12px;font-weight:500;margin-top:2px}
+.original-only .device-label {display:none}
+.moment .pride .paired>.source {line-height:1.35}
+.original-only .moment .pride .paired>.source {font:inherit;color:inherit}
 .youjiang {display:block;flex:none;width:clamp(100px,29vw,148px);aspect-ratio:1;background:url(youjiang.png) left center/300% 100% no-repeat}
 .youjiang.read {background-position:center;margin:auto}
 .youjiang.hug {background-position:right center;width:90px}
@@ -351,3 +360,10 @@ nav .login-link {white-space:nowrap}
 .rim {position:absolute;inset:0;pointer-events:none;mask-image:linear-gradient(black 24%,transparent 43%);-webkit-mask-image:linear-gradient(black 24%,transparent 43%)}
 
 .rim:before {content:"";position:absolute;inset:0;background:var(--paper);mask:var(--alpha) center/100% 100%;-webkit-mask:var(--alpha) center/100% 100%;transform:scale(1.042);transform-origin:50% 38%}
+
+.target-picker {display:flex;flex-wrap:wrap;gap:6px 16px;border:0;padding:0;margin:0 0 12px}
+.target-picker label {display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:0}
+.target-picker label:has(:checked),#review .mismatch {color:var(--rust);font-weight:800}
+#copy-prompt {margin-top:12px}
+#review li {margin-bottom:16px;white-space:pre-line}
+#review small {font-size:16px;color:var(--ink)}

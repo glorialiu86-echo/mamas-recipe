@@ -3,11 +3,24 @@
 <article class="narrow paper">
 <a href="{{ p.get_absolute_url }}">← {{ p.doc.title }} · v{{ p.number }}</a>
 <h1>{% say "让远方的家人也读得懂" "Make this page travel" %}</h1>
-<p>{% say "只翻译你已写下的原话。用量和单位单独保留。请逐行核对，尤其是工序、时间和温度。保存后，访客打开公开配方就会看到对应译文。" "Translate only what the family wrote. Amounts and units stay separate. Check each line, especially actions, time and temperature. Readers see matching translations automatically on public pages." %}</p>
-<label>{% say "希望翻译成哪些语言？" "Target languages" %}<input id="targets" placeholder="en, es, it, fr, ja"></label>
+{% if p.translations %}
+<details><summary>{% say "已保存" "Saved" %} · {% for code in p.translations %}{{ code|language_name }} {% endfor %}</summary>
+{% for code,lines in p.translations.items %}<details><summary>{{ code|language_name }}</summary>
+<ol lang="{{ code }}">{% for line in lines %}<li dir="auto">{{ line }}</li>{% endfor %}</ol>
+<form method="post">{% csrf_token %}<button type="submit" class="plain" name="remove" value="{{ code }}">{% say "撤回译文" "Remove translation" %} · {{ code|language_name }}</button></form></details>{% endfor %}
+</details>
+{% endif %}
+<p>{% say "先问过家人。选好语言，复制给自己的 AI。" "Ask your family first. Choose languages and copy the prompt into your AI." %}</p>
+<fieldset class="target-picker">
+<legend>{% say "翻译成" "Translate into" %}</legend>
+{% for code,name in LANGUAGES %}{% with lang=code|slice:":2" %}{% if lang != original %}
+<label><input type="checkbox" value="{{ lang }}">{{ name }}</label>
+{% endif %}{% endwith %}{% endfor %}
+</fieldset>
+<label>{% say "其他语言" "Other languages" %}<input id="targets" placeholder="{% say '比如泰语、阿拉伯语' 'e.g. Thai, Arabic' %}"></label>
 {{ source|json_script:"lines" }}
-<label>{% say "复制给你自己的 AI，先征得家人同意" "Copy into your own AI with permission" %}<textarea id="notes" rows="6" readonly></textarea></label>
-<button class="plain" id="copy-prompt" type="button">{% say "复制提示词" "Copy prompt" %}</button>
+<button id="copy-prompt" data-copy-prompt="notes" type="button" disabled>{% include "icon.html" with name="copy" only %} {% say "复制翻译指令" "Copy translation request" %}</button>
+<details><summary>{% say "查看" "Read" %}</summary><textarea id="notes" rows="6" aria-label="Translation prompt" readonly></textarea></details>
 <details><summary>{% say "或使用自己的 API Key" "Or use your own API key" %}</summary>
 <p>{% say "仅向你指定的服务商发送上方内容与翻译要求，可能产生费用。" "The provider receives the text above and translation instructions. Charges may apply." %}</p>
 <label>HTTPS<input id="endpoint" type="url" placeholder="https://…/v1/chat/completions"></label>
@@ -15,10 +28,10 @@
 <button type="button" id="organize">{% say "确认并翻译" "Review and translate" %}</button><p id="status" role="status"></p>
 </details>
 <form method="post">{% csrf_token %}
-<label>{% say "粘贴译文 JSON · 保存后替换此版本的译文" "Translation JSON · replaces this version’s translations" %}<textarea id="raw" rows="8" name="bundle" required maxlength="500000">{{ raw }}</textarea></label>
+<label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea id="raw" rows="3" name="bundle" required maxlength="500000">{{ raw }}</textarea></label>
+<p>{% say "核对原话、数字和单位。只更新这次贴回的语言。" "Check wording, numbers and units. Only the languages in this reply will be updated." %}</p>
 <ol id="review">{% for text in source %}<li>{{ text }}</li>{% endfor %}</ol>
 <label><input type="checkbox" required name="reviewed">{% say "已核对译文，家人同意随本版展示。" "Reviewed and authorized to display with this version." %}</label>
 <p><button>{% say "保存译文" "Save translations" %}</button></p>
 </form>
-{% if p.translations %}<form method="post">{% csrf_token %}<button class="plain" name="remove" value="1">{% say "移除此版全部译文" "Remove translations" %}</button></form>{% endif %}
 </article>{% endblock %}

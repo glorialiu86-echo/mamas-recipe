@@ -7,7 +7,7 @@
 <h1>{{ note.family }} · {% line p p.doc.title %}</h1>
 <b>{% if note.kind == "success" %}{% say "我做出来了" "I made it" %}{% else %}{% say "尝试记录" "Attempt" %}{% endif %}</b>
 {% if note.picture_id %}<img src="{{ p.get_absolute_url }}picture/{{ note.pk }}/" alt="{{ p.doc.title }}">{% endif %}
-<p dir="auto">{{ note.result|linebreaksbr }}</p>{% if note.changes %}<h3>{% say "做法差异" "What changed" %}</h3><p dir="auto">{{ note.changes|linebreaksbr }}</p>{% endif %}
+{% include "letter_body.html" with standalone=True %}
 {% if note.thanked_at %}<p class="family-thanks"><span class="crew heart" aria-hidden="true"></span>{{ p.book.family }} · {% say "谢谢你愿意试试我家的做法。" "Thank you for trying our family’s recipe." %}</p>{% endif %}
 {% if can_thank or note.thanked_at and user.family == p.book.family %}
 <form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}<input type="hidden" name="id" value="{{ note.pk }}">

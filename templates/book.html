@@ -74,7 +74,7 @@
 {% for note in notes %}<div class="paper" id="letter-{{ note.pk }}"><small>#{{ note.id }}　{% if note.kind == "success" %}{% say "我做出来了" "I made it" %}{% elif note.kind == "attempt" %}{% say "尝试记录" "Attempt" %}{% elif note.kind == "safety" %}{% say "食品安全提醒" "Safety concern" %}{% else %}{% say "提问或纠错" "Clarification" %}{% endif %}　{{ note.country|country }} {{ note.region }} {{ note.city }}</small><h3>{{ note.family }}</h3>
 {% if note.kind == "success" or note.kind == "attempt" %}<a class="permalink" href="{{ note.get_absolute_url }}">{% if note.thanked_at %}{% say "收到了这家人的感谢" "The family sent their thanks" %}{% elif owner %}{% say "读信，给他们回个谢谢" "Read and thank them" %}{% else %}{% say "打开复现记录" "Open recreation" %}{% endif %} ↗</a>{% endif %}
 {% if note.picture_id %}<img loading="lazy" decoding="async" src="{{ p.get_absolute_url }}picture/{{ note.id }}/?thumb=1" alt="{{ note.family }}">{% endif %}
-<p>{{ note.changes|linebreaksbr }}</p><p>{{ note.result|linebreaksbr }}</p>
+{% include "letter_body.html" %}
 {% include "report.html" with kind="note" target=note.pk %}
 {% include "block.html" with other=note.family %}
 {% if user.family == note.family %}<form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}<input type="hidden" name="id" value="{{ note.id }}"><button name="action" value="remove">{% say "删除来信" "Delete letter" %}</button></form>{% endif %}</div>
