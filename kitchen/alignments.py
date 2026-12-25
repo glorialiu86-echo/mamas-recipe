@@ -43,7 +43,7 @@ def options():
             key="neutral",
             name=t("中立", "Neutral"),
             why=t(
-                "虽然不知道他在干什么，但他看起来很有把握。",
+                "虽然不知道他/她在干什么，但他/她看起来很有把握。",
                 "I have no idea what they’re doing, but they look very confident.",
             ),
             note=t("这是一份值得研究的家庭食谱。", "A family recipe worth studying."),
