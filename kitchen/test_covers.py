@@ -122,3 +122,45 @@ class ShortCards(TestCase):
         self.assertEqual(places.region("US", "Wisconsin", "zh"), "威斯康星州")
         self.assertEqual(places.region("CN", "四川省", "en"), "Sichuan")
         self.assertEqual(places.region("US", "四川省", "en"), "")
+
+    def test_custom_credit_combined_then_reused(self):
+        self.p.doc["relation"] = "楼下的干妈"
+        self.p.save()
+        reply = json.dumps(
+            {"title": "jiaozi", "pride": "I love it!", "relation": "My godmother downstairs"}
+        )
+        self.ask("en")
+        with patch("kitchen.short_provider.translate", return_value=(reply, 300, 41)) as call:
+            self.assertTrue(covers.run_one())
+            self.assertFalse(covers.run_one())
+            sent = call.call_args.args[0]
+            self.assertEqual(sent["relation"], "楼下的干妈")
+            self.assertNotIn("secret", repr(sent))
+            self.assertContains(
+                self.client.get("/", HTTP_ACCEPT_LANGUAGE="en"), "My godmother downstairs"
+            )
+            self.p.doc["title"] = "另一道菜"
+            self.p.save()
+            self.ask("en")
+            call.return_value = self.reply
+            self.assertTrue(covers.run_one())
+            self.assertNotIn("relation", call.call_args.args[0])
+
+    def test_family_translation_only_custom_label_needs_work(self):
+        self.p.translations = {"es": ["ES " + s for s in translations.lines(self.p.doc)]}
+        self.p.doc["relation"] = "邻居"
+        self.p.save()
+        self.assertEqual(self.ask(), {})
+        self.assertContains(self.client.get("/", HTTP_ACCEPT_LANGUAGE="es"), "Vecino o vecina")
+        self.p.doc["relation"] = "大院的王师傅"
+        self.p.save()
+        self.ask()
+        with patch(
+            "kitchen.short_provider.translate", return_value=('{"relation":"Maestro Wang"}', 52, 9)
+        ) as call:
+            self.assertTrue(covers.run_one())
+            call.assert_called_once_with(dict(source="zh", target="es", relation="大院的王师傅"))
+            response = self.client.get("/", HTTP_ACCEPT_LANGUAGE="es")
+            self.assertContains(response, "ES 饺子")
+            self.assertContains(response, "Maestro Wang")
+            self.assertContains(response, "secret family")

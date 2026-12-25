@@ -32,9 +32,10 @@
 <input type="hidden" name="preview" value="{{ token }}">
 {{ form.non_field_errors }}
 <p class="pridefield">{{ form.pride.errors }}{{ form.pride.label_tag }}<span>{% say "不讲文采，怎么夸都行。今天可以先空着，公开前再亲手写。" "This line is yours. What’s the first thing you’d tell a friend?" %}</span>{{ form.pride }}</p>
-<details class="optional-place" {% if form.festivals.value or form.relation.value or form.festivals.errors or form.relation.errors %}open{% endif %}><summary>{% say "节日与亲属关系 · 可选" "Festivals and relationship · optional" %}</summary>
-<p>{{ form.festivals.errors }}{{ form.festivals.label_tag }}{{ form.festivals }}</p>
 <p>{{ form.relation.errors }}{{ form.relation.label_tag }}{{ form.relation }}</p>
+<details class="optional-place" {% if form.festivals.value or form.festivals.errors %}open{% endif %}><summary>{% say "节日 · 可选" "Festivals · optional" %}</summary>
+<p>{{ form.festivals.errors }}{{ form.festivals.label_tag }}{{ form.festivals }}</p>
+
 <small>{% say "随配方公开，方便别家找到。" "These tags will be searchable when you publish." %}</small></details>
 <p>{{ form.image.errors }}{{ form.image.label_tag }}{{ form.image }}</p>
 <div id="cover-options" hidden>

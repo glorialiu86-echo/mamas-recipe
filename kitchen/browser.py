@@ -97,6 +97,10 @@ class TwoKitchens(StaticLiveServerTestCase):
         pride = "这句话是我自己写下来的。"
         expect(a.locator("#id_pride")).not_to_have_attribute("required", "")
         a.fill("#id_pride", pride)
+        a.select_option("#cook-role", "custom")
+        a.fill("#id_relation", "隔壁的阿婆")
+        a.select_option("#cook-role", "妈妈")
+        expect(a.locator("#id_relation")).to_be_hidden()
         expect(a.locator("#id_ingredients")).to_have_count(0)
         expect(a.locator("body")).to_contain_text("第二种")
         a.set_input_files(
@@ -113,6 +117,18 @@ class TwoKitchens(StaticLiveServerTestCase):
         self.assertEqual(b.request.get(url).status, 404)
         a.check("input[name=consent]")
         a.click("button[value=publish]")
+        expect(a.locator(".party h1")).to_have_text("恭喜！你为妈妈创立了一个全球后援会！")
+        lines = a.locator(".cheer-line")
+        expect(lines).to_have_text(["你为妈妈创立了", "一个全球后援会！"])
+        for width in (320, 390):
+            a.set_viewport_size({"width": width, "height": 850})
+            self.assertTrue(
+                lines.evaluate_all(
+                    """lines=>lines.every(el=>el.offsetHeight<=Math.ceil(parseFloat(getComputedStyle(el).lineHeight)))"""
+                )
+            )
+        expect(a.locator(".party .postcard")).to_have_attribute("data-path", url.removeprefix(base))
+        a.click(".party-close")
         expect(a.locator("button[value=withdraw]")).to_be_visible()
         self.assertEqual(b.goto(url).status, 200)
         expect(b.locator(".full-photo")).to_have_count(0)
@@ -943,9 +959,7 @@ class MobileReading(StaticLiveServerTestCase):
 
         CoverTranslation.objects.update_or_create(
             pk=covers.identity(page, "es"),
-            defaults=dict(
-                page=page, target="es", ready={"title": "ES 测试", "pride": "ES 原话"}
-            ),
+            defaults=dict(page=page, target="es", ready={"title": "ES 测试", "pride": "ES 原话"}),
         )
         with sync_playwright() as pw:
             for engine in [pw.chromium, pw.webkit]:
@@ -1423,6 +1437,7 @@ class MobileAdaptation(StaticLiveServerTestCase):
                 expect(p.locator("button[value=publish]")).to_be_visible()
                 p.check("input[name=consent]")
                 p.click("button[value=publish]")
+                p.click(".party-close")
                 p.click("button[value=propose]")
                 expect(p.locator(".notice.success")).to_contain_text("第 1 版")
                 browser.close()

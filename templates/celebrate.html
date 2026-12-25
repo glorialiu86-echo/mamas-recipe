@@ -1,0 +1,22 @@
+{% extends 'base.html' %}{% load words %}
+{% block title %}{{ cheer }} · Mama’s Recipe{% endblock %}
+{% block navigation %}<a class="party-close" href="{{ p.get_absolute_url }}" aria-label="{% say '查看菜谱' 'View recipe' %}">×</a>{% endblock %}
+{% block main %}
+<section class="party" data-back="{{ p.get_absolute_url }}">
+<div class="hooray" aria-hidden="true">
+<svg viewBox="0 0 340 225" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round">
+<defs><pattern id="dots" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r="1.1" fill="#cf4b32" stroke="none"/></pattern></defs>
+<g transform="rotate(16 170 118)"><circle cx="170" cy="118" r="92" fill="#ffdb9d"/><circle cx="170" cy="118" r="91" fill="url(#dots)" opacity=".45"/>
+<g opacity=".32" stroke-width="2"><ellipse cx="170" cy="118" rx="52" ry="92"/><ellipse cx="170" cy="118" rx="92" ry="37"/><path d="M78 118h184M170 26v184"/></g></g>
+<g stroke-width="4"><path d="m66 74-16-12m11 27-27-6m26 21-12 3M262 64l13-18m-3 32 25-13m-21 28 14-2"/></g>
+<g stroke="#cf4b32" stroke-width="6"><path d="m87 34-6-12m220 113 6 5M52 161l-8 9M232 21l5-9"/></g>
+<path stroke="#e98449" stroke-width="5" d="M15 127q22 6 14 15t-7-2q1-9 17-2M300 39q-7-22 3-18t-1 9q-12 2-9-15"/>
+</svg>
+<i class="crew"></i><i class="party-star"></i><i class="party-star little"></i>
+</div>
+<h1><b>{{ cheer }}</b>{% for line in lines %}{{ gap }}<span class="cheer-line">{% for phrase in line %}{% if not forloop.first %}{{ gap }}{% endif %}<span>{{ phrase }}</span>{% endfor %}</span>{% endfor %}</h1>
+<div class="postcard" data-path="{{ p.get_absolute_url }}"><button type="button" class="share">{% include "icon.html" with name="share" only %}{% say "炫耀一下" "Show it off" %}</button>
+<small class="card-status" role="status"></small></div>
+<a class="club" href="{{ p.book.family.get_absolute_url }}">{% say "看看我家的后援会" "See our family’s fan club" %} <span aria-hidden="true">→</span></a>
+</section>
+{% endblock %}

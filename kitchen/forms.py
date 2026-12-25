@@ -1,4 +1,5 @@
 import io
+import json
 import random
 
 from django import forms
@@ -8,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django_countries import countries
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from . import relationships
 from .templatetags.words import say as t
 
 
@@ -155,11 +157,20 @@ class TaggedPhoto(PhotoForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["relation"].label = t("大厨是我的…", "The cook is my…")
+        self.fields["relation"].label = t("这位大厨是你的谁？", "Who is the cook to you?")
+        self.fields["relation"].widget.attrs.update(
+            {
+                "data-roles": json.dumps(relationships.options(), ensure_ascii=False),
+                "data-blank": t("请选择 · 可跳过", "Choose or skip"),
+                "data-custom": t("自定义称呼", "Custom name"),
+            }
+        )
         self.fields["festivals"].label = t(
             "节日 · 多个用逗号隔开", "Festivals · separate with commas"
         )
-        self.fields["relation"].widget.attrs["placeholder"] = t("妈妈、外公…", "Mum, Grandpa…")
+        self.fields["relation"].widget.attrs["placeholder"] = t(
+            "平常怎么称呼这位大厨？", "What do you call them?"
+        )
         self.fields["festivals"].widget.attrs["placeholder"] = t(
             "春节、中秋节…", "Lunar New Year, Christmas…"
         )

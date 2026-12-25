@@ -8,7 +8,7 @@
 <label>{% say "大厨怎么称呼你？" "What does the cook call you?" %}
 <select name="relation" required><option value="">{% say "请选择" "Choose one" %}</option>
 {% for key,label in choices %}<option value="{{ key }}" {% if key == chosen %}selected{% endif %}>{{ label }}</option>{% endfor %}
-<option value="custom" {% if chosen == "custom" %}selected{% endif %}>{% say "家里的其他称呼" "Another family name" %}</option></select></label>
+<option value="custom" {% if chosen == "custom" %}selected{% endif %}>{% say "自定义称呼" "Custom name" %}</option></select></label>
 <label>{% say "选了其他称呼？只写称呼，比如「外孙女」" "For a custom name, enter just the relationship" %}<input type="text" name="custom" value="{{ custom }}" maxlength="32"></label>
 <h2>{% say "选一张大厨本人的照片" "Choose a photo of the cook" %}</h2>
 <p>{% say "这里只显示已单独公开的照片。没有合适的照片，也可以只送这句话。" "Only photos already shared publicly appear here. You can also share just the words." %}</p>
