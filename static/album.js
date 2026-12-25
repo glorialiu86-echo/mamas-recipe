@@ -600,26 +600,32 @@ for (const input of document.querySelectorAll('input[type=file][name=image]')) {
   preview.className = "upload-preview";
   input.after(tip,preview);
   input.onchange = () => {
+    input.setCustomValidity("");
     if (preview.src) URL.revokeObjectURL(preview.src);
     preview.removeAttribute("src");
     preview.hidden = true;
     tip.textContent = "";
     const file = input.files[0];
+    preview.sourceFile = file;
     if (!file) return;
     function reject() {
-      input.value = "";
-      input.dispatchEvent(new Event("change",{bubbles:true}));
+      // Keep the selection until the recorder replaces or explicitly clears it.
+      preview.onerror = null;
+      if (preview.src) URL.revokeObjectURL(preview.src);
+      preview.removeAttribute("src");
+      input.setCustomValidity(input.dataset.invalid);
       tip.textContent = input.dataset.invalid;
     }
-    if (file.size > 10000000) return reject();
+    if (file.size > 10000000 || !["image/jpeg","image/png","image/webp"].includes(file.type)) return reject();
     preview.onerror = () => { if (input.files.length) reject(); };
     preview.onload = () => {
-      if (preview.naturalWidth*preview.naturalHeight>24000000) return reject();
+      if (preview.naturalWidth*preview.naturalHeight>Number(document.body.dataset.photoPixels)) return reject();
       preview.hidden = false;
       tip.textContent = input.dataset.check;
     };
     preview.src = URL.createObjectURL(file);
   };
+  input.form.addEventListener("reset",()=>queueMicrotask(()=>input.onchange()));
   // A photo may have been selected while this deferred script was loading.
   if (input.files.length) input.onchange();
 }

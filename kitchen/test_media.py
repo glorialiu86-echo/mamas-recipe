@@ -12,6 +12,18 @@ from .tests import sample_image
 
 
 class Storage(TestCase):
+    def test_fallback_rejects_oversize_before_loading_pixels(self):
+        from unittest.mock import patch
+
+        from .forms import photo
+
+        with patch("kitchen.forms.Image.open") as opened:
+            image = opened.return_value.__enter__.return_value
+            image.width, image.height = 5001, 5000
+            with self.assertRaises(ValidationError):
+                photo(sample_image())
+            image.thumbnail.assert_not_called()
+
     def test_scope_limits_and_retirement(self):
         family = Family.objects.create(manager=User.objects.create(username="one"), name="family")
         other = Family.objects.create(manager=User.objects.create(username="two"), name="other")

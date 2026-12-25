@@ -1,5 +1,6 @@
 // Upload only canvas-encoded JPEGs. Never send the source File in direct mode.
 (() => {
+  const maxPixels=Number(document.body.dataset.photoPixels);
   const words=JSON.parse(document.getElementById("save-messages")?.textContent || "{}");
   const message = (zh,en) => document.documentElement.lang.startsWith("zh") ? zh : words[en] || en;
   const retry = message("照片没有保存，请重试或先移除照片。","Could not save this photo. Retry or remove it.");
@@ -73,19 +74,23 @@
       receipts[index]=receipt;
     }
     if (receipt.key) return receipt.key;
-    const image=new Image(), src=URL.createObjectURL(file);
+    // Reuse the exact selected photo where available. Never match by file name.
+    const shown=form.querySelector(".upload-preview");
+    const reuse=shown?.sourceFile===file && shown.complete && shown.naturalWidth;
+    const image=reuse ? shown : new Image();
+    const src=reuse ? null : URL.createObjectURL(file);
     const parts={};
     try {
       if (!["image/jpeg","image/webp","image/png"].includes(file.type)) throw Error(retry);
-      image.src=src;
+      if(src) image.src=src;
       await image.decode();
-      if (image.naturalWidth*image.naturalHeight>24000000) throw Error(retry);
+      if (image.naturalWidth*image.naturalHeight>maxPixels) throw Error(retry);
       parts.base=await render(image,1440,600000);
       parts.thumb=await render(image,480,100000);
       if (cut) parts.mask=await cleanJPEG(cut);
       if (warm) parts.warm=await render(image,1440,600000,true);
     } finally {
-      URL.revokeObjectURL(src);
+      if(src) URL.revokeObjectURL(src);
     }
 
     async function post(values) {
@@ -151,7 +156,7 @@
       input.focus();
     };
     const grid=form.querySelector(".reel.picks");
-    const unreadable=message("照片打不开或超过 2400 万像素","Unreadable photo or over 24 MP");
+    const unreadable=message("照片打不开或超过 2500 万像素","Unreadable photo or over 25 MP");
     function showBatch(){
       if (!grid) return;
       grid.querySelectorAll("img").forEach(img=>URL.revokeObjectURL(img.src));
@@ -173,7 +178,7 @@
           warning.textContent=unreadable;
         }
         img.onerror=invalid;
-        img.onload=()=>{if(img.naturalWidth*img.naturalHeight>24000000) invalid();};
+        img.onload=()=>{if(img.naturalWidth*img.naturalHeight>maxPixels) invalid();};
         img.src=URL.createObjectURL(file);
         tile.append(img,warning);
         if (files.length>1 && typeof DataTransfer==="function") {

@@ -98,6 +98,9 @@ def validate_area(form, data):
         )
 
 
+PHOTO_PIXELS = 25_000_000
+
+
 def photo(file):
     if settings.PHOTO_BUCKET:
         raise ValidationError(
@@ -107,18 +110,21 @@ def photo(file):
         raise ValidationError(t("请选 10 MB 以内的照片", "Choose a photo under 10 MB"))
     try:
         with Image.open(file, formats=["JPEG", "PNG", "WEBP"]) as src:
-            if src.width * src.height > 24000000:
+            if src.width * src.height > PHOTO_PIXELS:
                 raise ValueError
+            # Shrink before rotating to avoid multiple full-size decoded copies.
+            if src.format == "JPEG":
+                src.draft(None, (1440, 1440))
+            src.thumbnail((1440, 1440))
             img = ImageOps.exif_transpose(src).convert("RGB")
-            img.thumbnail((1440, 1440))
             result = io.BytesIO()
             img.save(result, "JPEG", quality=88)
             return result.getvalue()
     except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
         raise ValidationError(
             t(
-                "请选择有效的 JPG、PNG 或 WebP（最多 2400 万像素）",
-                "Use JPEG, PNG or WebP up to 24 MP",
+                "请选择 10 MB、2500 万像素以内的 JPG、PNG 或 WebP 照片。",
+                "Choose JPG, PNG or WebP up to 10 MB and 25 MP.",
             )
         )
 
@@ -149,8 +155,8 @@ class PhotoForm(forms.Form):
                 "data-clear": t("取消选图", "Clear selection"),
                 "data-preview": t("上传前预览", "Photo preview"),
                 "data-invalid": t(
-                    "请选择 10 MB、2400 万像素以内的 JPG、PNG 或 WebP 照片。",
-                    "Choose JPG, PNG or WebP up to 10 MB and 24 MP.",
+                    "请选择 10 MB、2500 万像素以内的 JPG、PNG 或 WebP 照片。",
+                    "Choose JPG, PNG or WebP up to 10 MB and 25 MP.",
                 ),
                 "data-check": t(
                     "确认照片和家人同意后再保存。",

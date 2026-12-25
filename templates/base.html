@@ -5,7 +5,7 @@
 <link rel="icon" href="{% static 'bowl.svg' %}">
 <link rel="stylesheet" href="{% static 'theme.css' %}">
 <link rel="stylesheet" href="{% static 'album.css' %}"><script defer src="{% static 'photos.js' %}"></script><script defer src="{% static 'album.js' %}"></script><script defer src="{% static 'cover.js' %}"></script><script defer src="{% static 'postcard.js' %}" data-copied="{% say '链接已复制' 'Link copied' %}" data-hold="{% say '长按复制链接' 'Press and hold to copy' %}" data-save="{% say '请先保存图片。' 'Save the image first.' %}" data-retry="{% say '未能生成图片，请重试或分享链接。' 'Try again or share the link.' %}"></script></head>
-<body data-same-chat="{% say '已复制 · 贴回原对话' 'Copied · paste in the same chat' %}" data-copied="{% say '已复制 · 贴到新对话' 'Copied · paste into a new chat' %}" data-selected="{% say '已经选好，请复制' 'Selected · copy now' %}"><header><nav><a class="logo" aria-label="Mama’s Recipe" href="/"><img src="{% static 'masthead.svg' %}" alt="Mama’s Recipe" width="341" height="82"></a>
+<body data-photo-pixels="{% photo_pixels %}" data-same-chat="{% say '已复制 · 贴回原对话' 'Copied · paste in the same chat' %}" data-copied="{% say '已复制 · 贴到新对话' 'Copied · paste into a new chat' %}" data-selected="{% say '已经选好，请复制' 'Selected · copy now' %}"><header><nav><a class="logo" aria-label="Mama’s Recipe" href="/"><img src="{% static 'masthead.svg' %}" alt="Mama’s Recipe" width="341" height="82"></a>
 <a class="nav-icon find-link" href="/search/" title="{% say '探索' 'Explore' %}" aria-label="{% say '搜索' 'Search' %}">{% include "icon.html" with name="search" only %}</a>
 {% block navigation %}<a class="storylink" href="/about/">{% say "缘起" "Our story" %}</a>
 {% if user.is_authenticated %}
