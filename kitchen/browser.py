@@ -297,6 +297,39 @@ class TwoKitchens(StaticLiveServerTestCase):
 
 
 class ChatImport(StaticLiveServerTestCase):
+    def test_corrected_reply_pastes_without_the_failed_draft(self):
+        from pathlib import Path
+
+        fixtures = Path(__file__).parent / "fixtures"
+        failed = '{"recipe":{"title":"PRIVATE_UNFINISHED</textarea><b>old</b>"'
+        with sync_playwright() as pw:
+            for engine in (pw.chromium, pw.webkit):
+                with self.subTest(engine=engine.name), engine.launch() as browser:
+                    p = browser.new_page(
+                        locale="zh-CN", is_mobile=True, has_touch=True,
+                        viewport={"width": 320, "height": 740},
+                    )
+                    p.set_default_timeout(3500)
+                    p.goto(self.live_server_url + "/start/")
+                    p.fill("#raw", failed)
+                    p.tap("button[name=import]")
+                    expect(p.locator("#raw")).to_be_in_viewport()
+                    # A phone paste inserts at the caret. fill() would hide stale text.
+                    text = (fixtures / "gemini-draft.txt").read_text()
+                    p.tap("#raw")
+                    p.keyboard.insert_text(text)
+                    self.assertEqual(p.input_value("#raw"), text)
+                    self.assertNotIn("PRIVATE_UNFINISHED", p.input_value("#repair-text"))
+                    old = p.locator(".repair textarea:not(#repair-text)")
+                    expect(old).to_be_hidden()
+                    old.locator("..").locator("summary").click()
+                    expect(old).to_have_value(failed)
+                    self.assertTrue(old.evaluate("el => el.readOnly && !el.name"))
+                    with p.expect_request(lambda req: req.method == "POST") as sent:
+                        p.tap("button[name=import]")
+                    self.assertNotIn(b"PRIVATE_UNFINISHED", sent.value.post_data_buffer)
+                    expect(p.locator("h1")).to_have_text("厨房记忆")
+
     def test_preview_input_stays_local_until_ready(self):
         from pathlib import Path
         from unittest.mock import patch
@@ -852,6 +885,10 @@ class MobilePrivateAlbum(StaticLiveServerTestCase):
                     )
                     p.goto(url)
                     p.locator("details:has(#raw)>summary").click()
+                    p.fill("#raw", '{"recipe":{"memories":["PRIVATE_INVALID"')
+                    p.click("button[name=import]")
+                    expect(p.locator("#repair-text")).to_have_count(1)
+                    expect(p.locator("#raw")).to_have_value("")
                     p.fill("#raw", draft)
                     p.set_input_files(
                         "[name=document]",
