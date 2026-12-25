@@ -23,6 +23,43 @@ class GuestPreview(TestCase):
             password2="sample-N7g91_aHp!",
         )
 
+    def test_interview_return_has_no_private_context(self):
+        from django.contrib.auth.models import User
+
+        with self.settings(ALLOWED_HOSTS=["example.org"]):
+            options = dict(secure=True, HTTP_HOST="example.org")
+
+            def check(client, path):
+                context = client.get(path + "?invitation=SECRET", **options).context
+                link = "https://example.org/start/#export-copy"
+                self.assertIn(link, context["prompt"])
+                self.assertNotIn("SECRET", context["prompt"])
+                self.assertNotIn(link, context["export_prompt"])
+                self.assertNotIn("$schema", context["prompt"])
+
+            check(self.client, "/start/")
+            family = Family.objects.create(
+                name="SECRET KITCHEN", manager=User.objects.create_user("test-user")
+            )
+            self.client.force_login(family.manager)
+            check(self.client, "/record/")
+            response = self.client.post("/start/", dict(raw=self.raw, **{"import": ""}), **options)
+            self.assertContains(response, "团圆汤")
+            self.assertContains(response, 'id="id_pride"')
+            self.assertFalse(Page.objects.exists())
+            self.assertEqual(
+                self.client.post(
+                    "/record/", dict(preview=response.context["token"]), **options
+                ).status_code,
+                302,
+            )
+            page = Page.objects.get()
+            self.assertEqual(page.book.family, family)
+            self.assertFalse(page.book.public)
+            update = self.client.get(page.book.get_absolute_url() + "edit/", **options)
+            self.assertNotIn("example.org", update.context["follow_prompt"])
+            self.assertNotIn("example.org", update.context["prompt"])
+
     def test_split_prompt_early_draft(self):
         raw = (Path(__file__).parent / "fixtures/chatgpt-split-draft.txt").read_text()
         preview = self.client.post("/start/", {"raw": raw})
