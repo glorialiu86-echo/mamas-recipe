@@ -93,8 +93,23 @@ class SameOriginJourney(StaticLiveServerTestCase):
                     expect(visitor.locator(".full-photo img")).to_be_visible()
                     self.check_portrait(visitor.request.get(link + "picture/?shared=1").body())
                     owner.goto(link)
-                    owner.click('a[href$="/memories/"]')
-                    owner.click("[value=hide]")
+                    # A lazy photo must not push the privacy action out from under a tap.
+                    held = []
+                    owner.route("**/memory/*/image/", lambda route: held.append(route), times=1)
+                    with owner.expect_request("**/memory/*/image/"):
+                        owner.click('a[href$="/memories/"]')
+                    hide = owner.locator("[value=hide]")
+                    expect(hide).to_be_visible()
+                    before = hide.bounding_box()
+                    self.assertEqual(len(held), 1)
+                    held[0].continue_()
+                    expect(owner.locator(".reel article img")).to_have_js_property(
+                        "naturalWidth", 1080
+                    )
+                    self.assertEqual(hide.bounding_box(), before)
+                    with owner.expect_response("**/memory/*/change/") as changed:
+                        hide.click()
+                    self.assertEqual(changed.value.status, 302)
                     expect(owner.locator("[value=preview]")).to_be_visible()
                     self.assertEqual(visitor.request.get(link + "picture/?shared=1").status, 404)
                     self.assertEqual(visitor.goto(link).status, 200)
