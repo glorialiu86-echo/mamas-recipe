@@ -5,11 +5,12 @@ from django.urls import path
 from django.views.generic import TemplateView
 from django.views.i18n import set_language
 
-from kitchen import community, covers, mail, media, memories, protocol, search, tribute
+from kitchen import community, covers, mail, media, memories, places, protocol, search, tribute
 from kitchen import views as k
 
 item = "r/<int:pk>/v/<int:v>/"
 urlpatterns = [
+    path("regions/", places.options),
     path("community/receipts/", community.receipts),
     path("community/", community.desk),
     path("community/case/<int:pk>/", community.decide),

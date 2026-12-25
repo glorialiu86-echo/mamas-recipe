@@ -15,7 +15,8 @@
 <summary>{% say "复现地 · 自愿公开" "Where you tried it · optional" %}</summary>
 <p>{{ reply.country.errors }}<label for="{{ reply.country.id_for_label }}">{% say "国家或地区" "Country or territory" %}</label>{{ reply.country }}</p>
 <p>{{ reply.region.errors }}{{ reply.region.label_tag }}{{ reply.region }}</p>
-<p>{{ reply.city.errors }}{{ reply.city.label_tag }}{{ reply.city }}</p></details>{% endif %}
+<p>{{ reply.city.errors }}{{ reply.city.label_tag }}{{ reply.city }}</p>
+<label>{{ reply.share_origin }} {% say "做成后，同意将国家或地区计入后援会和海报的公开统计" "For a successful recreation, include the country or region in public fan club and poster totals" %}</label></details>{% endif %}
 <p>{{ reply.image.errors }}{{ reply.image.label_tag }}{{ reply.image }}</p>
 <p>{{ reply.permission.errors }}{{ reply.permission }} {{ reply.permission.label_tag }}</p>
 <p>{{ reply.consent.errors }}{{ reply.consent }} {{ reply.consent.label_tag }}</p>

@@ -11,7 +11,7 @@ from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_safe
 
-from . import catalog, community, covers
+from . import catalog, community, covers, places
 from . import vocabulary as vocab
 from .models import Page, SearchTag
 from .templatetags.words import say as t
@@ -203,7 +203,7 @@ def explore(r):
         if chosen:
             return redirect(chosen)
     cards = paginator.get_page(r.GET.get("page"))
-    covers.prepare(cards,r)
+    covers.prepare(cards, r)
     query = r.GET.copy()
     for key in list(query):
         if key not in FIELDS or not values[key]:
@@ -213,6 +213,7 @@ def explore(r):
         "search.html",
         dict(
             cards=cards,
+            countries=places.choices(),
             filters=values,
             advanced=any(values[k] for k in FIELDS if k != "q"),
             query=query.urlencode(),

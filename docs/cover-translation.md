@@ -6,7 +6,7 @@ The server rebuilds the input from the latest approved public page. There is no 
 
 The SHA-256 cache key covers the input, target language and format revision. A change to instructions alone does not trigger a mass retranslation. Identical inputs across recipe versions share a result. The worker checks publication and input identity before and after the HTTPS call. The cache is served only via matching public versions. It is separate from approved translations and may retain unused translated strings after withdrawal. Treat databases and backups as private.
 
-Countries use django-countries. Subdivisions use ISO 3166-2 names from pycountry. For unmapped localities, the browser may use an installed translation pair and cache results locally. Without a suitable language pack, the original remains. No paid place translation is enabled. The chat model does not produce place labels. Reading a recipe or memory never starts a cover job.
+Place labels come from the [controlled catalogue](provenance.md). Neither browser translation nor a model determines administrative names or classification. Reading a recipe or memory never starts a cover job.
 
 ## Run
 

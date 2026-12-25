@@ -5,6 +5,7 @@
 {% if album %}
   <div class="album-head">{% if cards %}<span class="crew map" aria-hidden="true"></span>{% endif %}<h1>{{ album }}</h1>
   {% if has_public %}<a href="{{ album.get_absolute_url }}honors/">{% say "荣誉" "Open family honors" %} ↗</a>{% endif %}</div>
+  {% include "reach.html" %}
   {% if replies %}<details id="my-letters" {% if request.GET.sent %}open{% endif %}><summary>{% say "我寄出的试做记录" "My cooking letters" %}</summary>
   {% for n in replies %}<p><a href="{{ n.get_absolute_url }}">{{ n.page.doc.title }} · {{ n.page.book.family }} ↗</a>
   {% if n.thanked_at %}<small>{% say "收到了这家人的感谢" "The family sent their thanks" %}</small>{% endif %}</p>{% endfor %}
@@ -45,7 +46,7 @@
   </div>
 {% endif %}
 {% if album %}
-  {% if has_public %}<section class="honor narrow">{% include 'honors.html' %}
+  {% if has_public %}<section class="honor narrow">{% include 'honors.html' with reach=None %}
   {% include 'card_controls.html' with kind='family' path=album.get_absolute_url %}</section>{% endif %}
   {% include "block.html" with other=album %}
 {% elif cards.number == 1 %}{% include 'spring_benefits.html' %}{% endif %}

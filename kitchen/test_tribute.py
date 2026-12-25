@@ -42,6 +42,7 @@ class TributeTest(TestCase):
         self.assertEqual(self.confirm(token).url, self.link)
         response = self.anon.get(self.link, HTTP_ACCEPT_LANGUAGE="zh-CN")
         self.assertContains(response, "我女儿说：" + self.words)
+        self.assertContains(response, "快来看看我女儿给我建的全球后援会！")
         self.assertNotContains(response, 'id="cook"')
         self.assertNotContains(response, 'id="likes"')
         self.assertNotContains(response, 'id="made"')
@@ -104,6 +105,7 @@ class TributeTest(TestCase):
             kind="success",
             family=self.other.family,
             country="FR",
+            share_origin=True,
             result="private detail not for card",
         )
         for kind, hidden, family in [
@@ -118,6 +120,14 @@ class TributeTest(TestCase):
         self.assertEqual(response.context["places"], ["France"])
         self.assertEqual(response.context["made"], 2)
         self.assertEqual(response.context["likes"], 1)
+        art = self.link + "?art=1&lang=zh"
+        self.assertEqual(
+            self.anon.get(art).json()["content"]["awards"],
+            [
+                {"count": 1, "unit": "个", "label": "家庭为我点赞"},
+                {"count": 2, "unit": "次", "label": "在别家成功复现"},
+            ],
+        )
         first.delete()
         self.guest.post(self.url + "action/", dict(action="unstar"))
         info = self.anon.get(self.link + "?check=1").json()
@@ -175,14 +185,21 @@ class TributeTest(TestCase):
         with patch("kitchen.short_provider.translate") as model:
             for path in [child, self.link]:
                 data = poster(path, "en")
-                self.assertEqual(data["role"], "Mentor next door")
-                self.assertEqual(data["show_role"], path == child)
+                if path == child:
+                    self.assertEqual(data["role"], "Mentor next door")
+                    self.assertTrue(data["show_role"])
+                    self.assertEqual(data["family"], self.home.name)
+                    self.assertEqual(data["honors"], "")
+                    self.assertEqual(poster(path, "original")["role"], "隔壁的师傅")
+                else:
+                    for key in ("family", "location", "role", "title", "highlights", "credit"):
+                        self.assertNotIn(key, data)
+                    self.assertEqual(data["awards"], [])
+                    self.assertIn("apprentice", data["invite"])
+                    self.assertEqual(data["qr_path"], self.home.get_absolute_url())
                 self.assertEqual(data["path"], path + "?lang=en")
                 self.assertEqual(data["quote"], self.words)
-                self.assertEqual(data["family"], self.home.name)
-                self.assertEqual(data["honors"], "")
                 self.assertEqual(data["photo"], "")
-                self.assertEqual(poster(path, "original")["role"], "隔壁的师傅")
             self.assertEqual(poster(child, "en")["prefix"], "")
             self.assertEqual(poster(self.link, "en")["prefix"], "My apprentice says: ")
             self.assertEqual(poster(self.link, "original")["prefix"], "我小徒弟说：")
@@ -201,7 +218,8 @@ class TributeTest(TestCase):
             return self.client.get(path + "?lang=en&art=1").json()["content"]
 
         self.assertEqual(facts(self.link)["prefix"], "My student says: ")
-        self.assertEqual(facts(self.link)["role"], "Teacher")
+        self.assertEqual(facts(self.url + "card/")["role"], "Teacher")
+        self.assertNotIn("role", facts(self.link))
         self.assertEqual(facts(self.link)["photo"], "")
         self.assertTrue(facts(self.url + "card/")["photo"])
         self.confirm(self.preview("neighbor", photo=self.picture.pk))

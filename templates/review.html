@@ -6,7 +6,7 @@
 <article class="narrow">
 <small>{% say "只有你能看到 · 还没有保存" "Private preview · not saved yet" %}</small>
 <h1>{% if doc.title %}{{ doc.title }}{% else %}{% say "还没取名的家常菜" "An unnamed family dish" %}{% endif %}</h1>
-<h3>{{ doc.cook }}　{{ doc.country|country }} {{ doc.region }} {{ doc.city }}　{{ doc.language|language_name }}</h3>
+<h3>{{ doc.cook }}　{% location doc.country doc.region %}{% if doc.city %} · <bdi translate="no">{{ doc.city }}</bdi>{% endif %}　{{ doc.language|language_name }}</h3>
 {% if parent or branch %}{% include "adapted.html" %}{% endif %}
 {% if branch %}<p>{% say "核对两家做法。保留自家署名和来处，只存私稿。" "Compare both methods. Keep your family credit and origin. Save privately." %}</p>{% endif %}
 {% if guest %}{% if doc.highlights %}<h3>{% say "菜谱亮点" "Recipe highlights" %}</h3>{{ doc.highlights|join:" · " }}{% endif %}<small>{{ doc.relation }} {{ doc.festivals|join:" · " }}</small>{% endif %}

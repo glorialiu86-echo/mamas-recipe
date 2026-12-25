@@ -15,7 +15,8 @@
 <label>{% say "食材" "Ingredients" %}<input name="ingredient" maxlength="100" value="{{ filters.ingredient }}" dir="auto"></label>
 <label>{% say "节日" "Festival" %}<input name="festival" maxlength="100" value="{{ filters.festival }}" dir="auto"></label>
 <label>{% say "与大厨的关系" "Relationship" %}<input name="relation" maxlength="100" value="{{ filters.relation }}" dir="auto"></label>
-<label>{% say "国家或地区" "Country or territory" %}<input name="country" maxlength="100" value="{{ filters.country }}" dir="auto"></label>
+<label>{% say "家庭来自" "Families from" %}<input list="origins" name="country" maxlength="100" value="{{ filters.country }}" dir="auto"></label>
+<datalist id="origins">{% for code,name in countries %}<option value="{{ name }}" data-code="{{ code }}"></option>{% endfor %}</datalist>
 <label>{% say "省或州" "Region" %}<input name="region" maxlength="100" value="{{ filters.region }}" dir="auto"></label>
 <label>{% say "家庭" "Family" %}<input name="family" maxlength="100" value="{{ filters.family }}" dir="auto"></label>
 <label>{% say "大厨" "Cook" %}<input name="cook" maxlength="100" value="{{ filters.cook }}" dir="auto"></label>
@@ -25,6 +26,7 @@
 <button class="dice" name="random" value="1" aria-label="{% say '随机发现' 'Surprise me' %}" title="{% say '随机发现' 'Surprise me' %}">{% include "icon.html" with name="dice" only %} <span>{% say "随机发现" "Surprise me" %}</span></button>
 {% if query %}<a class="reset-search" href="/search/" aria-label="{% say '清空' 'Clear' %}" title="{% say '清空' 'Clear' %}">{% include "icon.html" with name="clear" only %}</a>{% endif %}
 </form>
+{% if filters.country or filters.region %}<p>{% say "来自这些地方的家庭菜谱" "Recipes from families in these places" %} · <a href="/about/#roots">{% say "关于传承地" "About family roots" %}</a></p>{% endif %}
 {% if fuzzy %}<small role="status">{% say "找到了相近的写法" "Showing close matches" %}</small>{% endif %}
 </section>
 {% include "shelf_switch.html" %}

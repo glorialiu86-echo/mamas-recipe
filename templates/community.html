@@ -16,6 +16,7 @@
 {% if own.has_previous %}<a href="?mine={{ own.previous_page_number }}">←</a>{% endif %}{% if own.has_next %}<a href="?mine={{ own.next_page_number }}">→</a>{% endif %}
 {% for other in user.family.blocked.all %}<form method="post" action="/community/block/{{ other.pk }}/">{% csrf_token %}{{ other }} <button name="undo" value="1" class="plain">{% say "解除屏蔽" "Unblock" %}</button></form>{% endfor %}
 {% if moderation %}<h2>{% say "待处理" "Review queue" %}</h2>
+<p>{% say "只处理具体违规。善意讨论、相似做法和归属分歧本身不下架，不裁定发明权。" "Act on specific violations. Preserve good-faith discussion, similar recipes and disagreements about origins. Do not arbitrate invention." %}</p>
 {% for c in rows %}<section class="paper"><small>#{{ c.id }} · {{ c.kind }} {{ c.language }} {{ c.state }}</small>
 <form method="post" action="/community/case/{{ c.id }}/">{% csrf_token %}
 {% if c.link %}<p><a href="{{ c.link }}">{% say "查看公开投稿" "Read public submission" %} ↗</a></p><button name="action" value="escalate">{% say "请维护者优先查看" "Escalate to maintainer" %}</button>

@@ -1,7 +1,7 @@
 from django import template
 from django.utils.translation import get_language, get_language_info
-from django_countries import countries
 
+from kitchen import places
 from kitchen.locales import READING
 
 register = template.Library()
@@ -18,7 +18,12 @@ def say(zh, en):
 
 @register.filter
 def country(code):
-    return dict(countries).get(code, "")
+    return places.country(code)
+
+
+@register.simple_tag
+def location(code, value=""):
+    return places.location(code, value)
 
 
 @register.simple_tag

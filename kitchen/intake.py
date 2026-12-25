@@ -7,10 +7,9 @@ from uuid import UUID, uuid4
 
 from django.conf import settings
 from django.core import signing
-from django_countries import countries
 from jsonschema import ValidationError
 
-from . import protocol
+from . import places, protocol
 from .forms import fields, initial
 from .templatetags.words import language_name
 from .templatetags.words import say as t
@@ -180,13 +179,10 @@ def unpack(raw):
         raise protocol.FieldError(
             "recipe needs a confirmed dish, cook, memory, ingredient, step, cue, condition or open question"
         )
-    if normalized["country"]:
-        code = normalized["country"].upper()
-        if code not in dict(countries):
-            raise protocol.FieldError("recipe.country must be an assigned ISO alpha-2 code")
-        normalized["country"] = code
-    if normalized["no_region"] and normalized["region"]:
-        raise protocol.FieldError("recipe.no_region=true conflicts with recipe.region")
+    try:
+        places.apply(normalized)
+    except ValueError as error:
+        raise protocol.FieldError(str(error)) from error
     if normalized["language"] and not re.fullmatch(
         r"[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*", normalized["language"]
     ):
@@ -204,7 +200,7 @@ def missing(d):
         ("title", "菜名", "dish name"),
         ("cook", "家人署名", "cook’s name"),
         ("language", "原话语言", "language"),
-        ("country", "来源国家或地区", "country of origin"),
+        ("country", "家庭传承地", "family provenance"),
         ("ingredients", "食材", "ingredients"),
         ("steps", "动作顺序", "steps"),
         ("cues", "怎么判断", "sensory cues"),
@@ -249,7 +245,7 @@ def interview_fields():
         "relation": t("与大厨的关系", "Relationship"),
         "festivals": t("节日", "Festivals"),
         "language": t("原话语言", "Original language"),
-        "country": t("手艺来自", "Origin"),
+        "country": t("家庭传承地", "Family provenance"),
         "region": t("省或州", "Region"),
         "no_region": t("当地没有对应的省或州", "No first-level region"),
         "city": t("城市", "City"),
@@ -283,7 +279,7 @@ def display_fact(key, value):
     if key == "language":
         return language_name(value)
     if key == "country":
-        return dict(countries).get(value, value)
+        return places.country(value)
     return value
 
 

@@ -210,6 +210,8 @@ def report(request, kind, pk):
     reason = request.POST.get("reason", "").strip()
     if not reason or len(reason) > 2000 or "\x00" in reason:
         return HttpResponse(status=400)
+    if request.POST.get("hostility") == "1" and kind in ("page", "note"):
+        reason = "[Abuse / 歧视或攻击] " + reason
     if limited("reports:" + request.writer_key, 8, 3600):
         return HttpResponse(status=429)
     c = cases(obj).filter(state__in=OPEN).first()

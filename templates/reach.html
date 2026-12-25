@@ -1,0 +1,4 @@
+{% if reach %}<section class="support-reach" translate="no">
+<p>{{ reach.heading }}</p>
+<strong>{% for name in reach.names %}<bdi>{{ name }}</bdi>{% if not forloop.last %} · {% endif %}{% endfor %}{% if reach.more %} …{% endif %}</strong>
+</section>{% endif %}

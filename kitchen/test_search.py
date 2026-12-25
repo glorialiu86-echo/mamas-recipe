@@ -74,6 +74,27 @@ class Search(TestCase):
         self.assertEqual(response.status_code, 200)
         return {p.pk for p in response.context["cards"]}
 
+    def test_family_locations_are_independent_of_the_dish(self):
+        a = self.make(self.family, title="Lasagna", country="TW", region="Taipei")
+        b = self.make(self.family, title="Lasagna", country="CN", region="广东")
+        self.assertEqual(self.found(country="China", title="Lasagna"), {a.pk, b.pk})
+        self.assertEqual(self.found(country="中国", region="台湾省"), {a.pk})
+        self.assertEqual(self.found(region="Taiwan"), {a.pk})
+        self.assertEqual(self.found(region="广东省", title="Lasagna"), {b.pk})
+        self.assertNotIn(a.pk, self.found(country="Italy"))
+        self.assertFalse(self.found(country="TW"))
+        self.assertContains(
+            self.client.get("/search/", {"region": "台湾"}, HTTP_ACCEPT_LANGUAGE="zh-CN"),
+            "中国台湾省",
+        )
+        url = a.get_absolute_url()
+        self.assertEqual(
+            self.client.get(url + "card/?art=1&lang=zh").json()["content"]["location"], "中国台湾省"
+        )
+        self.assertEqual(self.client.get(url + "export/").json()["recipe"]["country"], "CN")
+        a.refresh_from_db()
+        self.assertEqual(a.doc["country"], "TW")
+
     def test_combined(self):
         for query in [
             dict(q="春节 饺子 番茄"),
