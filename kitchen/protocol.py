@@ -11,7 +11,7 @@ def record(properties, required=None):
             'required':list(properties) if required is None else required}
 
 doc = {key:string(n) for key,(_,__,n) in fields.items()}
-doc.update(no_region={'type':'boolean'},ingredients={'type':'array','maxItems':200,
+doc.update(pride={**string(180,1),'pattern':r'\S'},no_region={'type':'boolean'},ingredients={'type':'array','maxItems':200,
     'items':record({'name':string(500,1),'amount':string(500),'unit':string(500)})},
     steps={'type':'array','maxItems':200,'items':string(10000,1)})
 credit = record({'family':string(60),'cook':string(80),'version':{'type':'integer'},'url':string(500)})
@@ -23,9 +23,13 @@ schema = {'$schema':'https://json-schema.org/draft/2020-12/schema',
     'translations':{'type':'array','items':record({'language':string(35),'text':string(40000)})},
     'responses':{'type':'array','items':reply}},['format','recipe'])}
 
-def parse(raw):
+# External assistants supply evidence, never the recorder's personal line.
+intake = {**schema, 'properties': {**schema['properties'],
+    'recipe': record(doc,[k for k in doc if k!='pride'])}}
+
+def parse(raw, *, interview=False):
     obj = json.loads(raw)
-    validate(obj,schema)
+    validate(obj,intake if interview else schema)
     d = obj['recipe']
     for item in d['ingredients']:
         if any('|' in v or len(v.splitlines())>1 for v in item.values()):

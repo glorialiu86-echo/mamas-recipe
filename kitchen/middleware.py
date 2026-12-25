@@ -12,7 +12,7 @@ def guard(get_response):
                 return HttpResponse('Please try again in a minute.', status=429)
         response = get_response(request)
         response['Cache-Control'] = 'private, no-store'
-        response['Referrer-Policy'] = 'no-referrer'
+        response['Referrer-Policy'] = 'same-origin'
         if not request.path.startswith('/admin/'):
             response['Content-Security-Policy'] = ("default-src 'self'; img-src 'self' blob: data:; "
                 "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; "

@@ -36,6 +36,7 @@ class Page(models.Model):
     photo = models.BinaryField(blank=True, default=bytes)
     original = models.BinaryField(blank=True, default=bytes)
     warm = models.BooleanField(default=True)
+    credits = models.JSONField(default=list,blank=True)
     merged = models.ForeignKey('self', null=True, blank=True, on_delete=models.PROTECT)
 
     class Meta:

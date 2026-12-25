@@ -38,7 +38,7 @@ def photo(file):
 
 def warm_print(data):
     img = Image.open(io.BytesIO(data)).convert('RGB')
-    channels = [c.point(lambda v: v*.93 + bias) for c,bias in zip(img.split(),(13,9,5))]
+    channels = [c.point(lambda v,bias=bias: v*.93 + bias) for c,bias in zip(img.split(),(13,9,5))]
     grain = Image.frombytes('L',img.size,random.Random(0).randbytes(img.width*img.height))
     out = io.BytesIO()
     Image.blend(Image.merge('RGB',channels),grain.convert('RGB'),.026).save(out,'JPEG',quality=89)
@@ -63,6 +63,7 @@ class PhotoForm(forms.Form):
 fields = {
 'title': ('这道菜在家里叫什么？','What do you call this dish at home?',120),
 'cook': ('谁教你的？用家人认可的署名','Who taught you? Use their preferred credit',80),
+'pride': ('这道菜最让我骄傲的地方 · 必填，亲手写一句','What makes me proud of this dish · required, in your own words',180),
 'story': ('什么时候最想念这道菜？','When do you miss it most?',2000),
 'language': ('原话的语言代码，如 zh、en、fr','Original language code, e.g. zh, en, fr',35),
 'country': ('手艺来自哪个国家或地区？','Country or territory of origin',2),
@@ -86,20 +87,32 @@ class Recipe(PhotoForm):
     def __init__(self,*args,**kwargs):
         super().__init__(*args,**kwargs)
         for k,(zh,en,n) in fields.items():
-            self.fields[k] = forms.CharField(label=t(zh,en),max_length=n,required=k in ('title','cook','language','country'),
+            self.fields[k] = forms.CharField(label=t(zh,en),max_length=n,required=k in ("title","cook","pride","language","country"),
                 widget=forms.Textarea(attrs={'rows':4 if k in ('steps','ingredients') else 2}) if n>200 else forms.TextInput)
         self.fields['country'] = forms.ChoiceField(label=self.fields['country'].label,choices=places)
         self.fields['language'] = forms.RegexField(label=self.fields['language'].label,regex=r'^[a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*$',max_length=35)
         self.fields['no_region'].label = t('当地无适用一级行政区','No applicable first-level region')
         self.fields['warm'].label = t('使用暖色相纸，保留原图','Warm print, keep original')
         self.fields['remove'].label = t('此版不沿用旧照片','Leave out previous photo')
-        self.order_fields([*list(fields)[:6],'no_region',*list(fields)[6:],'image','permission','warm','remove','base'])
+        self.order_fields([*list(fields)[:7],'no_region',*list(fields)[7:],'image','permission','warm','remove','base'])
 
     def clean(self):
         data = super().clean()
         if bool(data.get('region')) == bool(data.get('no_region')):
             self.add_error('region',t('填写一级行政区，或勾选不适用，二选一','Enter a region or mark it inapplicable, choose one'))
         return data
+
+    def clean_ingredients(self):
+        lines = self.cleaned_data['ingredients'].splitlines()
+        if len(lines)>200 or any(not line.split('|')[0].strip() or len(line.split('|'))>3 or
+            any(len(part)>500 for part in line.split('|')) for line in lines if line.strip()):
+            raise ValidationError(t('请检查食材名，每行最多三列，最多 200 行，每列最多 500 字','Include a name. Max 200 lines of 3 fields, 500 characters each.'))
+        return self.cleaned_data['ingredients']
+
+    def clean_steps(self):
+        if len(self.cleaned_data['steps'].splitlines())>200:
+            raise ValidationError(t('最多 200 步','Up to 200 steps'))
+        return self.cleaned_data['steps']
 
     def document(self):
         d = {k:self.cleaned_data[k] for k in [*fields,'no_region']}

@@ -9,3 +9,5 @@ Ask for the dish, family memory, origin country (two-letter ISO code), first-lev
 
 When asked for a document, return ONLY raw JSON matching this shape, with all keys, no markdown. Replace empty placeholder ingredient and step with evidence or use empty arrays. One action per string. No vertical bars or line breaks within an ingredient value. Use strings for amounts. No licensing, translation, photo or publication decisions.
 {"format":"mama/1","recipe":{"title":"","cook":"","story":"","language":"","country":"","region":"","city":"","no_region":false,"ingredients":[{"name":"","amount":"","unit":""}],"steps":[""],"cues":"","conditions":"","yield_text":"","substitutes":"","storage":"","unknown":""}}
+
+The required pride line is exclusively handwritten by the family recorder. Never write, suggest, copy or infer it. Omit the pride field.

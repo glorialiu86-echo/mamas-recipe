@@ -64,7 +64,7 @@ def shelf(r,pk=None):
             stars += b.stars.count()
             if not family or not r.GET.get('cook') or page.doc['cook']==r.GET['cook']:
                 cards.append(page)
-    return render(r,'shelf.html',dict(album=family,owner=family and family==me(r),cards=cards,
+    return render(r,'shelf.html',dict(album=family,owner=family and family==me(r),cards=cards,featured=next((p for p in cards if p.photo),None) if not family else None,
         cooks=sorted(cooks),stars=stars,success=reports.count(),places=reports.exclude(country='').values_list('country',flat=True).distinct()))
 
 def letters(page):
@@ -75,8 +75,11 @@ def detail(r,pk,v=None,reply=None):
     b = p.book
     owner = b.family==me(r)
     public = b.public and p.approved and not b.hidden
+    reply = reply or Reply()
+    if owner:
+        reply.fields['kind'].choices = reply.fields['kind'].choices[2:]
     return render(r,'book.html',dict(p=p,b=b,d=p.doc,owner=owner,public=public,
-        versions=pages(r,b).order_by('-number'),reply=reply or Reply(),
+        versions=pages(r,b).order_by('-number'),reply=reply,
         current=p==pages(r,b).last(),notes=letters(p) if public else [],
         starred=b.stars.filter(pk=me(r).pk).exists() if me(r) else False,
         proposals=Book.objects.filter(parent__book=b,public=True,hidden=False,proposed=True) if owner else []))
@@ -93,14 +96,15 @@ def edit(r,pk=None,fork=None,proposal=None):
     source = branch.pages.filter(approved=True).last() if branch else parent or prev
     data = initial(source.doc) if source else {'language':r.LANGUAGE_CODE}
     if parent:
-        data.update(cook='',story='')
+        data.update(cook='',story='',pride='')
     if branch:
-        data.update(cook=prev.doc['cook'],story=prev.doc['story'])
+        data.update(cook=prev.doc['cook'],story=prev.doc['story'],pride=prev.doc.get('pride',''))
     data.update(base=prev.number if prev else 0,warm=prev.warm if prev else True)
     form = Recipe(initial=data)
     if r.method=='POST' and 'import' in r.POST:
         try:
-            obj = protocol.parse(r.POST['raw'])
+            obj = protocol.parse(r.POST['raw'],interview=True)
+            obj['recipe'].pop('pride',None)
             form = Recipe(initial={**data,**initial(obj['recipe'])})
             messages.info(r,t('仅载入配方正文，请核对原始出处与授权。','Only recipe text loaded. Check sources and permission.'))
         except (ValueError,KeyError,ValidationError,RecursionError):
@@ -115,7 +119,12 @@ def edit(r,pk=None,fork=None,proposal=None):
                 if d['base'] != b.pages.count():
                     return HttpResponse(t('已有新版本，请返回核对','Version changed. Review latest first.'),status=409)
                 photo,original = d['image'] or ((prev.photo,prev.original) if prev and not d['remove'] else (b'',b''))
-                page = Page.objects.create(book=b,number=d['base']+1,doc=form.document(),photo=photo,original=original,warm=d['warm'],merged=source if branch else None)
+                credits = list(prev.credits) if prev else []
+                if parent or branch:
+                    for entry in [credit(r,source), *source.credits]:
+                        if entry not in credits:
+                            credits.append(entry)
+                page = Page.objects.create(credits=credits,book=b,number=d['base']+1,doc=form.document(),photo=photo,original=original,warm=d['warm'],merged=source if branch else None)
                 if branch:
                     branch.proposed=False
                     branch.save(update_fields=['proposed'])
@@ -138,7 +147,7 @@ def action(r,pk,v):
             return redirect(b)
         if a=='publish' and not b.hidden and b.latest==p:
             if not (r.POST.get('consent') and (not p.photo or r.POST.get('photo_ok')) and
-                    all(p.doc[k] for k in ('ingredients','steps','cues','conditions'))):
+                    all(p.doc.get(k) for k in ('pride','ingredients','steps','cues','conditions'))):
                 messages.error(r,t('请补齐食材、步骤、判断和条件（不清楚写未知），并核对授权。','Include ingredients, steps, cues and conditions (unknown is OK), and confirm permissions.'))
                 return redirect(p)
             with transaction.atomic():
@@ -204,6 +213,6 @@ def export(r,pk,v):
     p = read(r,pk,v)
     public = p.approved and p.book.public and not p.book.hidden
     data = dict(format='mama/1',recipe=p.doc,version=p.number,source=credit(r,p),translations=[],
-        license='family-share/1' if p.approved else 'private',credits=[credit(r,a) for a in (p.book.parent,p.merged) if a],
+        license='family-share/1' if p.approved else 'private',credits=p.credits,
         responses=[dict(family=n.family.name,**{k:getattr(n,k) for k in ('kind','changes','result','country','region','city')}) for n in letters(p)] if public else [])
     return JsonResponse(data,json_dumps_params={'ensure_ascii':False,'indent':2},headers={'Content-Disposition':f'attachment; filename="mama-{pk}-v{v}.json"'})
