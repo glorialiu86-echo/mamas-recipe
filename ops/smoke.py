@@ -136,6 +136,62 @@ assert Session.objects.count()==1
             pass
         else:
             raise AssertionError("Existing recovery directory reused")
+        # A newer export must not resurrect a deleted story or photo, or
+        # restore an old publication grant for a retained private photo.
+        manage(
+            "shell",
+            "-v",
+            "0",
+            "-c",
+            """from django.test import Client
+from django.test.utils import setup_test_environment
+from kitchen.models import Family
+setup_test_environment()
+owner=Client(HTTP_HOST="localhost")
+owner.force_login(Family.objects.get().manager)
+assert owner.post("/memory/3/change/", {"action":"hide"}, secure=True).status_code==302
+for pk in (1,2):
+    path=f"/memory/{pk}/change/"
+    preview=owner.post(path,{"action":"check-delete"},secure=True)
+    assert preview.status_code==200
+    result=owner.post(path,{"action":"delete","token":preview.context["delete_token"]},secure=True)
+    assert result.status_code==302
+""",
+        )
+        fresh = Path(d) / "fresh"
+        updated = Path(d) / "updated"
+        subprocess.run(
+            [sys.executable, "ops/portable.py", "export", str(fresh), "--reuse", str(package)],
+            check=True,
+            env=env,
+        )
+        assert len(list(fresh.rglob("base.jpg"))) == 1
+        for image in fresh.rglob("*.jpg"):
+            assert not image.samefile(package / image.relative_to(fresh))
+        restore(fresh, updated)
+        verify(package)
+        env["PHOTO_ROOT"] = str(updated / "media")
+        env["DATABASE"] = str(updated / "db/album.sqlite3")
+        manage(
+            "shell",
+            "-v",
+            "0",
+            "-c",
+            """from django.test import Client
+from kitchen.models import Family,Memory,Page,Portrait
+assert Memory.objects.count()==Portrait.objects.count()==1
+assert not Page.objects.get().portrait_id
+visitor=Client(HTTP_HOST="localhost")
+owner=Client(HTTP_HOST="localhost")
+owner.force_login(Family.objects.get().manager)
+for path in ("/memory/1/","/memory/1/image/","/memory/2/"):
+    assert owner.get(path,secure=True).status_code==404
+for path in ("/memory/3/","/memory/3/image/","/memory/3/image/?thumb=1"):
+    assert visitor.get(path,secure=True).status_code==404
+    assert owner.get(path,secure=True).status_code==200
+assert visitor.get("/r/1/v/1/",secure=True).status_code==200
+""",
+        )
         env["PHOTO_ROOT"] = str(restored / "media")
         env["DATABASE"] = str(restored / "db/album.sqlite3")
         env["SECRET_KEY"] = secrets.token_urlsafe(64)

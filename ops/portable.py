@@ -38,7 +38,7 @@ def pieces(root):
                 if type(size) is not int or size <= 0:
                     raise ValueError("Invalid media size")
                 path = root / "photos" / key[:2] / key / (part + ".jpg")
-                yield path, size, recorded if part == "base" else ""
+                yield path, size, recorded
 
 
 def digest(file, size):
@@ -48,7 +48,7 @@ def digest(file, size):
         return hashlib.file_digest(src, "sha256").hexdigest()
 
 
-def verify(root, *, copy_to=None):
+def verify(root, *, copy_to=None, index=None):
     # Only manifest-listed, claimed files can enter a recovery tree.
     root = root.resolve(strict=True)
     manifest = root / "checksums"
@@ -66,10 +66,12 @@ def verify(root, *, copy_to=None):
                     shutil.copyfileobj(src, dst)
                 file = target
             actual = digest(file, size)
-            if recorded and actual != recorded:
+            if recorded and name.name == "base.jpg" and actual != recorded:
                 raise ValueError("Original photo differs from the recorded upload")
             if f.readline() != f"{actual}  {name}\n":
                 raise ValueError("Backup failed verification")
+            if index is not None and size is not None and recorded:
+                index[name.as_posix()] = (recorded, actual)
         if f.read():
             raise ValueError("Unexpected files in manifest")
 
@@ -99,20 +101,33 @@ def restore(root, target):
         raise
 
 
-def export(root):
+def export(root, *, reuse=None):
     from django.conf import settings
 
     from kitchen import media
     from ops.snapshot import snapshot
 
+    # The fresh snapshot alone determines permissions and which objects to include.
+    index = {}
+    if reuse is not None:
+        reuse = reuse.resolve(strict=True)
+        if root.resolve().is_relative_to(reuse):
+            raise ValueError("Export outside the previous package")
+        verify(reuse, index=index)
     root.mkdir(mode=0o700)
     snapshot(settings.DATABASES["default"]["NAME"], root / "album.sqlite3")
     with (root / "checksums").open("x") as manifest:
-        for file, size, _ in pieces(root):
+        for file, size, recorded in pieces(root):
             name = file.relative_to(root).as_posix()
             if size is not None:
                 file.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-                if settings.PHOTO_BUCKET:
+                cached = index.get(name)
+                if cached and cached[0] == recorded:
+                    previous = reuse / name
+                    if previous.resolve() != previous or not previous.is_file():
+                        raise ValueError("Missing or linked previous photo")
+                    src = previous.open("rb")
+                elif settings.PHOTO_BUCKET:
                     src = media.s3().get_object(Bucket=settings.PHOTO_BUCKET, Key=name)["Body"]
                 else:
                     src = media.local().open(name)
@@ -120,6 +135,8 @@ def export(root):
                     data = src.read(size + 1)
                     dst.write(data)
                 checksum = hashlib.sha256(data).hexdigest()
+                if cached and cached[0] == recorded and checksum != cached[1]:
+                    raise ValueError("Previous photo changed during export")
             else:
                 checksum = digest(file, None)
             manifest.write(f"{checksum}  {name}\n")
@@ -132,18 +149,21 @@ if __name__ == "__main__":
         restore(Path(sys.argv[2]), Path(sys.argv[3]))
         print("Verified offline copy prepared. Reconcile withdrawals before use.")
         sys.exit(0)
-    if len(sys.argv) != 3 or sys.argv[1] not in ("export", "verify"):
+    reuse = None
+    if len(sys.argv) == 5 and sys.argv[1] == "export" and sys.argv[3] == "--reuse":
+        reuse = Path(sys.argv[4])
+    elif len(sys.argv) != 3 or sys.argv[1] not in ("export", "verify"):
         raise SystemExit(
-            "Usage: portable.py export|verify PACKAGE or restore PACKAGE NEW_DIRECTORY"
+            "Usage: portable.py export NEW_PACKAGE [--reuse OLD_PACKAGE] or verify PACKAGE or restore PACKAGE NEW_DIRECTORY"
         )
-    mode, directory = sys.argv[1:]
+    mode, directory = sys.argv[1:3]
     if mode == "export":
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
         os.environ["DJANGO_SETTINGS_MODULE"] = "album.settings"
         import django
 
         django.setup()
-        export(Path(directory))
+        export(Path(directory), reuse=reuse)
     else:
         verify(Path(directory))
     print("Verified database and claimed photos")

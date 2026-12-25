@@ -1096,10 +1096,11 @@ class DirectStorage(StaticLiveServerTestCase):
         import sys
         from pathlib import Path
         from tempfile import TemporaryDirectory
+        from unittest.mock import patch
 
         from django.contrib.auth.models import User
 
-        from ops.portable import export, restore
+        from ops.portable import export, restore, verify
 
         from . import media
         from .models import Family, Portrait
@@ -1109,6 +1110,10 @@ class DirectStorage(StaticLiveServerTestCase):
         Family.objects.create(manager=user, name="TEST")
         self.client.force_login(user)
         bucket, endpoint = self.open_bucket()
+        backup = Path(self.enterContext(TemporaryDirectory()))
+        first = backup / "first"
+        both = backup / "both"
+        downloads = []
         base = self.live_server_url
         with sync_playwright() as pw:
             for engine in (pw.chromium, pw.webkit):
@@ -1192,6 +1197,14 @@ class DirectStorage(StaticLiveServerTestCase):
                     expect(visitor.locator(".full-photo.layered")).to_be_visible()
                     visitor.tap("#save")
                     expect(visitor.locator("#poster")).to_be_visible(timeout=8000)
+                    store = media.s3()
+                    with patch.object(store, "get_object", wraps=store.get_object) as read:
+                        if engine.name == "chromium":
+                            export(first)
+                        else:
+                            export(both, reuse=first)
+                        self.assertEqual(read.call_count, 4)
+                        downloads.append({c.kwargs["Key"] for c in read.call_args_list})
                     if engine.name == "webkit":
                         owner.tap('a[href$="/memories/"]')
                         owner.tap("[value=hide]")
@@ -1203,10 +1216,35 @@ class DirectStorage(StaticLiveServerTestCase):
 
         self.assertEqual(Portrait.objects.count(), 2)
         self.assertEqual(Page.objects.count(), 2)
+        self.assertEqual(
+            downloads,
+            [
+                {media.path(page.portrait.key, part) for part in ("base", "warm", "thumb", "mask")}
+                for page in Page.objects.order_by("pk")
+            ],
+        )
         with TemporaryDirectory() as folder:
             package = Path(folder) / "backup"
             recovered = Path(folder) / "recovered"
-            export(package)
+            # Withdrawing the second cover must be reflected even when no image bytes change.
+            with patch.object(media, "s3", side_effect=AssertionError("unexpected bucket read")):
+                export(package, reuse=both)
+            verify(first)
+            verify(both)
+            with self.assertRaisesRegex(ValueError, "outside"):
+                export(first / "nested", reuse=first)
+            broken = next(first.rglob("thumb.jpg"))
+            original = broken.read_bytes()
+            broken.write_bytes(bytes(len(original)))
+            with self.assertRaisesRegex(ValueError, "verification"):
+                export(backup / "invalid", reuse=first)
+            self.assertFalse((backup / "invalid").exists())
+            # A later package must survive damage to its predecessor.
+            verify(both)
+            broken.write_bytes(original)
+            verify(first)
+            for image in package.rglob("*.jpg"):
+                self.assertFalse(image.samefile(both / image.relative_to(package)))
             restore(package, recovered)
             self.assertEqual(len(list(package.rglob("*.jpg"))), 8)
             self.assertFalse((package / "incoming").exists())
