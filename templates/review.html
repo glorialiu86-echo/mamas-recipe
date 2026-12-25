@@ -36,7 +36,7 @@
 {% for line in doc.highlights %}<label><input type="checkbox" name="confirmed_highlights" value="{{ forloop.counter0 }}" {% if forloop.counter0|stringformat:"s" in checked %}checked{% endif %}> <bdi>{{ line }}</bdi></label>{% endfor %}</fieldset>{% endif %}
 {% include "pride_input.html" with field=form.pride only %}
 <p>{{ form.relation.errors }}{{ form.relation.label_tag }}{{ form.relation }}</p>
-<details class="optional-place" {% if form.festivals.value or form.festivals.errors %}open{% endif %}><summary>{% say "节日 · 可选" "Festivals · optional" %}</summary>
+<details class="optional-place" {% if form.festivals.value or form.festivals.errors %}open{% endif %}><summary>{% say "节日或主题 · 可选" "Festivals or topics · optional" %}</summary>
 <p>{{ form.festivals.errors }}{{ form.festivals.label_tag }}{{ form.festivals }}</p>
 
 <small>{% say "随配方公开，方便别家找到。" "These tags will be searchable when you publish." %}</small></details>

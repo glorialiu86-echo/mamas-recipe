@@ -189,8 +189,8 @@ fields = {
         3000,
     ),
     "conditions": (
-        "锅具、火候、时间和温度，哪些实测过？",
-        "Equipment, heat, time and temperature. What was measured?",
+        "工具与条件（按实际情况填写）",
+        "Tools and conditions, if applicable",
         2000,
     ),
     "yield_text": ("做出来有多少？", "How much did it make?", 200),
@@ -215,7 +215,7 @@ class TaggedPhoto(PhotoForm):
             }
         )
         self.fields["festivals"].label = t(
-            "节日 · 多个用逗号隔开", "Festivals · separate with commas"
+            "节日或主题 · 多个用逗号隔开", "Festivals or topics · separate with commas"
         )
         self.fields["relation"].widget.attrs["placeholder"] = t(
             "平常怎么称呼这位大厨？", "What do you call them?"
@@ -230,7 +230,7 @@ class TaggedPhoto(PhotoForm):
         tags = split_tags(self.cleaned_data["festivals"])
         if len(tags) > 8 or any(len(tag) > 50 for tag in tags):
             raise ValidationError(
-                t("最多 8 个节日，每个 50 字以内。", "Up to 8 festivals, 50 characters each.")
+                t("最多 8 个标签，每个 50 字以内。", "Up to 8 tags, 50 characters each.")
             )
         return tags
 

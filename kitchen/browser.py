@@ -12,6 +12,23 @@ from .models import Book, Note, Page
 from .tests import sample_image
 
 
+def household(browser, base, errors, login, lang, width):
+    p = browser.new_page(locale=lang, viewport={"width": width, "height": 850})
+    p.on("pageerror", lambda e: errors.append(str(e)))
+    p.set_default_timeout(5000)
+    p.goto(base + "/signup/")
+    password = secrets.token_urlsafe(20)
+    for name, value in dict(
+        username=login, family="TEST " + login, password1=password, password2=password
+    ).items():
+        p.fill("#id_" + name, value)
+    p.select_option("#id_country", "CN")
+    p.check("#id_authority")
+    p.locator("form:has(#id_family) button").click()
+    expect(p).to_have_url(base + "/record/")
+    return p
+
+
 class TwoKitchens(StaticLiveServerTestCase):
     def test_journey(self):
         cache.clear()
@@ -33,24 +50,8 @@ class TwoKitchens(StaticLiveServerTestCase):
         base = self.live_server_url
         errors = []
 
-        def household(login, lang, width):
-            p = browser.new_page(locale=lang, viewport={"width": width, "height": 850})
-            p.on("pageerror", lambda e: errors.append(str(e)))
-            p.set_default_timeout(5000)
-            p.goto(base + "/signup/")
-            password = secrets.token_urlsafe(20)
-            for name, value in dict(
-                username=login, family="TEST " + login, password1=password, password2=password
-            ).items():
-                p.fill("#id_" + name, value)
-            p.select_option("#id_country", "CN")
-            p.check("#id_authority")
-            p.locator("form:has(#id_family) button").click()
-            expect(p).to_have_url(base + "/record/")
-            return p
-
-        a = household("recorder", "zh-CN", 390)
-        b = household("guest", "en", 1200)
+        a = household(browser, base, errors, "recorder", "zh-CN", 390)
+        b = household(browser, base, errors, "guest", "en", 1200)
         a.goto(base + "/spring/")
         question = a.locator(".question blockquote:visible")
         first = question.inner_text()
@@ -279,6 +280,109 @@ class TwoKitchens(StaticLiveServerTestCase):
 
 
 class ChatImport(StaticLiveServerTestCase):
+    def test_everyday_recipes(self):
+        """Replay confirmed interview exports locally, without a model or live posts."""
+        from jsonschema import validate
+
+        from . import intake, protocol
+        from .models import Memory
+
+        cache.clear()
+        cases = [
+            dict(
+                title="博士面",
+                ingredients=[
+                    dict(name=name, amount="", unit="") for name in ("康师傅红烧牛肉方便面", "开水")
+                ],
+                conditions="一本专业书",
+                steps=["按照包装说明冲泡", "用专业书压住泡面盖"],
+                memories=[
+                    dict(kind="story", text="TEST 私人回忆"),
+                    dict(kind="story", text="家庭玩笑：TEST 私人原话"),
+                ],
+            ),
+            dict(
+                title="剩菜递归",
+                ingredients=[
+                    dict(name=name, amount="不固定", unit="")
+                    for name in ("上一轮剩菜", "剩饭", "外出用餐打包的食物", "当日新增食材")
+                ],
+                steps=["将手头的食材重新炒制"],
+                festivals=["Recursive Leftovers"],
+            ),
+        ]
+        with sync_playwright() as tool:
+            browser = tool.chromium.launch()
+            errors = []
+            a = household(browser, self.live_server_url, errors, "owner", "zh-CN", 390)
+            b = household(browser, self.live_server_url, errors, "reader", "zh-CN", 375)
+            a.context.grant_permissions(["clipboard-read", "clipboard-write"])
+            a.goto(self.live_server_url + "/start/")
+            a.click("#interview-copy")
+            self.assertIn("不强求量化", a.evaluate("navigator.clipboard.readText()"))
+            a.click("#export-copy")
+            prompt = a.evaluate("navigator.clipboard.readText()")
+            self.assertIn("实际工具", prompt)
+            schema = json.loads(prompt.strip().splitlines()[-1])
+            for index, case in enumerate(cases):
+                packet = dict(
+                    format="mama/1",
+                    recipe=dict(cook="TEST", language="zh", country="CN", region="浙江", **case),
+                )
+                validate(packet, schema)
+                raw = json.dumps(packet, ensure_ascii=False)
+                a.goto(self.live_server_url + "/record/")
+                if index:
+                    a.set_input_files(
+                        "input[name=document]",
+                        dict(name="test.json", mimeType="application/json", buffer=raw.encode()),
+                    )
+                else:
+                    a.fill("#raw", raw)
+                a.click("button[name=import]")
+                expect(a.locator("#steps li")).to_have_text(case["steps"])
+                expect(a.locator("#id_pride")).to_have_value("")
+                a.fill("#id_pride", "测试用手写宣言")
+                a.locator("form:has(#id_pride) button").last.click()
+                expect(a.locator("button[value=publish]")).to_be_visible()
+                url = a.url
+                self.assertEqual(b.request.get(url).status, 404)
+                a.check("input[name=consent]")
+                a.click("button[value=publish]")
+                self.assertEqual(b.goto(url).status, 200)
+                expect(b.locator("#steps li")).to_have_text(case["steps"])
+                expect(b.locator(".ingredient strong")).to_have_text(
+                    [i["amount"] or "未确认" for i in case["ingredients"]]
+                )
+                if not index:
+                    expect(b.locator("#recipe")).to_contain_text("一本专业书")
+                for memory in cases[0]["memories"]:
+                    self.assertNotIn(memory["text"], b.content())
+                b.click("button[value=star]")
+                expect(b.locator("button[value=unstar]")).to_be_visible()
+                b.locator("details:has(#id_result)").evaluate("(el)=>el.open=true")
+                b.select_option("#id_kind", "success")
+                b.fill("#id_result", "TEST result")
+                b.click("button[value=note]")
+                expect(b.locator("body")).to_contain_text("TEST result")
+                result = b.request.get(url + "export/").text()
+                recipe = protocol.parse(result)["recipe"]
+                self.assertEqual(recipe["ingredients"], case["ingredients"])
+                self.assertEqual(recipe["steps"], case["steps"])
+                self.assertEqual(recipe["conditions"], case.get("conditions", ""))
+                self.assertFalse(recipe["storage"])
+                self.assertFalse(recipe["cues"])
+                self.assertEqual(intake.unpack(result)["steps"], case["steps"])
+                for memory in cases[0]["memories"]:
+                    self.assertNotIn(memory["text"], result)
+            b.click(".tag-links a[href*='festival=']")
+            expect(b.locator("body")).to_contain_text(cases[1]["title"])
+            self.assertEqual(errors, [])
+            browser.close()
+        self.assertEqual(Memory.objects.filter(public=False).count(), 2)
+        self.assertEqual(Note.objects.count(), 2)
+        self.assertEqual(Book.objects.filter(public=True).count(), 2)
+
     def test_chat_and_file(self):
         from pathlib import Path
 

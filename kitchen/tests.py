@@ -493,6 +493,20 @@ class Journey(TestCase):
                 doc,
             )
 
+    def test_publish_without_individual_field_minimums(self):
+        for detail in ({}, {"ingredients": ["TEST"]}, {"steps": ["TEST"]}, {"conditions": "TEST"}):
+            recipe = dict(
+                title="TEST", cook="TEST", country="CN", region="浙江", language="zh", **detail
+            )
+            preview = self.client.post(
+                "/record/", {"import": "", "raw": json.dumps({"recipe": recipe})}
+            )
+            saved = self.client.post(
+                "/record/", {"preview": preview.context["token"], "pride": "TEST"}
+            )
+            self.client.post(saved.url + "action/", {"action": "publish", "consent": "yes"})
+            self.assertEqual(self.anon.get(saved.url).status_code, 200 if detail else 404)
+
     def test_partial_document_then_complete_file(self):
         reply = 'Here it is.\n```json\n{"format":"mama/1","recipe":{"title":"厨房记忆","cook":"奶奶","story":"来一点儿"}}\n```'
         response = self.client.post("/record/", {"import": "", "raw": reply})

@@ -787,8 +787,8 @@ def action(r, pk, v):
                 messages.error(
                     r,
                     t(
-                        "请亲手写下骄傲宣言，补齐食材、步骤、判断和条件，并核对授权。",
-                        "Write your own pride line, include ingredients, steps, cues and conditions, and confirm permission.",
+                        "请亲手写下骄傲宣言，核对食材或实际做法，并核对授权。",
+                        "Write your own pride line, check the ingredients or cooking details, and confirm permission.",
                     ),
                 )
                 return redirect(p)
