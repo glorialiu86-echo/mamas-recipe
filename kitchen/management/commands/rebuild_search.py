@@ -16,7 +16,7 @@ class Command(BaseCommand):
             chunk_size=64
         ):
             SearchTag.objects.bulk_create(
-                [SearchTag(**row) for row in entries(page)], batch_size=200
+                [SearchTag(**row) for row in entries(page, include_covers=True)], batch_size=200
             )
             count += 1
         self.stdout.write(f"Indexed {count} public recipes")
