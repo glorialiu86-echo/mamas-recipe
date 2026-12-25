@@ -1944,6 +1944,96 @@ class GuestInterview(StaticLiveServerTestCase):
 
 
 class MobileReading(StaticLiveServerTestCase):
+    def test_review_only_the_chosen_translation(self):
+        from django.contrib.auth.models import User
+
+        from .models import Family, Memory
+
+        owner = User.objects.create_user("translation")
+        home = Family.objects.create(name="TEST", manager=owner)
+        book = Book.objects.create(family=home, public=True)
+        self.client.force_login(owner)
+        book.pages.create(
+            number=1, doc=dict(language="zh", title="TEST", country="CN", region="浙江")
+        )
+        for name in ("chromium", "webkit"):
+            story = Memory.objects.create(book=book, kind="story", text="测试回忆", public=True)
+            with self.subTest(engine=name), sync_playwright() as pw:
+                with getattr(pw, name).launch() as browser:
+                    p = browser.new_page(
+                        locale="zh-CN",
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport={"width": 320, "height": 720},
+                    )
+                    p.context.add_cookies(
+                        [
+                            dict(
+                                name="sessionid",
+                                value=self.client.cookies["sessionid"].value,
+                                url=self.live_server_url,
+                            )
+                        ]
+                    )
+                    p.set_default_timeout(4000)
+                    p.goto(self.live_server_url + story.get_absolute_url() + "languages/")
+                    raw = p.locator("#raw")
+                    file = p.locator("#reply-file")
+                    reviewed = p.locator("[name=reviewed]")
+                    save = p.locator("form:has(#raw) button")
+                    choice = p.locator("#reply-source")
+                    pasted = '{"en":["PASTED"]}'
+                    uploaded = '{"en":["FILE"]}'
+                    payload = dict(name="test.txt", mimeType="text/plain", buffer=uploaded.encode())
+                    raw.fill(pasted)
+                    reviewed.check()
+                    file.set_input_files(payload)
+                    expect(choice).to_be_visible()
+                    expect(reviewed).not_to_be_checked()
+                    expect(reviewed).to_be_disabled()
+                    expect(save).to_be_disabled()
+                    expect(raw).to_have_value(pasted)
+                    choice.select_option("file")
+                    expect(p.locator("#review")).to_contain_text("FILE")
+                    raw.fill('{"en":["EDIT"]}')
+                    reviewed.check()
+                    choice.select_option("text")
+                    expect(raw).to_have_value(pasted)
+                    expect(p.locator("#review")).to_contain_text("PASTED")
+                    expect(reviewed).not_to_be_checked()
+                    choice.select_option("file")
+                    expect(p.locator("#review")).to_contain_text("EDIT")
+                    choice.select_option("text")
+                    file.set_input_files({**payload, "buffer": bytes([255])})
+                    expect(p.locator("#file-error")).to_be_visible()
+                    expect(raw).to_have_value(pasted)
+                    p.evaluate("""() => { File.prototype.arrayBuffer = () =>
+                        new Promise(resolve => window.finishRead = text =>
+                            resolve(new TextEncoder().encode(text).buffer)) }""")
+                    file.set_input_files(payload)
+                    expect(save).to_be_disabled()
+                    expect(p.locator("#reply-loading")).to_be_visible()
+                    expect(p.locator("#file-error")).to_be_visible(timeout=13000)
+                    expect(p.locator("#file-error")).to_contain_text("没读到译文")
+                    expect(save).to_be_enabled()
+                    p.evaluate("finishRead('late')")
+                    expect(raw).to_have_value(pasted)
+                    file.set_input_files(payload)
+                    expect(save).to_be_disabled()
+                    raw.fill('{"en":["NEW PASTE"]}')
+                    p.evaluate("finishRead('bad')")
+                    expect(raw).to_have_value('{"en":["NEW PASTE"]}')
+                    expect(choice).to_be_hidden()
+                    expect(p.locator("#file-error")).to_be_hidden()
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    reviewed.check()
+                    with p.expect_request(lambda r: r.method == "POST") as saved:
+                        save.tap()
+                    self.assertNotIn("FILE", saved.value.post_data)
+                    p.wait_for_url(self.live_server_url + story.get_absolute_url())
+            story.refresh_from_db()
+            self.assertEqual(story.translations, {"en": ["NEW PASTE"]})
+
     def test_copy_original_in_embedded_browsers(self):
         from django.contrib.auth.models import User
 
