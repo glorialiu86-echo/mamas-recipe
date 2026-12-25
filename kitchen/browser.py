@@ -3348,6 +3348,55 @@ class StoryLanguages(StaticLiveServerTestCase):
 
 
 class AlignmentFlow(StaticLiveServerTestCase):
+    def test_album_labels_clear_controls_and_photo(self):
+        from django.contrib.auth.models import User
+
+        from .media import fallback
+        from .models import Family
+
+        home = Family.objects.create(manager=User.objects.create_user("test"), name="TEST ALBUM")
+        for name in ("123", "小梅 & Ana"):
+            book = Book.objects.create(family=home, public=True)
+            photo = fallback(home, sample_image().read(), None)
+            book.memories.create(kind="photo", public=True, portrait=photo)
+            page = book.pages.create(
+                number=1,
+                approved=True,
+                portrait=photo,
+                warm=False,
+                doc=dict(
+                    title="TEST",
+                    pride="TEST",
+                    language="zh",
+                    cook=name,
+                    country="US",
+                    region="US-CA",
+                    steps=[],
+                    ingredients=[],
+                ),
+            )
+        with sync_playwright() as tool:
+            for engine, lang in ((tool.webkit, "zh-CN"), (tool.chromium, "de")):
+                with engine.launch() as browser:
+                    p = browser.new_page(
+                        locale=lang,
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport={"width": 320, "height": 760},
+                    )
+                    p.goto(self.live_server_url + page.get_absolute_url())
+                    p.tap("#dish a")
+                    expect(p.locator(".cooks [aria-current]")).to_have_text("小梅 & Ana")
+                    p.locator(".moment img").evaluate("img=>img.decode()")
+                    p.evaluate("document.fonts.ready")
+                    mascot = p.locator(".album-head .map").bounding_box()
+                    first = p.locator(".cooks a").first.bounding_box()
+                    self.assertLessEqual(mascot["y"] + mascot["height"], first["y"])
+                    label = p.locator(".where").bounding_box()
+                    photo = p.locator(".moment img").bounding_box()
+                    self.assertLessEqual(label["y"] + label["height"], photo["y"] + 13)
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+
     def test_recorder_and_visitor(self):
         import re
         from unittest.mock import patch
@@ -3376,7 +3425,7 @@ class AlignmentFlow(StaticLiveServerTestCase):
                 doc = dict(
                     title=title,
                     language="zh",
-                    cook="TEST",
+                    cook=role or "叔叔",
                     country="CN",
                     region="浙江",
                     **({"relation": role} if role else {}),
@@ -3426,6 +3475,19 @@ class AlignmentFlow(StaticLiveServerTestCase):
             b.goto(base + album)
             expect(b.locator(".alignment-stats b")).to_have_text(["3", "1", "1"])
             expect(b.locator(".alignment-stats small")).to_have_text(["60%", "20%", "20%"])
+            b.goto(urls[3])
+            b.locator("#dish a").click()
+            expect(b.locator(".cooks [aria-current]")).to_have_text("爸爸")
+            expect(b.locator(".snapshot")).to_have_count(3)
+            expect(b.locator(".alignment-stats b")).to_have_text(["1", "1", "1"])
+            expect(b.locator(".alignment-stats small")).to_have_text(["34%", "33%", "33%"])
+            b.locator(".cooks").get_by_text("妈妈", exact=True).click()
+            expect(b.locator(".snapshot")).to_have_count(1)
+            expect(b.locator(".alignment-stats b")).to_have_text(["1", "0", "0"])
+            self.assertTrue(b.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+            b.locator(".cooks").get_by_text("全部", exact=True).click()
+            expect(b.locator(".snapshot")).to_have_count(5)
+            expect(b.locator(".alignment-stats b")).to_have_text(["3", "1", "1"])
             b.goto(base + "/")
             b.get_by_text("邪恶爸爸菜谱", exact=True).click()
             expect(b.locator(".snapshot")).to_have_count(1)
