@@ -1613,8 +1613,13 @@ class PosterQR(StaticLiveServerTestCase):
                         p.tap("#save")
                         expect(p.locator("#poster")).to_be_visible(timeout=8000)
                         sizes = p.evaluate("window.typeSizes")
-                        self.assertEqual(max(sizes.values()), sizes[info["title"]])
-                        self.assertGreater(sizes[info["title"]], sizes[quote])
+                        if mode == "thanks":
+                            self.assertEqual(max(sizes.values()), sizes[quote])
+                            self.assertEqual(sizes[quote], sizes[info["prefix"]])
+                            self.assertGreater(sizes[quote], sizes[info["title"]])
+                        else:
+                            self.assertEqual(max(sizes.values()), sizes[info["title"]])
+                            self.assertGreater(sizes[info["title"]], sizes[quote])
                         self.assertGreater(sizes[quote], sizes["抖开"])
                         self.assertEqual(len({sizes[line] for line in info["highlights"]}), 1)
                         with p.expect_download() as dl:
