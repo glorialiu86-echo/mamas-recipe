@@ -224,7 +224,7 @@ def missing(d):
         ("language", "原话语言", "language"),
         ("country", "家庭传承地", "family provenance"),
     ]
-    gaps = [t(zh, en) for k, zh, en in checks if not d.get(k)]
+    gaps = [t(zh, en) for k, zh, en in checks if not (d.get(k) or "").strip()]
     if not any(d.get(key) for key in ("ingredients", "steps", "cues", "conditions")):
         gaps.append(t("食材或实际做法", "an ingredient or a cooking detail"))
     if not (d.get("region") or d.get("no_region")):

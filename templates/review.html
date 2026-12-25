@@ -32,12 +32,17 @@
 <form id="save" method="post" enctype="multipart/form-data" class="paper"{% if resume %} action="/record/"{% endif %}>{% csrf_token %}
 <input type="hidden" name="preview" value="{{ token }}">
 {{ form.non_field_errors }}
-{% if form.country %}<details id="complete-origin" class="optional-place"{% if form.country.errors or form.region.errors or form.region.value %} open{% endif %}>
-<summary>{% say "补上传承地 · 可跳过" "Add family roots · optional" %}</summary>
+{% if form.country or form.missing_title or form.missing_cook or form.missing_language %}
+<details class="optional-place" id="{% if form.country %}complete-origin{% else %}complete-identity{% endif %}" {% if form.country.errors or form.region.errors or form.region.value or form.missing_title.errors or form.missing_cook.errors or form.missing_language.errors %}open{% endif %}>
+<summary>{% if form.missing_title or form.missing_cook or form.missing_language %}{% say "补上漏掉的资料 · 可跳过" "Fill in missing details · optional" %}{% else %}{% say "补上传承地 · 可跳过" "Add family roots · optional" %}{% endif %}</summary>
+{% if form.missing_title %}<p>{{ form.missing_title.errors }}{{ form.missing_title.label_tag }}{{ form.missing_title }}</p>{% endif %}
+{% if form.missing_cook %}<p>{{ form.missing_cook.errors }}{{ form.missing_cook.label_tag }}{{ form.missing_cook }}</p>{% endif %}
+{% if form.missing_language %}<p>{{ form.missing_language.errors }}{{ form.missing_language.label_tag }}{{ form.missing_language }}</p>{% endif %}
+{% if form.country %}
 <p>{{ form.country.errors }}{{ form.country.label_tag }}{{ form.country }}</p>
 <p>{{ form.region.errors }}{{ form.region.label_tag }}{{ form.region }}</p>
 <label data-no-region>{{ form.no_region }} {{ form.no_region.label }}</label>
-</details>{% endif %}
+{% endif %}</details>{% endif %}
 {% if doc.highlights %}<fieldset class="picks"><legend>{% say "菜谱亮点" "Recipe highlights" %}</legend>
 <small>{% say "只勾选核实过、愿意放上海报的细节。" "Only tick verified details you want on the poster." %}</small>
 {% for line in doc.highlights %}<label><input type="checkbox" name="confirmed_highlights" value="{{ forloop.counter0 }}" {% if forloop.counter0|stringformat:"s" in checked %}checked{% endif %}> <bdi>{{ line }}</bdi></label>{% endfor %}</fieldset>{% endif %}

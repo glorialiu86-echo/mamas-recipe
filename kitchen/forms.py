@@ -432,6 +432,20 @@ class Reply(PhotoForm):
         return d
 
 
+def spoken_languages():
+    from django.conf.global_settings import LANGUAGES as catalog
+
+    from .locales import LANGUAGES
+    from .templatetags.words import language_name
+
+    primary = [code.split("-")[0] for code, _ in LANGUAGES]
+    others = [code for code, _ in catalog if code not in primary and "-" not in code]
+    return [
+        ("", t("请选择 · 可跳过", "Choose or skip")),
+        *((code, language_name(code)) for code in primary + others),
+    ]
+
+
 class Review(TaggedPhoto):
     pride = forms.CharField(max_length=180, strip=True, required=False)
     warm = forms.BooleanField(initial=True, required=False)
@@ -446,14 +460,26 @@ class Review(TaggedPhoto):
         self.fields["remove"].label = t("不沿用上一版照片", "Leave out the previous photo")
         self.order_fields(["pride", "image", "permission", "warm", "remove"])
 
-        self.offer_origin(recipe)
+        self.offer_missing(recipe)
 
-    def offer_origin(self, recipe):
-        # Only missing provenance can be completed here. Never take it from
-        # the account, a previous revision or the interface language.
-        if recipe and (
-            not recipe.get("country") or not (recipe.get("region") or recipe.get("no_region"))
-        ):
+    def offer_missing(self, recipe):
+        # No account defaults, previous credits or guesses from the UI language.
+        if not recipe:
+            return
+        for key, label in (("title", t("菜名", "Dish")), ("cook", t("家人署名", "Cook’s credit"))):
+            if not recipe.get(key, "").strip():
+                self.fields["missing_" + key] = forms.CharField(
+                    label=label,
+                    required=False,
+                    max_length=fields[key][2],
+                    widget=forms.TextInput(attrs={"dir": "auto", "autocomplete": "off"}),
+                )
+        if not recipe.get("language"):
+            self.fields["missing_language"] = forms.ChoiceField(
+                label=t("原话语言", "Original language"), required=False, choices=spoken_languages
+            )
+
+        if not recipe.get("country") or not (recipe.get("region") or recipe.get("no_region")):
             code = recipe.get("country", "")
             self.initial.update(country=code, region="", no_region=False)
             self.fields["country"] = forms.ChoiceField(
