@@ -14,7 +14,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from jsonschema import ValidationError
 
-from . import intake, translations
+from . import intake, mail, translations
 from .forms import Recipe, Reply, Review, Signup, initial, warm_print
 from .models import Book, Family, Note, Page, Portrait, Report
 from .templatetags.words import say as t
@@ -140,6 +140,10 @@ def detail(r, pk, v=None, reply=None):
             d=p.doc,
             owner=owner,
             public=public,
+            correspondence=mail.between(me(r), b.family).first()
+            if public and not owner and me(r)
+            else None,
+            reasons=mail.reasons(),
             gaps=intake.missing(p.doc),
             versions=pages(r, b).order_by("-number"),
             reply=reply,
@@ -287,6 +291,9 @@ def action(r, pk, v):
                 b.proposed = False
                 b.save(update_fields=["public", "proposed"])
                 b.pages.update(approved=False)
+                mail.Correspondence.objects.filter(page__book=b, state="pending").update(
+                    state="closed"
+                )
             return redirect(b)
         if a == "publish" and not b.hidden and b.latest == p:
             if not (

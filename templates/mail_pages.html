@@ -1,0 +1,5 @@
+{% load words %}
+{% if items.has_other_pages %}<div class="row">
+{% if items.has_previous %}<a href="?page={{ items.previous_page_number }}">← {% say "较新" "Newer" %}</a>{% endif %}
+{{ items.number }} / {{ items.paginator.num_pages }}
+{% if items.has_next %}<a href="?page={{ items.next_page_number }}">{% say "较早" "Older" %} →</a>{% endif %}</div>{% endif %}

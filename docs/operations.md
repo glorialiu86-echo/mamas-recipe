@@ -25,3 +25,9 @@ Target one small Linux host with Python 3.13, SQLite on a persistent local disk,
 Run `.venv/bin/python ops/snapshot.py /protected/backups/unique-name.sqlite3` with DATABASE set before upgrades and on the operator’s backup schedule. The destination must be new. Keep an encrypted off-host copy with restricted access. Back up the environment separately. Test restore regularly on an isolated host, with outbound traffic disabled and no public proxy.
 
 To roll back, stop writes, snapshot the current state, restore the compatible code release and its corresponding database to a fresh private path, and point DATABASE there. Check integrity and migration status, verify sample private/public boundaries and permissions before restoring traffic. Reapply any withdrawals or removals after the snapshot. Do not discard intervening contributions.
+
+## Family mail
+
+Requests start at a public recipe. A requesting family can invite up to five different families per rolling day. Only a preset reason is delivered. One record covers both directions across all versions. Pending requests close upon withdrawal of the source book. Already accepted correspondence stays independent of recipe publication. Either side can end it permanently. Past letters remain visible to the participants. There is no public message feed or email notification.
+
+The database and backups contain private letters in plaintext. Restrict operational access accordingly. In the admin interface, Letter reports show only the reported body and sending family. Match the sender to the correct account before acting, especially if family display names repeat. Neither full inboxes nor unrelated letters are registered in admin. Review the retention and contact policy before opening the service.

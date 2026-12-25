@@ -102,6 +102,7 @@ def run():
                 raise TimeoutError("server did not start")
             for path in [
                 "/",
+                "/start/",
                 "/signup/",
                 "/login/",
                 "/about/",

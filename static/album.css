@@ -170,11 +170,11 @@ img {display:block;width:100%;height:auto}
 .account>p {color:var(--faint)}
 .account form {text-align:left}
 .account button {width:100%;margin:12px auto}
-input:not([type=checkbox]):not([type=hidden]),select,textarea {
+input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea {
   display:block;border:1px solid #c8b698;border-radius:6px;background:#fffef9;
   padding:10px 14px;width:100%;font:inherit;color:inherit;margin-top:6px;
 }
-input[type=checkbox] {accent-color:var(--rust);width:18px;height:18px;vertical-align:middle}
+input[type=checkbox],input[type=radio] {accent-color:var(--rust);width:18px;height:18px;vertical-align:middle}
 input[type=file]::file-selector-button {
   padding:8px 12px;border:none;background:#efdaba;border-radius:5px;color:var(--ink);
 }
@@ -266,8 +266,23 @@ nav select.locale {width:6.6em;margin:0;padding:5px 0;border:0;color:var(--rust)
 .ingredients div .plain{font-size:23px;align-self:center}
 @media(max-width:540px){
   .ingredients>div>div{gap:5px;grid-template-columns:1.2fr 1.6fr .9fr 22px}
-  .ingredients input:not([type=checkbox]):not([type=hidden]){padding:9px 5px;font-size:15px}
+  .ingredients input:not([type=checkbox]):not([type=radio]):not([type=hidden]){padding:9px 5px;font-size:15px}
 }
 .prompt-card{border-top:4px solid #c6aa77}
 .prompt-card details{box-shadow:none;padding:0;border:0}
 #raw,#interview-text{font-size:16px}
+.invitation,.envelope,.post{border-top:4px solid var(--leaf)}
+.invitation,.envelope{display:block;color:var(--ink);background:var(--paper);padding:24px;margin:32px 0;box-shadow:var(--shadow)}
+.post label{display:block;margin:14px 0}
+.invitation label{display:flex;align-items:center;gap:9px;padding:11px 8px;margin:5px 0;cursor:pointer;border-radius:6px}
+.invitation label:has(:checked){background:#f5e5ce}
+.invitation label input{margin:0;flex-shrink:0}
+.invitation button{margin-top:12px}
+.post details+details{margin-top:20px}
+.invitation details,.post details{border:none;padding:0;box-shadow:none;background:none}
+.envelope:hover{text-decoration:none;background:#fffbef}
+.envelope h3,.invitation h3{margin:12px 0;color:var(--rust)}
+.post .plain{margin:10px}
+.private-body,.write-letter textarea{white-space:pre-wrap;font:19px/1.95 var(--serif);background:repeating-linear-gradient(transparent 0 calc(1.95em - 1px),var(--line) calc(1.95em - 1px) 1.95em)}
+.mail-link{position:relative}.mail-link span{position:absolute;top:-5px;right:-6px;color:var(--rust);font-size:8px}
+@media(max-width:580px){nav:has(.mail-link) .btn{margin:0 auto}nav:has(.mail-link){justify-content:center}}

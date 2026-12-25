@@ -21,13 +21,15 @@ python manage.py runserver 127.0.0.1:8765
 
 Open [the interview](http://127.0.0.1:8765/start/). Copy the [English](static/interview.txt) or [Chinese](static/interview-zh.txt) instructions into an ordinary new chat. After the family agrees, answer in everyday language. Ask for a draft at any time. Paste the whole reply or upload its text file. Review it with the cook, write your own line of pride and save privately. Add a complete updated document later, keeping each version. No extensions, agent, API key or knowledge of the file format required. A second household can leave a Star, share a recreation, raise a clarification or propose a variation. Use separate browser profiles. No demo families are seeded.
 
+A family can request private correspondence from a public recipe. The other family sees a preset reason and decides whether to accept. Only then can the two managers exchange asynchronous letters. No presence indicators, read receipts or instant chat. Private mail is excluded from recipe exports and machine translation.
+
 ## Check the release
 
 ```sh
 python -m playwright install chromium
 python manage.py collectstatic --noinput
 python manage.py makemigrations --check --dry-run
-python manage.py test kitchen.tests kitchen.browser
+python manage.py test kitchen.tests kitchen.test_mail kitchen.browser
 python ops/smoke.py
 ruff check album kitchen ops
 ```

@@ -37,3 +37,21 @@ def line(page, raw):
         page.doc["language"],
         raw,
     )
+
+
+@register.simple_tag
+def mailbox_alert(family):
+    from django.db.models import Q
+
+    from kitchen.models import PrivateLetter
+
+    return (
+        family.incoming.filter(
+            state="pending", page__book__hidden=False, page__book__public=True, page__approved=True
+        ).exists()
+        or PrivateLetter.objects.filter(
+            Q(thread__requester=family) | Q(thread__recipient=family), opened=False
+        )
+        .exclude(sender=family)
+        .exists()
+    )

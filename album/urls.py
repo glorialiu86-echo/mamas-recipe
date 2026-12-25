@@ -5,7 +5,7 @@ from django.urls import path
 from django.views.generic import TemplateView
 from django.views.i18n import set_language
 
-from kitchen import protocol
+from kitchen import mail, protocol
 from kitchen import views as k
 
 item = "r/<int:pk>/v/<int:v>/"
@@ -16,6 +16,9 @@ urlpatterns = [
     path("signup/", k.signup),
     path("login/", auth.LoginView.as_view(template_name="form.html")),
     path("logout/", auth.LogoutView.as_view()),
+    path("inbox/", mail.inbox, name="inbox"),
+    path("inbox/<int:pk>/", mail.correspondence, name="correspondence"),
+    path(item + "request/", mail.invite, name="invite"),
     path("mine/", k.mine, name="mine"),
     path("family/<int:pk>/", k.shelf, name="family"),
     path("start/", k.start),

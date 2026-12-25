@@ -1,0 +1,17 @@
+{% load words %}
+<section class="invitation">
+<small>FAMILY POST　 /　 {% say "私下联系" "Private correspondence" %}</small>
+<h3>{% say "咦，我们家也是这么做的。" "Wait, my family makes it this way too." %}</h3>
+{% if correspondence %}
+<a href="{{ correspondence.get_absolute_url }}">{% say "去信箱查看通信记录" "Visit your family inbox" %} →</a>
+{% else %}
+<p>{% say "想问问两家的渊源？先问这家人愿不愿意通信。对方同意以后，才能写下私事。" "Wondering if your families share a story? Ask first. Private letters are available only after the other family agrees." %}</p>
+{% if user.family %}
+<details><summary>{% say "申请通信" "Request correspondence" %}</summary>
+<form method="post" action="{{ p.get_absolute_url }}request/">{% csrf_token %}
+<p>{% say "对方只会看到我家的公开署名、这道菜和选中的缘由。请不要在家庭名里留联系方式。" "They see your public family name, this dish and the selected reason. Keep contact details out of your family name." %}</p>
+{% for key,label in reasons.items %}<label><input type="radio" name="reason" value="{{ key }}" required> {{ label }}</label>{% endfor %}
+<button>{% say "用我家的名义递交申请" "Send family request" %}</button></form></details>
+{% else %}<a href="/login/?next={{ p.get_absolute_url }}">{% say "登录后申请通信" "Sign in to request correspondence" %} →</a>{% endif %}
+{% endif %}
+</section>

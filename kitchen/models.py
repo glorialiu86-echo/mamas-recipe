@@ -81,3 +81,48 @@ class Report(models.Model):
     reason = models.TextField()
     created = models.DateTimeField(auto_now_add=True)
     resolved = models.BooleanField(default=False)
+
+
+class Correspondence(models.Model):
+    """One consent decision per unordered pair, across every book and version."""
+
+    requester = models.ForeignKey(Family, on_delete=models.CASCADE, related_name="outgoing")
+    recipient = models.ForeignKey(Family, on_delete=models.CASCADE, related_name="incoming")
+    page = models.ForeignKey(Page, on_delete=models.PROTECT)
+    reason = models.CharField(max_length=16)
+    state = models.CharField(max_length=10, default="pending")
+    created = models.DateTimeField(auto_now_add=True)
+    updated = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(requester=models.F("recipient")), name="distinct_households"
+            ),
+            models.UniqueConstraint(
+                models.functions.Least("requester", "recipient"),
+                models.functions.Greatest("requester", "recipient"),
+                name="one_correspondence_per_pair",
+            ),
+        ]
+
+    def get_absolute_url(self):
+        return reverse("correspondence", args=[self.pk])
+
+    @property
+    def source_visible(self):
+        return self.page.approved and self.page.book.public and not self.page.book.hidden
+
+
+class PrivateLetter(models.Model):
+    thread = models.ForeignKey(Correspondence, on_delete=models.CASCADE, related_name="letters")
+    sender = models.ForeignKey(Family, on_delete=models.PROTECT)
+    body = models.TextField(max_length=4000)
+    created = models.DateTimeField(auto_now_add=True)
+    opened = models.BooleanField(default=False)
+
+
+class LetterReport(models.Model):
+    letter = models.OneToOneField(PrivateLetter, on_delete=models.CASCADE)
+    created = models.DateTimeField(auto_now_add=True)
+    resolved = models.BooleanField(default=False)

@@ -1,0 +1,25 @@
+{% extends 'base.html' %}{% load words %}
+{% block main %}
+<section class="narrow">
+<small>FAMILY POST　 /　 {{ user.family }}</small>
+<h1>{% say "家里的信箱" "Our family inbox" %}</h1>
+<p>{% say "有时候，一道菜能让隔了很远的两家人，想起同一张饭桌。" "Sometimes a dish reminds two families far apart of the very same table." %}</p>
+{% for thread in box %}
+<a class="envelope" href="{{ thread.get_absolute_url }}">
+<small>{{ thread.updated|date:"Y.m.d" }}　·　
+{% if thread.state == "pending" and thread.received %}{% say "有人想和我家通信" "New request" %}
+{% elif thread.state == "pending" %}{% say "等待对方同意" "Request sent" %}
+{% elif thread.state == "closed" %}{% say "已结束" "Closed" %}
+{% else %}{% say "已同意通信" "Connected" %}{% endif %}
+{% if thread.unread %}　● {% say "有新信" "New mail" %}{% endif %}</small>
+<h3>{{ thread.other }}</h3>
+{% if thread.source_visible %}{{ thread.page.doc.title }}　·　{% endif %}{{ thread.reason_text }}　→
+</a>
+{% empty %}
+<div class="paper"><h3>{% say "还没有来信。" "No letters yet." %}</h3>
+<p>{% say "在一道公开菜谱下，你可以申请和那家人通信。只要对方还没点头，就不会收到陌生人的私信。" "Request correspondence from a public recipe. No one can send a private letter until the other family accepts." %}</p>
+<a href="/">{% say "去翻翻大家的相册" "Browse family albums" %} →</a></div>
+{% endfor %}
+{% include 'mail_pages.html' with items=box %}
+</section>
+{% endblock %}

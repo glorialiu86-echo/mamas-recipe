@@ -15,7 +15,7 @@ This does not apply to the family’s content.
 
 ## Family Share / 1
 
-Only publish with the consent of the cook and rights holders. Public recipe text may be copied, translated, adapted and shared noncommercially. Credit the family, cook, source URL and original version. Identify changes and keep these same terms. Photos and letters are authorized for display on this instance, with letter text included in exports. Get separate permission for other uses. Private drafts grant no sharing rights. Withdrawing the original cannot retrieve copies, forks or credits already shared.
+Only publish with the consent of the cook and rights holders. Public recipe text may be copied, translated, adapted and shared noncommercially. Credit the family, cook, source URL and original version. Identify changes and keep these same terms. Photos and public letters are authorized for display on this instance, with public letter text included in exports. Private correspondence is excluded. Get separate permission for other uses. Private drafts grant no sharing rights. Withdrawing the original cannot retrieve copies, forks or credits already shared.
 
 ## Translation sidecars
 
