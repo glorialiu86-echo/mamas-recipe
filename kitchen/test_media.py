@@ -12,6 +12,47 @@ from .tests import sample_image
 
 
 class Storage(TestCase):
+    def test_fallback_decodes_one_original_at_a_time(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Event
+        from unittest.mock import patch
+
+        from PIL import Image
+
+        from .forms import photo
+
+        first, second, release = Event(), Event(), Event()
+        entered = Event()
+        original = Image.open
+        samples = [sample_image(), sample_image()]
+        thumb = media.variants(sample_image().read())["thumb"]
+
+        def pause(file, **kwargs):
+            if file is samples[0]:
+                first.set()
+                self.assertTrue(release.wait(5))
+            elif file is samples[1]:
+                second.set()
+            return original(file, **kwargs)
+
+        def another():
+            entered.set()
+            return photo(samples[1])
+
+        with ThreadPoolExecutor(3) as pool, patch("kitchen.forms.Image.open", side_effect=pause):
+            a = pool.submit(photo, samples[0])
+            try:
+                self.assertTrue(first.wait(2))
+                b = pool.submit(another)
+                self.assertTrue(entered.wait(2))
+                # Small JPEGs already prepared on the phone can still be checked.
+                pool.submit(media.validate_jpeg, thumb, "thumb").result(timeout=2)
+                self.assertFalse(second.wait(0.1))
+            finally:
+                release.set()
+            self.assertEqual(a.result(timeout=2), b.result(timeout=2))
+            self.assertTrue(second.is_set())
+
     def test_fallback_rejects_oversize_before_loading_pixels(self):
         from unittest.mock import patch
 

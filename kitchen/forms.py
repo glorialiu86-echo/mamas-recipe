@@ -11,6 +11,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from . import measures, relationships
 from . import places as geography
+from .media import one_fallback_image
 from .models import Book
 from .templatetags.words import say as t
 
@@ -102,6 +103,7 @@ PHOTO_PIXELS = 25_000_000
 FALLBACK_WEBP_PIXELS = 8_000_000
 
 
+@one_fallback_image
 def photo(file):
     if settings.PHOTO_BUCKET:
         raise ValidationError(
@@ -151,6 +153,7 @@ def photo(file):
         )
 
 
+@one_fallback_image
 def warm_print(data):
     img = Image.open(io.BytesIO(data)).convert("RGB")
     channels = [

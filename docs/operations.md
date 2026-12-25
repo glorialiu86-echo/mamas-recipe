@@ -24,6 +24,14 @@ Use one existing Linux host with Python 3.13, local SQLite, systemd and Caddy. R
 .venv/bin/python manage.py createsuperuser
 ```
 
+## Concurrent photo uploads
+
+The sample unit uses one threaded worker. Large originals from the no-script disk fallback share one in-process lock during decode, filter and resizing. The guard does not cover other worker processes. The usual browser upload path still checks bounded JPEGs independently. If all request threads are occupied, other requests can queue.
+
+On glibc the service sets `MALLOC_ARENA_MAX=1` and `MALLOC_MMAP_THRESHOLD_=131072` for this application only. Test the pair with the image lock before changing the worker count or memory budget. The same lock alone exhausted a 320 MiB isolated test unit under repeated synthetic PNG uploads. Other allocators may ignore these settings.
+
+Rehearse on an isolated database and private volume with synthetic data. Run `python manage.py test kitchen.test_media kitchen.browser_direct` in local test mode. Then post one photo per family simultaneously to separate private albums, alternating 5712 × 4284 transparent PNG and 4000 × 2000 WebP across repeated rounds. Check each redirect, the resulting family and photo visibility, response times and the service cgroup's memory.peak and memory.events counters. A worker restart, missing record, visibility change or out-of-memory event fails the run. Also check batch sizes and competing traffic before setting public capacity.
+
 ## Recovery
 
 Run migrations only after a backup. Migration 0008 irreversibly removes original blobs and moves compressed images out of SQLite. For old releases run `python ops/snapshot.py /protected/unique.sqlite3` with DATABASE set. Stop writers, leave PHOTO_BUCKET empty and use an empty dedicated PHOTO_ROOT during migration. Check media and DB integrity before switching. Restore old code and its snapshot on failure. Respect retention deadlines for old originals, journals and snapshots.
