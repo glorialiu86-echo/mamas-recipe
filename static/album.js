@@ -705,10 +705,30 @@ if (typeof Intl.Segmenter === "function") {
   }
 }
 
-// Reading progress lives only in this view. Turning a page never reports a result.
-if (document.querySelector("#recipe[data-kitchen]")) {
-  for (const item of document.querySelectorAll("#recipe .ingredient")) {
+// Only this history entry remembers the public version and list positions.
+const kitchen = document.querySelector("#recipe[data-kitchen]");
+if (kitchen) {
+  const version = kitchen.dataset.kitchen;
+  const steps = Array.from(kitchen.querySelectorAll("#steps li"));
+  const checks = [];
+  let saved;
+  try {
+    const previous = history.state?.cooking;
+    if (version && previous?.version === version) saved = previous;
+  } catch {} // Restricted webviews can still use the live checklist.
+  let index = Number.isInteger(saved?.index) && steps[saved.index] ? saved.index : 0;
+  let single = steps.length > 1 && saved?.single === true;
+  function remember() {
+    const checked = checks.flatMap((box,i)=>box.checked ? [i] : []);
+    try {
+      history.replaceState({...history.state, cooking:{version, checked, index, single}}, "");
+    } catch {} // History can be unavailable or rate limited.
+  }
+  for (const item of kitchen.querySelectorAll(".ingredient")) {
     const checkbox=document.createElement("input");
+    checkbox.checked=Array.isArray(saved?.checked) && saved.checked.includes(checks.length);
+    checks.push(checkbox);
+    checkbox.addEventListener("change",remember);
     checkbox.type="checkbox";
     checkbox.autocomplete="off";
     checkbox.setAttribute("aria-labelledby",item.querySelector("span").id);
@@ -717,13 +737,12 @@ if (document.querySelector("#recipe[data-kitchen]")) {
       if (event.target!==checkbox && !window.getSelection()?.toString()) checkbox.click();
     });
   }
-  const steps=Array.from(document.querySelectorAll("#steps li"));
   if (steps.length>1) {
     const toggle=byId("one-step"), next=byId("forward-step"), back=byId("back-step");
     const counter=byId("step-count"), after=byId("after-steps");
     const startLabel=toggle.textContent;
-    let index=0;
-    function draw(single) {
+    function draw(active, restore=false) {
+      single=active;
       toggle.setAttribute("aria-pressed",String(single));
       toggle.textContent=single ? toggle.dataset.all : startLabel;
       byId("steps").classList.toggle("single-step",single);
@@ -737,14 +756,17 @@ if (document.querySelector("#recipe[data-kitchen]")) {
         const step=steps[index];
         step.setAttribute("tabindex","-1");
         step.setAttribute("aria-describedby","step-count");
-        step.focus({preventScroll:true});
+        if (!restore) step.focus({preventScroll:true});
       } else {
         for(const step of steps) step.removeAttribute("aria-describedby");
       }
+      if (restore) return; // Leave scroll and focus to the browser.
+      remember();
       byId("directions").scrollIntoView({block:"start"});
     }
     toggle.hidden=false;
-    toggle.onclick=()=>draw(toggle.getAttribute("aria-pressed")!=="true");
+    if (single) draw(true,true);
+    toggle.onclick=()=>draw(!single);
     back.onclick=()=>{if(index>0){index--;draw(true);}};
     next.onclick=()=>{if(index<steps.length-1){index++;draw(true);}};
     if (after) after.onclick=()=>{

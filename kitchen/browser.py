@@ -2455,9 +2455,10 @@ class AcrossTables(StaticLiveServerTestCase):
         with sync_playwright() as pw:
             for engine, mode in [(pw.chromium, "success"), (pw.webkit, "attempt")]:
                 browser = engine.launch()
-                p = browser.new_page(
+                context = browser.new_context(
                     is_mobile=True, locale="es-MX", viewport={"width": 360, "height": 760}
                 )
+                p = context.new_page()
                 p.set_default_timeout(6000)
                 p.goto(url)
                 p.click(".method-link")
@@ -2468,6 +2469,44 @@ class AcrossTables(StaticLiveServerTestCase):
                 expect(p.locator("#steps li:visible")).to_have_text("第一步待确认")
                 p.click("#forward-step")
                 expect(p.locator("#steps li:visible")).to_have_text("第二步待确认")
+                # A phone may reload this tab while the cook checks another app.
+                current = p.url
+                self.assertEqual(
+                    p.evaluate("history.state.cooking"),
+                    dict(version=first.get_absolute_url(), checked=[0], index=1, single=True),
+                )
+                p.reload()
+                expect(p.locator(".ingredient input")).to_be_checked()
+                expect(p.locator("#steps li:visible")).to_have_text("第二步待确认")
+                expect(p.locator("#step-count")).to_have_text("2 / 2")
+                expect(p).to_have_url(current)
+                shared = p.context.new_page()
+                shared.goto(current)
+                expect(shared.locator(".ingredient input")).not_to_be_checked()
+                expect(shared.locator("#steps li:visible")).to_have_count(2)
+                # The latest-version URL first resolves to v1, then to real v2.
+                latest = self.live_server_url + book.get_absolute_url()
+                shared.route(
+                    latest, lambda route: route.fulfill(response=route.fetch(url=url)), times=1
+                )
+                shared.goto(latest)
+                expect(shared.locator("#dish")).to_contain_text("家庭测试")
+                shared.click(".ingredient strong")
+                shared.click("#one-step")
+                shared.click("#forward-step")
+                shared.reload()
+                expect(shared.locator("#dish")).to_contain_text("新版")
+                expect(shared.locator(".ingredient input")).not_to_be_checked()
+                expect(shared.locator("#steps li:visible")).to_have_count(2)
+                shared.evaluate(
+                    "() => { history.replaceState=()=>{throw new Error('unavailable')}; }"
+                )
+                shared.click(".ingredient strong")
+                shared.click("#one-step")
+                shared.click("#forward-step")
+                expect(shared.locator("#steps li:visible")).to_have_text("第二步待确认")
+                expect(shared.locator(".ingredient input")).to_be_checked()
+                shared.close()
                 p.click("#back-step")
                 p.click("#one-step")
                 expect(p.locator("#steps li:visible")).to_have_count(2)
