@@ -1,5 +1,6 @@
 """Exercise production settings and restore on an isolated inherited Unix socket."""
 
+import hashlib
 import os
 import secrets
 import socket
@@ -10,14 +11,14 @@ import time
 from http.client import HTTPConnection
 from pathlib import Path
 
-from portable import verify
+from portable import restore, verify
 
 
 def run():
     with tempfile.TemporaryDirectory() as d:
         database = Path(d) / "family.sqlite3"
         package = Path(d) / "backup"
-        restored = package / "album.sqlite3"
+        restored = Path(d) / "recovered"
         env = {
             **os.environ,
             "PHOTO_BUCKET": "",
@@ -53,6 +54,8 @@ def run():
             "-c",
             """from django.contrib.auth.models import User
 from kitchen import media
+from django.test import Client
+from django.contrib.sessions.models import Session
 from kitchen.models import Family,Book
 from io import BytesIO
 from PIL import Image
@@ -60,7 +63,17 @@ f=Family.objects.create(manager=User.objects.create(username='restore-check'),na
 data=BytesIO()
 Image.new('RGB',(100,80),'brown').save(data,'JPEG')
 obj=media.fallback(f,data.getvalue(),None)
-Book.objects.create(family=f).memories.create(kind='photo',portrait=obj)
+book=Book.objects.create(family=f,public=True)
+book.memories.create(kind='photo',portrait=obj)
+book.memories.create(kind='story',text='TEST_PRIVATE_MEMORY')
+data=BytesIO()
+Image.new('RGB',(100,80),'orange').save(data,'JPEG')
+book.memories.create(kind='photo',portrait=media.fallback(f,data.getvalue(),None), public=True)
+book.pages.create(number=1,approved=True,portrait=obj,doc=dict(title="TEST_DISH",pride="TEST_QUOTE",
+    cook="TEST",country="CN",region="浙江",language="zh",ingredients=[],steps=["TEST"]))
+media.reserve(f,{"base":100,"thumb":100})
+Client(HTTP_HOST="localhost").force_login(f.manager)
+assert Session.objects.count()==1
 """,
         )
         subprocess.run(
@@ -70,21 +83,84 @@ Book.objects.create(family=f).memories.create(kind='photo',portrait=obj)
         original = part.read_bytes()
         part.write_bytes(bytes(len(original)))
         try:
-            verify(package)
+            restore(package, restored)
         except ValueError:
-            pass
+            assert not restored.exists()
         else:
             raise AssertionError("Corrupted backup accepted")
         part.write_bytes(original)
-        verify(package)
-        env["PHOTO_ROOT"] = str(package)
-        env["DATABASE"] = str(restored)
+        # A bad source copied into a brand-new manifest must still disagree
+        # with the upload digest in the database.
+        photo = next(package.rglob("base.jpg"))
+        body = photo.read_bytes()
+        wrong = bytes(len(body))
+        manifest = package / "checksums"
+        trusted = manifest.read_text()
+        photo.write_bytes(wrong)
+        manifest.write_text(
+            trusted.replace(hashlib.sha256(body).hexdigest(), hashlib.sha256(wrong).hexdigest())
+        )
+        try:
+            verify(package)
+        except ValueError as exc:
+            assert "recorded upload" in str(exc)
+        else:
+            raise AssertionError("Changed source accepted")
+        photo.write_bytes(body)
+        manifest.write_text(trusted)
+        # Do not follow media links into the original archive.
+        part.rename(part.with_suffix(".saved"))
+        part.symlink_to(part.with_suffix(".saved"))
+        try:
+            restore(package, restored)
+        except ValueError:
+            assert not restored.exists()
+        else:
+            raise AssertionError("Linked photo accepted")
+        part.unlink()
+        part.with_suffix(".saved").rename(part)
+        (package / "photos" / "unexpected.jpg").write_bytes(b"TEST")
+        subprocess.run(
+            [sys.executable, "ops/portable.py", "restore", str(package), str(restored)],
+            check=True,
+            env=env,
+        )
+        assert not (restored / "media/photos/unexpected.jpg").exists()
+        try:
+            restore(package, restored)
+        except FileExistsError:
+            pass
+        else:
+            raise AssertionError("Existing recovery directory reused")
+        env["PHOTO_ROOT"] = str(restored / "media")
+        env["DATABASE"] = str(restored / "db/album.sqlite3")
+        env["SECRET_KEY"] = secrets.token_urlsafe(64)
         manage(
             "shell",
             "-v",
             "0",
             "-c",
-            "from kitchen.models import Memory; from kitchen import media; obj=Memory.objects.get(book__family__manager__username='restore-check').portrait; assert media.local().exists(media.path(obj.key,'thumb'))",
+            """import hashlib
+from django.contrib.sessions.models import Session
+from django.test import Client
+from kitchen.models import Family,Memory,Portrait
+assert not Session.objects.exists()
+assert Portrait.objects.count()==2 and not Portrait.objects.exclude(state="claimed").exists()
+owner=Client(HTTP_HOST="localhost")
+owner.force_login(Family.objects.get().manager)
+item=Memory.objects.get(kind="photo",public=False)
+photo=owner.get(item.get_absolute_url()+"image/",secure=True)
+assert photo.status_code==200 and hashlib.sha256(photo.content).hexdigest()==item.portrait.checksum
+assert owner.get(item.get_absolute_url()+"image/?thumb=1",secure=True).status_code==200
+shared=Memory.objects.get(kind="photo",public=True)
+visitor=Client(HTTP_HOST="localhost")
+public=visitor.get(shared.get_absolute_url()+"image/",secure=True)
+assert public.status_code==200 and hashlib.sha256(public.content).hexdigest()==shared.portrait.checksum
+assert public.content!=photo.content
+assert visitor.get(item.get_absolute_url()+"image/?thumb=1",secure=True).status_code==404
+story=Memory.objects.get(kind="story")
+assert b"TEST_PRIVATE_MEMORY" in owner.get(story.get_absolute_url(),secure=True).content
+""",
         )
         address = str(Path(d) / "web.sock")
         listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
@@ -132,7 +208,9 @@ os.execv(sys.executable,[sys.executable,"-m","gunicorn",*sys.argv[1:]])""",
             if https:
                 assert body
                 assert response.getheader("Strict-Transport-Security")
+                assert b"TEST_PRIVATE_MEMORY" not in body
             conn.close()
+            return body
 
         try:
             for _ in range(100):
@@ -179,6 +257,14 @@ os.execv(sys.executable,[sys.executable,"-m","gunicorn",*sys.argv[1:]])""",
                 "/static/SKILL.md",
             ]:
                 check(path, 200)
+            assert b"TEST_DISH" in check("/r/1/v/1/", 200)
+            assert b"TEST_QUOTE" in check("/r/1/v/1/export/", 200)
+            check("/r/1/v/1/picture/", 404)
+            check("/memory/1/image/", 404)
+            check("/memory/2/", 404)
+            assert check("/memory/3/image/", 200).startswith(b"\xff\xd8")
+            # Running the recovered site must not mutate the backup.
+            verify(package)
             print("Production smoke and restore passed")
         finally:
             server.terminate()
