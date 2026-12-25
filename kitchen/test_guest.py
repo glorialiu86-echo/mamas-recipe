@@ -286,6 +286,22 @@ class InterviewLanguages(TestCase):
                 self.assertNotContains(preview, "Family location is public")
         self.assertFalse(Page.objects.exists())
 
+    def test_gemini_corrected_measurement(self):
+        # Synthetic Gemini replies before and after clarifying the export instruction.
+        replies = [
+            '{"format":"mama/1","recipe":{"title":"小花碗","language":"zh","ingredients":[{"name":"米饭","amount":"","unit":"","original":"奶奶平时吃饭的碗满满一碗，没有称重"}],"steps":["奶奶把米饭盛进花碗"],"conditions":"花碗；奶奶平时吃饭的碗"}}',
+            '{"format":"mama/1","recipe":{"title":"小花碗","language":"zh","relation":"奶奶","ingredients":[{"name":"米饭","amount":"","unit":"","original":"奶奶平时吃饭的碗满满一碗"}],"steps":["奶奶把米饭盛进花碗"],"conditions":"花碗；奶奶平时吃饭的碗"}}',
+        ]
+        for raw in replies:
+            preview = self.client.post("/start/", {"raw": raw}, HTTP_ACCEPT_LANGUAGE="ja")
+            recipe = json.loads(raw)["recipe"]
+            doc = preview.context["doc"]
+            self.assertEqual(doc["ingredients"], recipe["ingredients"])
+            self.assertContains(preview, recipe["ingredients"][0]["original"])
+            self.assertEqual(doc.get("relation", ""), recipe.get("relation", ""))
+            self.assertFalse(doc["cook"])
+        self.assertFalse(Page.objects.exists())
+
     def test_gemini_japanese_chat_chinese_record(self):
         raw = (Path(__file__).parent / "fixtures/gemini-ja-zh.txt").read_text()
         preview = self.client.post("/start/", {"raw": raw}, HTTP_ACCEPT_LANGUAGE="ja")
