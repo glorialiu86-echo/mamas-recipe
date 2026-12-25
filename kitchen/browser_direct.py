@@ -51,7 +51,7 @@ class SameOriginJourney(StaticLiveServerTestCase):
                 return page
 
             def photo(page):
-                img = page.locator(".full-photo img")
+                img = page.locator(".full-photo img, .honor-photo")
                 expect(img).to_be_visible()
                 self.assertTrue(img.evaluate("async i=>{await i.decode();return i.naturalWidth>0}"))
                 return img.evaluate("i=>i.src")
@@ -101,11 +101,13 @@ class SameOriginJourney(StaticLiveServerTestCase):
             a.tap("button[value=publish]")
             expect(a.locator(".party")).to_be_visible()
             a.tap(".party .share")
-            expect(a.locator(".card-status input")).to_have_value(
-                a.locator(".party-close").evaluate("(el)=>el.href")
+            expect(a.locator("#party-options a")).to_have_count(2)
+            expect(a.locator("#party-options a").first).to_have_attribute(
+                "href", re.compile(r"/card/$")
             )
+            book = a.locator(".party-close").evaluate("(el)=>el.href")
             a.tap(".party-close")
-            book = a.url
+            expect(a).to_have_url(book)
             a.click('a[href$="/memories/"]')
             a.click("button[value=preview]")
             a.check("input[name=consent]")
@@ -113,7 +115,7 @@ class SameOriginJourney(StaticLiveServerTestCase):
             a.goto(book)
             a.tap(".postcard .share")
             link = a.locator(".card-status input").input_value()
-            self.assertTrue(link.startswith(base + "/r/"))
+            self.assertEqual(link, book + "card/")
             a.tap(".make-card")
             expect(a.locator(".card-output img")).to_be_visible()
             self.assertEqual(guest.goto(base + "/").status, 200)

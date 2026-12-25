@@ -783,3 +783,34 @@ class Journey(TestCase):
             r = self.client.post("/record/", {**case, "import": ""})
             self.assertNotIn("repair", r.context)
         self.assertFalse(Page.objects.exists())
+
+    def test_highlights_are_signed_opt_in_and_extractive(self):
+        from . import intake, protocol
+
+        steps = ["轻轻抖开", "留下两侧的褶子", "对折"]
+        doc = dict(title="试样", steps=steps, highlights=steps, pride="AI", unknown="假的")
+
+        def draft():
+            return json.dumps(dict(format="mama/1", recipe=doc))
+
+        preview = self.client.post("/record/", dict(raw=draft(), **{"import": ""}))
+        self.assertContains(preview, 'name="confirmed_highlights"', count=3)
+        token = preview.context["token"]
+        self.assertEqual(
+            self.client.post(
+                "/record/", dict(preview=token, confirmed_highlights="fake")
+            ).status_code,
+            400,
+        )
+        self.client.post("/record/", dict(preview=token, confirmed_highlights=["0", "2"]))
+        saved = Page.objects.get().doc
+        self.assertEqual(saved["highlights"], [steps[0], steps[2]])
+        self.assertFalse(saved["pride"])
+        for fake in ("假的", "AI", "抖开", "对折3次"):
+            doc["highlights"] = [fake]
+            with self.assertRaises(protocol.FieldError):
+                intake.unpack(draft())
+        doc["highlights"] = steps
+        preview = self.client.post("/record/", dict(raw=draft(), **{"import": ""}))
+        self.client.post("/record/", dict(preview=preview.context["token"]))
+        self.assertNotIn("highlights", Page.objects.latest("pk").doc)

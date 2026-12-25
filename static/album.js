@@ -235,7 +235,7 @@ function prepareReader(letter=null) {
     const doc = JSON.parse(byId("doc").textContent);
     context = originRule+JSON.stringify({country:doc.country,region:doc.region})+". ";
     const recipe = {};
-    for (const field of ["language","country","region","title","pride","festivals","ingredients","steps","cues","conditions","yield_text","substitutes","storage","unknown"]) {
+    for (const field of ["language","country","region","title","pride","festivals","highlights","ingredients","steps","cues","conditions","yield_text","substitutes","storage","unknown"]) {
       if (doc[field]) recipe[field]=doc[field];
     }
     control("full-request").value = "Translate this complete family recipe from "+sourceLanguage+" into "+targetLanguage+

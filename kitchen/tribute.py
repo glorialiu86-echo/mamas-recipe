@@ -10,7 +10,7 @@ from django.shortcuts import redirect, render
 from django.utils.translation import get_language
 from django.views.decorators.http import require_http_methods, require_safe
 
-from . import community
+from . import community, relationships, translations
 from .models import Page, Tribute
 from .templatetags.words import country
 from .templatetags.words import say as t
@@ -23,6 +23,10 @@ RELATIONS = {
     "grandson": "我孙子说：|My grandson says: |Mi nieto dice: |Mio nipote dice: |Mon petit-fils dit : |孫息子が言うには、|Meu neto diz: |Mein Enkel sagt: |우리 손자가 말했어요. ",
     "neighbor": "我邻居说：|My neighbor says: |Mi vecino o vecina dice: |Chi abita accanto a me dice: |Mon voisin ou ma voisine dit : |お隣さんが言うには、|Quem mora ao lado diz: |Mein Nachbar oder meine Nachbarin sagt: |우리 이웃이 말했어요. ",
     "friend": "我朋友说：|My friend says: |Un amigo o una amiga dice: |Un amico o un’amica dice: |Un·e ami·e dit : |友人が言うには、|Um amigo ou uma amiga diz: |Ein Freund oder eine Freundin sagt: |내 친구가 말했어요. ",
+    "student": "我的学生说：|My student says: |Mi estudiante dice: |Un mio studente dice: |Mon élève dit : |教え子が言うには、|Meu estudante diz: |Mein Schüler sagt: |내 제자가 말했어요. ",
+    "raised": "我带大的孩子说：|The child I raised says: |La persona que crié dice: |Chi ho cresciuto dice: |La personne que j’ai élevée dit : |私が育てた子が言うには、|Quem eu criei diz: |Das Kind, das ich großgezogen habe, sagt: |내가 키운 아이가 말했어요. ",
+    "godchild": "我的干孩子说：|My godchild says: |Mi ahijado o ahijada dice: |Il mio figlioccio o la mia figlioccia dice: |Mon filleul ou ma filleule dit : |私の代子が言うには、|Meu afilhado ou minha afilhada diz: |Mein Patenkind sagt: |내 대자녀가 말했어요. ",
+    "partner": "我爱人说：|My partner says: |Mi pareja dice: |La mia dolce metà dice: |Mon ou ma partenaire dit : |パートナーが言うには、|Meu amor diz: |Mein Lieblingsmensch sagt: |내 파트너가 말했어요. ",
     "custom": "我{}说：|My {} says: |Mi {} dice: |{} dice: |{} dit : |{}が言うには、|{} diz: |{} sagt: |{}의 말이에요. ",
 }
 
@@ -32,10 +36,15 @@ RELATIONS["maternal_girl"] = RELATIONS["granddaughter"].replace("我孙女说", 
 RELATIONS["maternal_boy"] = RELATIONS["grandson"].replace("我孙子说", "我外孙说")
 
 
-def tag(key, custom=""):
+def tag(key, custom="", lang=None):
     langs = ("zh", "en", "es", "it", "fr", "ja", "pt", "de", "ko")
-    code = (get_language() or "en").split("-")[0]
-    return RELATIONS[key].split("|")[langs.index(code) if code in langs else 1].format(custom)
+    code = lang or relationships.language()
+    frame = RELATIONS[key].split("|")[langs.index(code) if code in langs else 1]
+    if key == "custom" and code == "zh" and custom.startswith("我"):
+        frame = "{}说："
+    if key == "custom" and code == "en" and custom.casefold().startswith(("my ", "the ")):
+        frame = "{} says: "
+    return frame.format(custom)
 
 
 def eligible(pk, v):
@@ -49,13 +58,24 @@ def eligible(pk, v):
     )
 
 
-def context(card):
+def caption(card, code):
+    if card.relation == "custom" and code == translations.primary(card.page.doc["language"]):
+        return tag("custom", card.custom, code)
+    custom = (
+        card.labels.get(code, {}).get("reverse")
+        or relationships.label(card.custom, code)
+        or card.custom
+    )
+    return tag(card.relation, custom, code)
+
+
+def context(card, code=None):
     from .views import milestones
 
     page = card.page
     stats = milestones(page.book.family, page)
     places = list(filter(None, map(country, stats["places"])))
-    prefix = tag(card.relation, card.custom)
+    prefix = caption(card, code or relationships.language())
     return dict(
         card=card,
         p=page,
@@ -74,7 +94,12 @@ def show(request, pk, v):
     page = eligible(pk, v)
     card = get(Tribute.objects.select_related("photo"), page=page, enabled=True)
     card.page = page
-    ctx = context(card)
+    from . import posters
+
+    if request.GET.get("art"):
+        return posters.response(request, page, card)
+    ctx = context(card, posters.language(request, page))
+    ctx["poster_info"] = posters.info(request, page, card)
     if request.GET.get("check"):
         photo = ctx["photo"]
         return JsonResponse(
@@ -98,13 +123,21 @@ def setup(request, pk, v):
         raise Http404
     existing = Tribute.objects.filter(page=page).first()
     previous = (
-        [existing.enabled, existing.relation, existing.custom, existing.photo_id, existing.revision]
+        [
+            existing.enabled,
+            existing.relation,
+            existing.custom,
+            existing.photo_id,
+            existing.revision,
+            existing.labels,
+        ]
         if existing
         else None
     )
     available = page.book.memories.filter(public=True, portrait__isnull=False)
     chosen = request.POST.get("relation", existing.relation if existing else "")
     custom = request.POST.get("custom", existing.custom if existing else "").strip()
+    labels = existing.labels.copy() if existing else {}
     selected = request.POST.get(
         "photo", str(existing.shared_photo.pk) if existing and existing.shared_photo else ""
     )
@@ -118,7 +151,7 @@ def setup(request, pk, v):
             return redirect(page)
         if action == "publish":
             try:
-                uid, pid, key, label, mid, revision, before = signing.loads(
+                uid, pid, key, label, mid, revision, before, labels = signing.loads(
                     request.POST.get("token", ""), salt="tribute", max_age=1800
                 )
             except (signing.BadSignature, ValueError):
@@ -130,14 +163,23 @@ def setup(request, pk, v):
                     t("分享内容已变化，请重新预览。", "Sharing changed. Preview again."), status=409
                 )
             item = get(available, pk=mid, revision=revision) if mid else None
-            if existing and existing.enabled and previous[1:] == [key, label, mid, revision]:
+            if (
+                existing
+                and existing.enabled
+                and previous[1:] == [key, label, mid, revision, labels]
+            ):
                 return redirect(existing)
             if existing:
                 community.close_submission(request, existing)
             card, _ = Tribute.objects.update_or_create(
                 page=page,
                 defaults=dict(
-                    relation=key, custom=label, photo=item, revision=revision, enabled=False
+                    relation=key,
+                    custom=label,
+                    photo=item,
+                    revision=revision,
+                    enabled=False,
+                    labels=labels,
                 ),
             )
             if community.gate(request, card):
@@ -145,6 +187,25 @@ def setup(request, pk, v):
             card.enabled = True
             card.save(update_fields=["enabled"])
             return redirect(card)
+        labels = {}
+        for code in relationships.LANGS:
+            pair = {}
+            for side in ("forward", "reverse"):
+                word = request.POST.get(f"{side}_{code}", "").strip()
+                if (
+                    code == translations.primary(page.doc["language"])
+                    or not word
+                    or (side == "reverse" and chosen != "custom")
+                    or (side == "forward" and not page.doc.get("relation"))
+                ):
+                    continue
+                if len(word) > 50 or not word.isprintable() or community.risk(word):
+                    return HttpResponse(
+                        t("请核对称呼译文。", "Check the translated names."), status=400
+                    )
+                pair[side] = word
+            if pair:
+                labels[code] = pair
         if chosen not in RELATIONS or (
             chosen == "custom"
             and (not 0 < len(custom) <= 32 or community.risk(custom) or not custom.isprintable())
@@ -162,7 +223,14 @@ def setup(request, pk, v):
             item = get(available, pk=int(selected)) if selected else None
             label = custom if chosen == "custom" else ""
             revision = item.revision if item else 0
-            card = Tribute(page=page, relation=chosen, custom=label, photo=item, revision=revision)
+            card = Tribute(
+                page=page,
+                relation=chosen,
+                custom=label,
+                photo=item,
+                revision=revision,
+                labels=labels,
+            )
             token = signing.dumps(
                 [
                     request.user.pk,
@@ -172,6 +240,7 @@ def setup(request, pk, v):
                     item.pk if item else None,
                     revision,
                     previous,
+                    labels,
                 ],
                 salt="tribute",
             )
@@ -186,6 +255,11 @@ def setup(request, pk, v):
             selected=selected,
             existing=existing,
             photos=available,
+            label_rows=[
+                (code, labels.get(code, {}))
+                for code in relationships.LANGS
+                if code != translations.primary(page.doc["language"])
+            ],
             choices=[
                 (k, tag(k).strip())
                 for k in RELATIONS

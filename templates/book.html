@@ -46,11 +46,10 @@
 {% if public %}{% include 'write_letter.html' %}
 <section class="honor narrow" id="postcard">
 <small>{{ d.cook }}　/　{{ d.title }} · v{{ p.number }}</small>
-{% if tribute %}<p><a class="permalink" href="{{ p.get_absolute_url }}thanks/">{% say "大厨的夸夸照" "See the cook’s keepsake" %} ↗</a></p>{% endif %}
-{% if owner %}<p><a class="btn" href="{{ p.get_absolute_url }}thanks/setup/">{% if tribute %}{% say "管理长辈分享页" "Manage the cook’s keepsake" %}{% else %}{% say "做张夸夸照" "Make a keepsake for the cook" %}{% endif %}</a></p>{% endif %}
+{% include "poster_actions.html" %}
+{% if owner and tribute %}<a class="under" href="{{ p.get_absolute_url }}thanks/setup/">{% say "管理家人版" "Manage family edition" %}</a>{% endif %}
 {% include 'honors.html' %}
 <a class="permalink" href="{{ p.get_absolute_url }}card/">{% say "分享卡" "Open recipe card" %} →</a>
-{% include 'card_controls.html' with kind="recipe" path=p.get_absolute_url %}
 </section>{% endif %}
 
 <div class="narrow">

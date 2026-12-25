@@ -199,6 +199,7 @@ class Tribute(models.Model):
     page = models.OneToOneField(Page, on_delete=models.CASCADE)
     relation = models.CharField(max_length=20)
     custom = models.CharField(max_length=32, blank=True)
+    labels = models.JSONField(default=dict, blank=True)
     photo = models.ForeignKey(Memory, null=True, on_delete=models.SET_NULL)
     revision = models.PositiveIntegerField(default=0)
     enabled = models.BooleanField(default=False)

@@ -28,6 +28,7 @@ def payload(page, target):
         target=target,
         title=d["title"],
         pride=d["pride"],
+        **({"highlights": d["highlights"]} if d.get("highlights") else {}),
         ingredients=[
             i["name"]
             for i in d.get("ingredients", [])[:8]
@@ -146,20 +147,28 @@ def updates(r):
 
 def validated(raw, source):
     result = json.loads(raw, object_pairs_hook=translations.unique_languages)
-    expected = {"pride", "title", "relation"}.intersection(source)
+    expected = {"pride", "title", "relation", "highlights"}.intersection(source)
     if not isinstance(result, dict) or set(result) != expected:
         raise ValueError
     for field, value in result.items():
-        if (
-            not isinstance(value, str)
-            or not value.strip()
-            or len(value) > (140 if field == "relation" else 800)
-            or re.search(r"https?://|www\.|[\x00-\x08]", value, re.I)
-            or translations.numbers(value) != translations.numbers(source[field])
-        ):
-            raise ValueError
-    for text in result.values():
-        text.encode()
+        original = source[field]
+        limit = {"relation": 140, "highlights": 180}.get(field, 800)
+        if field == "highlights":
+            if not isinstance(value, list) or len(value) != len(original):
+                raise ValueError
+        else:
+            value, original = [value], [original]
+        for text, before in zip(value, original):
+            if (
+                not isinstance(text, str)
+                or not text.strip()
+                or len(text) > limit
+                or re.search(r"https?://|www\.|[\x00-\x08]", text, re.I)
+                or (field == "highlights" and len(text.splitlines()) != 1)
+                or translations.numbers(text) != translations.numbers(before)
+            ):
+                raise ValueError
+            text.encode()
     if community.risk(result):
         raise ValueError
     return result

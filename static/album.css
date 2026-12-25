@@ -436,3 +436,10 @@ nav .login-link {white-space:nowrap}
 .party .cheer-line {display:block;text-wrap:balance}
 .cheer-line>span {display:inline-block;max-width:100%;vertical-align:top;overflow-wrap:anywhere;word-break:normal}
 .cheer-line:lang(ko)>span {word-break:keep-all}
+#party-options {display:flex;justify-content:center;gap:10px}
+#party-options a:last-child {background:var(--cream);color:var(--ink)}
+#postcard .fan-kit {margin-bottom:30px}
+#postcard .fan-kit:has(~.trophy) {margin-bottom:82px}
+.picks {border:0;padding:0;margin:1.2em 0;min-width:0}
+.picks legend {font-weight:900}
+.picks label {display:block;margin-top:.55em;overflow-wrap:anywhere}

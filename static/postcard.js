@@ -85,7 +85,8 @@
       c.fillText(row.line, 540, row.y, 914);
     }
     if (code) {
-      c.imageSmoothingEnabled = false;
+      c.imageSmoothingEnabled = true;
+      c.imageSmoothingQuality = "high";
       c.drawImage(code, 420, y - 230, 240, 240);
     }
     c.font = "italic 800 36px " + token("display");
@@ -94,8 +95,16 @@
     return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject()));
   }
 
-  for (const root of document.querySelectorAll(".postcard")) {
+  for (const root of document.querySelectorAll(".postcard:not(.fan-kit)")) {
     const find = selector => root.querySelector(selector);
+    if (find("#party-options")) {
+      find(".share").onclick = () => {
+        find(".share").hidden = true;
+        find("#party-options").hidden = false;
+        find("#party-options a").focus();
+      };
+      continue;
+    }
     const status = find(".card-status");
     const url = new URL(root.dataset.path, location.origin).href;
     async function shareLink(status) {
@@ -114,11 +123,6 @@
       }
     };
     find(".share").onclick = () => shareLink(status);
-    const quick=document.querySelector(".quick-share");
-    if (quick && root.dataset.kind==="recipe") quick.onclick=event=>{
-      event.preventDefault();
-      shareLink(document.querySelector(".share-result"));
-    };
     const make = find(".make-card");
     if (!make) continue;
     make.onclick = async () => {

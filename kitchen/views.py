@@ -133,6 +133,10 @@ def honor(r, pk, v=None):
             book__hidden=False,
         )
         family = page.book.family
+    from . import posters
+
+    if page and r.GET.get("art"):
+        return posters.response(r, page)
     return render(
         r,
         "honor_page.html",
@@ -140,6 +144,8 @@ def honor(r, pk, v=None):
             album=None if page else family,
             p=page,
             show_photo=page and public_cover(page),
+            poster_info=posters.info(r, page) if page else None,
+            tribute=page and Tribute.objects.filter(page=page, enabled=True).exists(),
             b=page.book if page else None,
             d=page.doc if page else None,
             owner=family == me(r),
@@ -256,6 +262,8 @@ def detail(r, pk, v=None, reply=None):
     translations.prepare(p, r, display=choice if p.chosen else None)
     shared = b.memories.filter(public=True) if public else b.memories.none()
     show_photo = public_cover(p) or (p.photo and owner and not public)
+    from . import posters
+
     reply = reply or Reply()
     if owner:
         reply.fields["kind"].choices = [
@@ -273,6 +281,7 @@ def detail(r, pk, v=None, reply=None):
             owner=owner,
             public=public,
             show_photo=show_photo,
+            poster_info=posters.info(r, p) if public else None,
             tribute=public and Tribute.objects.filter(page=p, enabled=True).exists(),
             memories=shared.exclude(portrait_id=p.portrait_id) if p.photo else shared,
             has_private_cover=owner
@@ -438,6 +447,7 @@ def review_document(r, context, doc, base):
             **context,
             "doc": doc,
             "entries": memories.extract(doc.copy()),
+            "checked": r.POST.getlist("confirmed_highlights"),
             "changes": intake.changes(compare.doc, doc) if compare else [],
             "before_family": compare.book.family if compare else None,
             "after_family": context["branch"].family if context["branch"] else me(r),
@@ -460,6 +470,7 @@ def save_fingerprint(r, submission, data):
                 r.POST.get("photo_key", ""),
                 data["relation"],
                 data["festivals"],
+                *r.POST.getlist("confirmed_highlights"),
             ]
         ),
         algorithm="sha256",
@@ -594,6 +605,12 @@ def edit(r, pk=None, fork=None, proposal=None):
                 return JsonResponse({"error": next(iter(form.errors.values()))[0]}, status=400)
             return review_document(r, context, doc, base)
         d = form.cleaned_data
+        selected = r.POST.getlist("confirmed_highlights")
+        chosen = [line for i, line in enumerate(doc.pop("highlights", [])) if str(i) in selected]
+        if len(chosen) != len(selected):
+            return HttpResponse(status=400)
+        if chosen:
+            doc["highlights"] = chosen
         doc["pride"] = d["pride"]
         form.apply_tags(doc)
         submitted_values = save_fingerprint(r, submission, d)

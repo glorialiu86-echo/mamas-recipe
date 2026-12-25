@@ -35,6 +35,7 @@
     return {url:canvas.toDataURL(),sticker,slot:corners.lastIndexOf(room)};
   }
 
+  window.MamaMatte = matte;
   function layer(photo,mask){
     const card=photo.closest(".moment");
     const plane=document.createElement("span"), front=document.createElement("span");

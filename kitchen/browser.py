@@ -1511,3 +1511,119 @@ class MobileSearch(StaticLiveServerTestCase):
                 expect(p.locator(".snapshot")).to_have_count(1)
                 expect(p.locator("input[name=festival]")).to_have_value("春节")
                 browser.close()
+
+
+class PosterQR(StaticLiveServerTestCase):
+    """Decode the actual PNGs. A reserved host is served entirely inside the test."""
+
+    def test_two_voices(self):
+        import io
+        import json
+        from urllib.parse import urlsplit
+
+        import zxingcpp
+        from django.contrib.auth.models import User
+        from django.test import Client
+
+        from . import media
+        from .models import Family, Tribute
+        from .test_discovery import BASE
+
+        family = Family.objects.create(
+            manager=User.objects.create(username="poster"), name="小满家"
+        )
+        book = family.books.create(public=True)
+        photo = book.memories.create(
+            public=True, kind="photo", portrait=media.fallback(family, sample_image().read(), None)
+        )
+        quote = "她说：再来一碗！"
+        page = book.pages.create(
+            number=1,
+            approved=True,
+            portrait=photo.portrait,
+            doc={
+                **BASE,
+                "steps": ["抖开", "包起", "捏紧"],
+                "highlights": ["抖开", "包起", "捏紧"],
+                "pride": quote,
+                "cook": "王师傅",
+                "relation": "老师",
+                "language": "zh",
+            },
+        )
+        Tribute.objects.create(
+            page=page, enabled=True, relation="student", photo=photo, revision=photo.revision
+        )
+        site = "https://album.example.org"
+        # Pre-render the dynamic endpoints, including the production QR generator.
+        routes = {}
+        with self.settings(ALLOWED_HOSTS=["album.example.org"]):
+            client = Client(HTTP_HOST="album.example.org", HTTP_ACCEPT_LANGUAGE="zh-CN")
+            for mode in ("card", "thanks"):
+                path = page.get_absolute_url() + mode + "/"
+                for query in ("?lang=en", "?lang=en&art=1"):
+                    response = client.get(path + query, secure=True)
+                    self.assertEqual(response.status_code, 200)
+                    routes[site + path + query] = (response["Content-Type"], response.content)
+                info = json.loads(routes[site + path + "?lang=en&art=1"][1])["content"]
+                photo_response = client.get(info["photo"], secure=True)
+                routes[site + info["photo"]] = ("image/jpeg", photo_response.content)
+
+        def local(route):
+            addr = route.request.url
+            if addr in routes:
+                mime, body = routes[addr]
+                return route.fulfill(content_type=mime, body=body)
+            if addr.startswith(site + "/static/"):
+                return route.fulfill(
+                    response=route.fetch(url=self.live_server_url + urlsplit(addr).path)
+                )
+            route.abort()
+
+        with sync_playwright() as pw:
+            for engine in (pw.chromium, pw.webkit):
+                browser = engine.launch()
+                try:
+                    p = browser.new_page(
+                        viewport={"width": 360, "height": 780},
+                        is_mobile=True,
+                        has_touch=True,
+                        locale="zh-CN",
+                    )
+                    p.route("**/*", local)
+                    for mode in ("card", "thanks"):
+                        url = site + page.get_absolute_url() + mode + "/?lang=en"
+                        p.goto(url)
+                        info = json.loads(p.locator("#poster-info").text_content())
+                        self.assertEqual(info["quote"], quote)
+                        self.assertEqual(info["role"], "Teacher")
+                        self.assertEqual(info["highlights"], ["抖开", "包起", "捏紧"])
+                        self.assertEqual(
+                            info["prefix"], "My student says: " if mode == "thanks" else ""
+                        )
+                        p.tap("#save")
+                        expect(p.locator("#poster")).to_be_visible(timeout=8000)
+                        with p.expect_download() as dl:
+                            p.tap("#download")
+                        with Image.open(io.BytesIO(dl.value.path().read_bytes())) as image:
+                            self.assertEqual(image.width, 1080)
+                            tags = zxingcpp.read_barcodes(image)
+                            self.assertEqual([tag.text for tag in tags], [url])
+                            rgb = image.convert("RGB")
+                            corner = tags[0].position.top_left
+                            paper = rgb.getpixel((10, rgb.height - 10))
+                            self.assertEqual(rgb.getpixel((corner.x - 12, corner.y - 12)), paper)
+                            self.assertEqual(rgb.getpixel((corner.x, corner.y - 25)), paper)
+                            compressed = io.BytesIO()
+                            rgb.resize((540, image.height // 2), Image.Resampling.LANCZOS).save(
+                                compressed, "JPEG", quality=75
+                            )
+                            with Image.open(compressed) as shared:
+                                self.assertEqual(
+                                    [tag.text for tag in zxingcpp.read_barcodes(shared)], [url]
+                                )
+                        self.assertTrue(
+                            p.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                        )
+                finally:
+                    browser.close()
