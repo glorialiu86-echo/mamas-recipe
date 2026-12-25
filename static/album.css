@@ -596,3 +596,7 @@ label[for=id_authority] a{display:inline-block;text-decoration:underline;text-un
   .parent-special a{flex-direction:column;text-align:center;text-wrap:balance;line-height:1.3;align-self:stretch}
   .classification .verdict{text-wrap:balance}
 }
+#preferences form{padding:.35rem .5rem}
+#preferences input{margin:.6rem 0}
+#preferences small{margin-bottom:.7rem}
+#release label:has([name=ingredients_checked]){display:block;margin-bottom:.85rem}
