@@ -34,6 +34,47 @@ class GuestPreview(TestCase):
             self.assertFalse(doc[key])
         self.assertFalse(Page.objects.exists())
 
+    def test_household_measure_replies(self):
+        from . import protocol
+
+        for name in (
+            "chatgpt-measures",
+            "gemini-measures",
+            "gemini-measures-recheck",
+            "gemini-measures-tools",
+            "chatgpt-measures-update",
+            "gemini-measures-update",
+        ):
+            with self.subTest(reply=name):
+                raw = (Path(__file__).parent / "fixtures" / (name + ".txt")).read_text()
+                packet = protocol.parse(raw, interview=True)
+                preview = self.client.post("/start/", {"raw": raw}, HTTP_ACCEPT_LANGUAGE="zh-CN")
+                doc = preview.context["doc"]
+                self.assertFalse(preview.context["gaps"])
+                self.assertFalse(doc["pride"])
+                self.assertFalse(preview.context["entries"])
+                self.assertNotIn("考第一", raw)
+                self.assertEqual(doc["ingredients"], packet["recipe"]["ingredients"])
+                self.assertContains(preview, "用家里的花碗盛满一碗")
+                self.assertContains(preview, "抓一小把")
+                self.assertContains(preview, "18 g")
+                self.assertContains(preview, "撒一点")
+                self.assertEqual(doc["ingredients"][1]["basis"], "measured")
+                self.assertEqual(
+                    doc["ingredients"][2], dict(name="芝麻", original="撒一点", amount="", unit="")
+                )
+                self.assertEqual(bool(doc["unknown"]), name == "gemini-measures")
+                if name == "gemini-measures-tools":
+                    self.assertContains(preview, "花碗，秤")
+                if name.endswith("-update"):
+                    self.assertContains(preview, "约 90 mL")
+                    self.assertContains(preview, "AI 估算")
+                    self.assertEqual(doc["ingredients"][3]["basis"], "estimated")
+                else:
+                    self.assertNotContains(preview, "AI 估算")
+        self.assertFalse(Page.objects.exists())
+        self.assertFalse(Family.objects.exists())
+
     def test_private_until_confirmed(self):
         draft = json.loads(self.raw)
         draft["recipe"]["pride"] = "FORGED"

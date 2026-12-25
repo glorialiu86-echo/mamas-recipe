@@ -1,0 +1,43 @@
+{
+"format": "mama/1",
+"recipe": {
+"title": "小碗拌饭",
+"cook": "测试阿姨",
+"language": "zh",
+"country": "CN",
+"region": "浙江",
+"ingredients": [
+{
+"name": "米饭",
+"amount": "",
+"unit": "",
+"original": "用家里的花碗盛满一碗"
+},
+{
+"name": "熟玉米粒",
+"amount": "18",
+"unit": "g",
+"original": "抓一小把",
+"basis": "measured"
+},
+{
+"name": "芝麻",
+"amount": "",
+"unit": "",
+"original": "撒一点"
+},
+{
+"name": "清水",
+"amount": "90",
+"unit": "mL",
+"original": "小杯里倒到两条线中间",
+"basis": "estimated"
+}
+],
+"steps": [
+"把清水和米饭、熟玉米粒、芝麻一起倒入花碗。",
+"拌匀。"
+],
+"conditions": "家里的花碗\n秤（本次称量熟玉米粒）\n小杯（两条线分别为 80 mL 和 100 mL）"
+}
+}

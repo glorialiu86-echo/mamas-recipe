@@ -775,6 +775,39 @@ class Journey(TestCase):
         self.assertNotContains(review, "SECRET MOMENT")
         self.assertEqual(self.p.book.pages.count(), 1)
 
+    def test_interview_measurement_revisions(self):
+        from pathlib import Path
+
+        for model in ("chatgpt", "gemini"):
+            first = None
+            for suffix in ("", "-update"):
+                raw = (
+                    Path(__file__).parent / "fixtures" / f"{model}-measures{suffix}.txt"
+                ).read_text()
+                path = first.book.get_absolute_url() + "edit/" if first else "/record/"
+                review = self.client.post(path, {"raw": raw, "import": ""})
+                self.assertContains(review, 'id="id_pride"')
+                self.assertFalse(review.context["doc"].get("pride"))
+                saved = self.client.post(
+                    path, {"preview": review.context["token"], "pride": "TEST ONLY"}
+                )
+                self.p = Page.objects.latest("pk")
+                self.url = self.p.get_absolute_url()
+                self.assertEqual(saved.url, self.url)
+                if first:
+                    self.assertEqual(self.p.book_id, first.book_id)
+                    self.assertEqual(self.p.number, 2)
+                    self.assertNotContains(self.anon.get(first.book.get_absolute_url()), "90 mL")
+                else:
+                    first = self.p
+                self.publish()
+                recipe = self.anon.get(self.url + "export/").json()["recipe"]
+                self.assertEqual(recipe["ingredients"], json.loads(raw)["recipe"]["ingredients"])
+            old = self.anon.get(first.get_absolute_url() + "export/").json()["recipe"]
+            self.assertEqual(old["ingredients"], recipe["ingredients"][:3])
+            self.assertNotIn("90 mL", old["conditions"])
+            self.assertContains(self.anon.get(first.book.get_absolute_url()), "90 mL")
+
     def test_two_standalone_prompts(self):
         from . import protocol
 
