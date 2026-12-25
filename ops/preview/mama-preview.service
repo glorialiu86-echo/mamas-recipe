@@ -1,0 +1,36 @@
+[Unit]
+Description=Mama staging private synthetic data only
+Requires=mama-preview.socket var-lib-mamastage-db.mount var-lib-mamastage-media.mount
+After=mama-preview.socket var-lib-mamastage-db.mount var-lib-mamastage-media.mount
+[Service]
+WorkingDirectory=/srv/mama-stage
+User=mama-stage
+Group=mama-stage
+EnvironmentFile=/etc/mama-stage.env
+EnvironmentFile=/etc/mama-preview.env
+Environment=PYTHONPATH=/srv/mama-preview
+ExecStartPre=/usr/bin/mountpoint -q /var/lib/mamastage/db
+ExecStartPre=/usr/bin/mountpoint -q /var/lib/mamastage/media
+ExecStart=/srv/mama-stage/.venv/bin/gunicorn --no-control-socket --workers 1 --threads 3 --timeout 60 gate:application
+UMask=0077
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+InaccessiblePaths=-/opt -/etc/caddy -/var/lib/caddy -/var/backups -/run/dbus -/run/systemd/private
+ReadWritePaths=/var/lib/mamastage/db /var/lib/mamastage/media
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+MemoryHigh=224M
+MemoryMax=320M
+TasksMax=32
+CPUQuota=35%
+IOWeight=25
+LimitNOFILE=512

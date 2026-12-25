@@ -1,0 +1,17 @@
+http://mamasrecipe.fans {
+	redir https://mamasrecipe.fans{uri} 308
+}
+
+https://mamasrecipe.fans {
+	encode gzip
+	header X-Robots-Tag "noindex, nofollow, noarchive"
+	request_body {
+		max_size 12MB
+	}
+	@admin path /admin /admin/*
+	respond @admin 404
+	reverse_proxy unix//run/mama-preview.sock {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto https
+	}
+}
