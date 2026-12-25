@@ -3356,11 +3356,19 @@ class MobilePractice(StaticLiveServerTestCase):
                 region="浙江",
                 language="zh",
                 ingredients=[
-                    dict(name=name, amount="100", unit="g")
-                    for name in ["原料甲", "原料乙", "原料丙", "原料丁"]
+                    dict(name="原料甲", amount="100", unit="g"),
+                    dict(
+                        name="原料乙",
+                        amount="100",
+                        unit="g",
+                        original="家里的一把",
+                        basis="measured",
+                    ),
+                    dict(name="原料丙", amount="100", unit="g"),
+                    dict(name="原料丁", amount="100", unit="g"),
                 ],
                 steps=["测试步骤"],
-                yield_text="2份",
+                yield_text="2人",
                 conditions="测试",
                 cues="测试",
                 unknown="未知",
@@ -3412,10 +3420,10 @@ class MobilePractice(StaticLiveServerTestCase):
                             version=1,
                             result="模拟试做反馈",
                             source="测试超市",
-                            actual_yield="4份",
+                            actual_yield="4 personas",
                             items=[
                                 dict(action="swap", ref=1, name="替代原料", reason="原料缺货"),
-                                dict(action="amount", ref=2, amount="¼", unit="kg"),
+                                dict(action="amount", ref=2, amount="¼", unit="kilogramo"),
                                 dict(action="remove", ref=3),
                                 dict(action="amount", ref=4, amount="0.01", unit="克"),
                             ],
@@ -3496,7 +3504,14 @@ class MobilePractice(StaticLiveServerTestCase):
                     if width == 320:
                         expect(p.locator(".practice-diff")).to_contain_text("替代原料")
                         expect(p.locator(".practice-diff")).to_contain_text("25%")
-                        expect(p.locator(".practice-diff")).to_contain_text("¼ kg")
+                        expect(p.locator(".practice-diff")).to_contain_text("¼ kilogramo")
+                        expect(p.locator(".practice-diff")).to_contain_text("家里的一把")
+                        url = self.live_server_url + page.get_absolute_url() + "export/"
+                        exported = p.request.get(url).json()
+                        self.assertEqual(exported["recipe"]["ingredients"], page.doc["ingredients"])
+                        record = exported["responses"][0]["practice"]
+                        self.assertEqual(record["actual_yield"], "4 personas")
+                        self.assertEqual(record["items"][1]["unit"], "kilogramo")
                         expect(p.locator(".practice-diff")).to_contain_text(">99.9%")
                         expect(p.locator(".practice-diff")).not_to_contain_text("100%")
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
