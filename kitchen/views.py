@@ -858,7 +858,20 @@ def export(r, pk, v):
 def languages(r, pk, v):
     page = get(Page, book__family=me(r), book_id=pk, number=v)
     source = translations.lines(page.doc)
-    raw = json.dumps(page.translations, ensure_ascii=False, indent=2) if page.translations else ""
+    raw = ""
+
+    def editor():
+        return render(
+            r,
+            "languages.html",
+            dict(
+                p=page,
+                source=source,
+                raw=raw,
+                original=translations.primary(page.doc["language"]),
+            ),
+        )
+
     if r.method == "POST":
         if (
             community.cases(page)
@@ -875,13 +888,16 @@ def languages(r, pk, v):
             return redirect(page)
         raw = r.POST.get("bundle", "")
         try:
-            if r.POST.get("remove"):
-                page.translations = {}
-            elif r.POST.get("reviewed"):
-                page.translations = translations.validate_bundle(raw, page.doc)
+            remove = r.POST.get("remove")
+            if remove == "1":
+                updated = {}
+            elif remove in page.translations:
+                updated = {k: v for k, v in page.translations.items() if k != remove}
+            elif not remove and r.POST.get("reviewed"):
+                updated = translations.validate_bundle(raw, page.doc, page.translations)
             else:
                 raise ValueError
-            if page.approved and community.risk(page.translations):
+            if not remove and page.approved and community.risk(updated):
                 messages.error(
                     r,
                     t(
@@ -889,15 +905,16 @@ def languages(r, pk, v):
                         "Remove possible contact details before saving the translation.",
                     ),
                 )
-                return render(r, "languages.html", dict(p=page, source=source, raw=raw))
+                return editor()
+            page.translations = updated
             page.save(update_fields=["translations"])
             return redirect(page)
         except (ValueError, RecursionError):
             messages.error(
                 r,
                 t(
-                    "请核对语言代码、行数及每行数字，确认译文后再保存。",
-                    "Check language codes, line counts and all numbers. Confirm review before saving.",
+                    "请让 AI 核对语言、行数和每行数字，再贴回完整回复。每版最多 12 种译文。",
+                    "Ask your AI to check languages, line counts and numbers, then paste the full reply. Up to 12 translations per version.",
                 ),
             )
-    return render(r, "languages.html", dict(p=page, source=source, raw=raw))
+    return editor()

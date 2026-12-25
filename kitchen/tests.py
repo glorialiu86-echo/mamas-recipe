@@ -396,6 +396,39 @@ class Journey(TestCase):
         self.client.post(path, {"remove": "1"})
         self.assertNotContains(self.anon.get("/", HTTP_ACCEPT_LANGUAGE="it-IT"), "It 原话")
 
+    def test_language_replies_merge_and_withdraw_independently(self):
+        from .translations import lines
+
+        self.save(pride="原话", steps="标记 12°C")
+        self.publish()
+        path = self.url + "languages/"
+
+        def submit(raw, **extra):
+            response = self.client.post(path, {"reviewed": "on", "bundle": raw, **extra})
+            self.p.refresh_from_db()
+            return response.status_code
+
+        it, es, fr = ([lang + " " + s for s in lines(self.p.doc)] for lang in ("it", "es", "fr"))
+        raw = json.dumps({"es": es})
+        self.assertEqual(submit(json.dumps({"it": it})), 302)
+        self.assertEqual(submit("Resultado\n```json\n" + raw + "\n```"), 302)
+        self.assertEqual(self.p.translations, {"it": it, "es": es})
+        for bad in (
+            raw + raw,
+            raw.replace("12\\u00b0", "15\\u00b0"),
+            raw[:-1] + "," + raw[1:],
+            json.dumps({"fr": ["\x00" + s for s in fr]}),
+        ):
+            self.assertEqual(submit(bad), 200)
+        self.assertEqual(submit(json.dumps({"fr": fr}), remove="invalid"), 200)
+        self.assertEqual(self.p.translations, {"it": it, "es": es})
+        self.assertEqual(self.client.post(path, {"remove": "it"}).status_code, 302)
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.translations, {"es": es})
+        for path in ("/", self.home.get_absolute_url(), self.url):
+            self.assertContains(self.anon.get(path, HTTP_ACCEPT_LANGUAGE="es-MX"), "es 原话")
+            self.assertNotContains(self.anon.get(path, HTTP_ACCEPT_LANGUAGE="it-IT"), "it 原话")
+
     def test_translation_measurements(self):
         from .translations import numbers
 

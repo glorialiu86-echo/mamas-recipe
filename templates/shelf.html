@@ -20,7 +20,7 @@
   <h1 class="sr-only">Mama’s Recipe</h1>
   {% if not cards %}{% include 'spring_hero.html' %}{% endif %}
 {% endif %}
-<button type="button" class="plain" hidden id="shelf-switch" data-device="{% say '设备机翻' 'On-device' %}" data-switch="{% say '查看译文' 'Show translation' %}">{% say "原文" "Original" %}</button>
+<button type="button" class="plain" hidden id="shelf-switch" data-target="{{ cards.0.target }}" data-device="{% say '设备机翻' 'On-device' %}" data-switch="{% say '查看译文' 'Show translation' %}">{% say "原文" "Original" %}</button>
 <div class="snapshots">
   {% for p in cards %}
     {% include 'pride.html' %}
