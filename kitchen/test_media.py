@@ -47,6 +47,31 @@ class Storage(TestCase):
         with Image.open(BytesIO(photo(upload(4000)))) as result:
             self.assertEqual(result.size, (1440, 720))
 
+    def test_private_pixels_under_transparency_stay_hidden(self):
+        from io import BytesIO
+
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from PIL import Image
+
+        from .forms import photo
+
+        for mode in ("RGBA", "P", "LA", "RGB"):
+            source = Image.new(mode, (96, 64))
+            if mode == "P":
+                source.putpalette([255, 0, 0])
+                source.info["transparency"] = 0
+            if mode == "RGB":
+                source.info["transparency"] = (0, 0, 0)
+            data = BytesIO()
+            metadata = Image.Exif()
+            metadata[274] = 6
+            source.save(data, "PNG", exif=metadata)
+            upload = SimpleUploadedFile("test.png", data.getvalue(), "image/png")
+            with self.subTest(mode=mode), Image.open(BytesIO(photo(upload))) as result:
+                self.assertEqual(result.size, (64, 96))
+                self.assertFalse(result.getexif())
+                self.assertEqual(result.getpixel((32, 32)), (255, 255, 255))
+
     def test_scope_limits_and_retirement(self):
         family = Family.objects.create(manager=User.objects.create(username="one"), name="family")
         other = Family.objects.create(manager=User.objects.create(username="two"), name="other")

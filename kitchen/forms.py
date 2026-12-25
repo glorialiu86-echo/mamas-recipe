@@ -125,8 +125,20 @@ def photo(file):
             # Shrink before rotating to avoid multiple full-size decoded copies.
             if src.format == "JPEG":
                 src.draft(None, (1440, 1440))
-            src.thumbnail((1440, 1440))
-            img = ImageOps.exif_transpose(src).convert("RGB")
+            if src.has_transparency_data:
+                # Keep color-key transparency intact until compositing. Bound the
+                # working set before expanding palette or alpha data.
+                src.thumbnail((2880, 2880), Image.Resampling.NEAREST)
+                rgba = src.convert("RGBA")
+                flat = Image.new("RGB", rgba.size, "white")
+                flat.paste(rgba, mask=rgba.getchannel("A"))
+                del rgba
+                flat.getexif()[274] = src.getexif().get(274, 1)
+                flat.thumbnail((1440, 1440))
+                img = ImageOps.exif_transpose(flat)
+            else:
+                src.thumbnail((1440, 1440))
+                img = ImageOps.exif_transpose(src).convert("RGB")
             result = io.BytesIO()
             img.save(result, "JPEG", quality=88)
             return result.getvalue()
