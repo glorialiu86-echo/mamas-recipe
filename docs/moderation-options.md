@@ -1,12 +1,12 @@
 # Mama’s Recipe 内容审核选型与每万份成本
 
-2026-12-26 · 供内部决策。现有新加坡邀请环境，公开代码基线 ab566a7。未改变任何审核规则、服务配置或可见范围，未上传样本或调用审核 API。以下报价为公开牌价推算，实际新增支出为零。
+2026-12-26 · 供内部决策。现有新加坡邀请环境，复核代码基线 82438ab。未改变任何审核规则、服务配置或可见范围，未上传样本或调用审核 API。以下报价为公开牌价推算，实际新增支出为零。
 
 [打开本地预算试算表](moderation-cost.html) · 可以调整每月投稿数、实际图次、文本段数、风险比例及人工成本。默认按三张独立图层保守估算。
 
 ## 按当前分层封面做预算
 
-按每万份各两段文字、三份独立图片输入，沿用下文牌价及人工假设。人工按相同案件率列出方便比较，实际各方案会有差异。固定租金沿用，新增固定采购为零。仅文本和摘要计算量可由现有实测外推，三图约 42.2～44.1 CPU 秒，未包括图片解码。
+按每万份各两段文字、三份独立图片输入，沿用下文牌价及人工假设。人工按相同案件率列出方便比较，实际各方案会有差异。固定租金沿用，新增固定采购为零。按下方合成样本测得，含三份 JPEG 解码校验、摘要及文本约 128～130 CPU 秒。
 
 |路径|按量费（中国站）|按量费（国际站）|中国站加 1% 案件工时折算|
 |---|---:|---:|---:|
@@ -82,6 +82,21 @@
 
 ## 现有资源与本地模型
 
+本轮复测服务内存约 69.4 MiB，主机可用 953 MiB。以项目账户、低优先级、内存库、合成噪声 JPEG 运行现有 validate_jpeg 和 SHA-256。逐项预热后测 60 次，折算一万份。未写业务数据。
+
+|独立输入|字节|解码校验 CPU 秒|摘要 CPU 秒|
+|---|---:|---:|---:|
+|1440 × 1080|437829|81.44|10.70|
+|480 × 360|62918|11.08|1.53|
+|192 × 192|13929|2.87|0.35|
+
+三图合计约 108 CPU 秒，进程峰值约 64.8 MiB。加下述两段文字检查得到约 0.036 核时，独占项目配额约 6.1 分钟。实际每份有第四份同规格底图时，本地校验还要另加约 92 CPU 秒每万份。文件检查属于既有处理，不能把它算作商业审核的增量成本，也不能用它替代画面识别。此处不含传输、存储、并发等待及模型。重跑社区、食材、安全及两组浏览器流程共 35 项通过，不能据此估计真实误报率。
+
+同一三图预算下，腾讯云首档单场景的算术对照为风险图文 8.90 元、全图加风险文本 49.40 元、全量 89 元。若图片需两场景，第二项即升至 94.40 元。需先对齐场景、地区及语种，不能按最低单价选定。
+
+以下保留早期固定大小摘要对照，勿与上表重复累加。
+
+
 - 新加坡共享机只读快照为 2 核、内存 1,613 MiB，复查可用约 906 MiB，无交换空间。项目服务上限 0.35 核、320 MiB，采样约 69 MiB、峰值约 69.6 MiB。瞬时余量不属于项目预留资源。现有租金不因本次试验变化，未核到独立 CPU 计费单，不把主机租金算作零。
 - 在同一主机另起低优先级短进程，禁写字节码，无业务库操作。两项食材、两段各 600 字符，重复中英文无害句子各跑 200 轮，调用 ingredients.assess 与 community.risk。按进程 CPU 时间折算每万份分别 19.70 和 21.60 秒。300 KiB 内存缓冲区 SHA-256 做 300 轮折算每万张 7.51 秒。合计约 27.2～29.1 CPU 秒，折合 0.0076～0.0081 核时，另起进程峰值约 56 MiB。若全部占用 0.35 核配额，纯计算约 78～83 秒。未测解码、网络、数据库、并发、重扫或模型推理。现有规则值得保留。
 - [Gravitee BERT Tiny](https://huggingface.co/gravitee-io/bert-tiny-toxicity) 的[量化 ONNX 文件](https://huggingface.co/gravitee-io/bert-tiny-toxicity/tree/main)约 29 MB，OpenRAIL++ 有使用条件。作者量化版毒性分类 F1 英语约 0.94、日语 0.75、中文 0.64，未见葡语、韩语同表结果。无法据此推算家庭幽默误报率，也不涵盖非法交易等全部类别。仅备选离线排序试验。
@@ -105,6 +120,6 @@
 
 ## 地区条件
 
-新加坡为内测托管地，运营主体与服务范围仍待明确。结合 [IMDA 互联网内容准则](https://www.imda.gov.sg/-/media/imda/files/regulation-licensing-and-consultations/content-and-standards-classification/policiesandcontentguidelines_internet_internecodeofpractice.pdf) 和 [IMDA 类许可](https://www.imda.gov.sg/-/media/imda/files/regulation-licensing-and-consultations/licensing/licenses/class-licence-post-onls.pdf) 核实内容提供者身份、适用内容规范、限制访问与通知处置责任。按 [PDPC 指引](https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Advisory-Guidelines/AG-on-Key-Concepts/Advisory-Guidelines-on-Key-Concepts-in-the-PDPA-17-May-2022.pdf) 核实用途告知、权限、保存、删除、跨境可比保护和事件响应。公开授权不能自动当作任意第三方处理授权。
+新加坡为内测托管地，运营主体与服务范围仍待明确。结合 [IMDA 互联网内容准则](https://www.imda.gov.sg/-/media/imda/files/regulation-licensing-and-consultations/licensing/licenses/licence-for-the-provision-of-broadcasting-services/1/policiesandcontentguidelines_internet_internecodeofpractice.pdf) 和 [IMDA 类许可](https://www.imda.gov.sg/-/media/imda/files/regulation-licensing-and-consultations/licensing/licenses/class-licence-post-onls.pdf) 核实内容提供者身份、适用内容规范、限制访问与通知处置责任。按 [PDPC 指引](https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Advisory-Guidelines/AG-on-Key-Concepts/Advisory-Guidelines-on-Key-Concepts-in-the-PDPA-17-May-2022.pdf) 核实用途告知、权限、保存、删除、跨境可比保护和事件响应。公开授权不能自动当作任意第三方处理授权。
 
 若涉及中国内地，按实际主体与功能核实许可备案、用户身份、审核巡查、举报反馈、记录报告和跨境处理。[跟帖规定](https://www.cac.gov.cn/2022-11/16/c_1670253725725039.htm) 对新闻信息跟帖明确先审后发，不能据此直接推导每份普通菜谱必须购买商业机审，也不能免除适用的[平台内容治理责任](https://www.cac.gov.cn/2019-12/20/c_1578375159509309.htm)。按[地区清单](regions.md)复核后再决定公开范围、投诉渠道和应急值守。本文不构成上线许可。

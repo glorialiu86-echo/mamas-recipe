@@ -13,25 +13,26 @@ table{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse}td,t
 <label>每月投稿<input name="posts" type="number" min="0" value="10000" required></label>
 <label>平均文本段数<input name="segments" type="number" step="any" min="0" value="2" required></label>
 <label>平均新图数<input name="images" type="number" step="any" min="0" value="3" required></label>
-<label>风险触发率 %<input name="risk" type="number" min="0" max="100" step="any" value="10" required></label>
+<label>文本触发率 %<input name="risk" type="number" min="0" max="100" step="any" value="10" required></label>
+<label>图片触发率 %<input name="imageRisk" type="number" min="0" max="100" step="any" value="10" required></label>
 <label>人工案件率 %<input name="cases" type="number" min="0" max="100" step="any" value="1" required></label>
 <label>人工折算 元/时<input name="hourly" type="number" min="0" step="any" value="50" required></label>
 </form>
 <table><thead><tr><th>检测范围</th><th>文本段</th><th>图次</th><th>月 API 费</th></tr></thead><tbody></tbody></table>
 <output aria-live="polite"></output>
-<small>人工按每案 3 分钟、10% 追加 8 分钟申诉计算。各方案实际案件率可能不同。仅比较单场景按量费，不含最低消费、网络、重试、存储和固定服务器租金。仅本地规则无法判断图片内容。未调用任何服务。</small>
+<small>人工按每案 3 分钟、10% 追加 8 分钟申诉计算。图片触发率仅用于「仅风险图文」。各方案实际案件率可能不同。仅比较单场景按量费，不含最低消费、网络、重试、存储和固定服务器租金。仅本地规则无法判断图片内容。未调用任何服务。</small>
 <p><a href="https://help.aliyun.com/zh/document_detail/477720.html">中国站价目</a> · <a href="https://www.alibabacloud.com/en/product/content-moderation/pricing?_p_lc=1">国际站价目</a></p>
 <script>
 const form=document.querySelector('form'), body=document.querySelector('tbody'), note=document.querySelector('output')
 function update(){
  body.replaceChildren()
  if(!form.checkValidity()){note.textContent='请检查输入，比例应在 0 到 100 之间。';return}
- const {posts,segments,images,risk,cases,hourly}=Object.fromEntries(new FormData(form))
+ const {posts,segments,images,risk,imageRisk,cases,hourly}=Object.fromEntries(new FormData(form))
  const intl=form.elements.site.selectedIndex===1, unit=intl?0.0003:0.0015
  const cash=n=>(intl?'US$':'¥')+n.toFixed(2)
- const r=risk/100, hours=posts*cases/100*3.8/60
- for(const [name,t,i] of [['仅本地规则',0,0],['仅风险图文',r,r],['新图＋风险文本',r,1],['全部图文',1,1]]){
-  const row=body.insertRow(), texts=Math.ceil(posts*segments*t), pics=Math.ceil(posts*images*i)
+ const hours=posts*cases/100*3.8/60
+ for(const [name,t,i] of [['仅本地规则',0,0],['仅风险图文',risk,imageRisk],['新图＋风险文本',risk,100],['全部图文',100,100]]){
+  const row=body.insertRow(), texts=Math.ceil(posts*segments*t/100), pics=Math.ceil(posts*images*i/100)
   for(const item of [name,texts,pics,cash(unit*(texts+2*pics))])row.insertCell().textContent=item
  }
  note.textContent='每月复核约 '+hours.toFixed(2)+' 小时，折合人民币 '+(hours*hourly).toFixed(2)+' 元。'
