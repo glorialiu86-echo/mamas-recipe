@@ -103,8 +103,8 @@ def notice(rule):
         )
     if rule == Rule.CHECK:
         return t(
-            "请核对实际食材。我确认未使用猫肉、狗肉或人体组织。",
-            "Check the actual ingredients. I confirm no cat meat, dog meat or human tissue was used.",
+            "有个食材名可能有几种意思，请和家人核对一下实际用料。",
+            "An ingredient name could mean several things. Check what went in with your family.",
         )
     return ""
 
