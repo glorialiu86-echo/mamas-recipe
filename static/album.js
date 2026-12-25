@@ -756,3 +756,64 @@ if (byId("pride-mark")) {
   };
   update();
 }
+
+// Keep the reading position and any unsent letter intact. No animation until
+// the server confirms that this tap actually created a like.
+if (byId("star-thanks") && window.fetch && window.SubmitEvent && "submitter" in SubmitEvent.prototype) {
+  const form=byId("star"), button=form.querySelector("button");
+  const place=byId("star-place"), toast=byId("star-thanks");
+  const status=document.querySelector("#story .share-result");
+  let pending=false, timer=0, last=0;
+  document.body.append(toast);
+  function hide(){
+    clearTimeout(timer);
+    toast.classList.remove("arrived");
+    toast.querySelector("strong").textContent="";
+    toast.querySelector("span").textContent="";
+  }
+  function cheer(feedback){
+    const now=Date.now();
+    try { last=Number(sessionStorage.getItem("last-star-cheer")) || last; } catch {}
+    if(document.hidden || now-last<15000) return;
+    last=now;
+    try { sessionStorage.setItem("last-star-cheer",String(now)); } catch {}
+    toast.querySelector("strong").textContent=feedback.title;
+    toast.querySelector("span").textContent=feedback.detail;
+    toast.classList.add("arrived");
+    timer=setTimeout(hide,3200);
+  }
+  async function react(event){
+    if(!event.submitter) return;
+    event.preventDefault();
+    if(pending) return;
+    const target=event.target, body=new FormData(target);
+    body.set("action",event.submitter.value);
+    pending=true;
+    form.setAttribute("aria-busy","true");
+    status.textContent="";
+    try {
+      const result=await fetch(target.getAttribute("action"),{method:"POST",body,redirect:"error",headers:{"X-Album-Reaction":"1"}});
+      if(!result.ok) throw Error();
+      const data=await result.json();
+      button.value=data.liked?"unstar":"star";
+      button.setAttribute("aria-pressed",String(data.liked));
+      button.setAttribute("aria-label",(data.liked?form.dataset.on:form.dataset.off)+" · "+data.stars);
+      button.querySelector("span").textContent=data.stars;
+      button.querySelector("path").setAttribute("fill",data.liked?"var(--caramel)":"none");
+      place.innerHTML=data.support;
+      byId("recipe-honors").innerHTML=data.honors;
+      const stats=document.querySelector("#actions .card-stats");
+      if(stats) stats.textContent=data.stars?data.stars+" Star"+(data.stars===1?"":"s"):"";
+      if(!data.liked || body.get("action")==="forget_place") hide();
+      if(data.feedback) cheer(data.feedback);
+    } catch {
+      status.textContent=form.dataset.failed;
+    } finally {
+      pending=false;
+      form.removeAttribute("aria-busy");
+    }
+  }
+  form.addEventListener("submit",react);
+  place.addEventListener("submit",react);
+  window.addEventListener("pagehide",hide);
+}

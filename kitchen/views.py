@@ -22,6 +22,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from jsonschema import ValidationError
 
 from . import (
+    cheers,
     community,
     covers,
     discovery,
@@ -723,7 +724,9 @@ def action(r, pk, v):
     a = r.POST.get("action")
     if a in ("publish", "note", "practice") and community.limited(f"contribute:{f.pk}", 30, 600):
         return HttpResponse(status=429)
-    if a in ("star", "propose", "note", "practice") and community.blocked(f, b.family):
+    if a in ("star", "star_with_place", "propose", "note", "practice") and community.blocked(
+        f, b.family
+    ):
         raise Http404
     if b.family == f:
         if a == "withdraw":
@@ -810,7 +813,7 @@ def action(r, pk, v):
             if code not in places.COUNTRIES or r.POST.get("aggregate") != "yes":
                 return HttpResponse(status=400)
             SupportOrigin.objects.update_or_create(book=b, family=f, defaults={"country": code})
-        return redirect(p.get_absolute_url() + "#star")
+        return cheers.respond(r, p, f)
     if a in ("share_note_place", "forget_note_place"):
         if not r.POST.get("id", "").isdecimal():
             raise Http404
@@ -823,12 +826,20 @@ def action(r, pk, v):
         note.share_origin = consent
         note.save(update_fields=["share_origin"])
         return redirect(p.get_absolute_url() + f"#letter-{note.pk}")
-    if a == "star" and b.family != f:
-        b.stars.add(f)
-        return redirect(p.get_absolute_url() + "#star")
+    if a in ("star", "star_with_place") and b.family != f:
+        code = r.POST.get("support_country", "") if a == "star_with_place" else ""
+        if a == "star_with_place" and (
+            code not in places.COUNTRIES or r.POST.get("aggregate") != "yes"
+        ):
+            return HttpResponse(status=400)
+        _, created = Book.stars.through.objects.get_or_create(book=b, family=f)
+        if code and created:
+            SupportOrigin.objects.create(book=b, family=f, country=code)
+        return cheers.respond(r, p, f, created=created)
     elif a == "unstar":
         b.stars.remove(f)
         SupportOrigin.objects.filter(book=b, family=f).delete()
+        return cheers.respond(r, p, f)
     elif a == "propose" and b.family == f and b.parent_id:
         if community.blocked(f, b.parent.book.family):
             raise Http404

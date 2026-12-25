@@ -280,3 +280,13 @@ Hide exclamation hint|Ocultar exclamación|Nascondi punto esclamativo|Masquer le
 Add exclamation mark|Añadir signos de exclamación|Aggiungi punto esclamativo|Ajouter un point d’exclamation|感嘆符を付ける|Adicionar exclamação|Ausrufezeichen einfügen|느낌표 넣기
 """)
 )
+
+READING.update(
+    labels("""
+Thanks for the love!|¡Gracias por el cariño!|Grazie per l’affetto!|Merci pour tout cet amour !|応援ありがとう！|Valeu pelo carinho!|Danke für deine Unterstützung!|응원 고마워요!
+Your like traveled about {} km!|¡Tu «me gusta» recorrió unos {} km!|Il tuo «mi piace» ha percorso circa {} km!|Ton « j’aime » a parcouru environ {} km !|あなたの「いいね」は約{}kmの旅をしたよ！|Sua curtida viajou cerca de {} km!|Dein Like ist rund {} km gereist!|좋아요가 약 {}km를 건너왔어요!
+One more fan of this family’s cooking!|¡Un fan más de la cocina de esta familia!|Un fan in più per la cucina di questa famiglia!|Un fan de plus pour la cuisine de cette famille !|この家の味に、また一人ファンが増えたよ！|Mais um fã da cozinha desta família!|Ein Fan mehr für diese Familienküche!|이 집 요리의 팬이 한 명 더 늘었어요!
+Like with location|Me gusta con mi región|Mi piace con la mia zona|Aimer avec ma région|地域を添えていいね|Curtir com minha região|Mit Region liken|지역과 함께 좋아요
+Could not confirm. Refresh and try again.|No se pudo confirmar. Actualiza e inténtalo de nuevo.|Conferma non riuscita. Ricarica e riprova.|Confirmation impossible. Actualisez et réessayez.|確認できませんでした。再読み込みしてお試しください。|Sem confirmação. Atualize e tente de novo.|Bestätigung fehlgeschlagen. Neu laden und erneut versuchen.|확인하지 못했어요. 새로고침 후 다시 시도해 주세요.
+""")
+)

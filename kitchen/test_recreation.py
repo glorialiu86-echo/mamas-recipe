@@ -118,3 +118,79 @@ class ReturnToKitchen(TestCase):
         n.hidden = True
         n.save(update_fields=["hidden"])
         check([])
+
+    def test_reaction_only_uses_this_like(self):
+        from . import places
+        from .cheers import POINTS, distance
+        from .models import SupportOrigin
+
+        self.assertTrue(POINTS.keys() <= places.COUNTRIES.keys())
+        self.assertTrue(
+            all(-90 <= lat <= 90 and -180 <= lon <= 180 for lat, lon in POINTS.values())
+        )
+        self.assertEqual(distance("FR", "CN"), 8000)
+        self.assertEqual(distance("US", "CN"), distance("CN", "US"))
+        for other in ("", "CN", "ZZ", "SS", "TW"):
+            self.assertIsNone(distance("CN", other))
+
+        def react(action, **kw):
+            return self.guest.post(
+                self.action,
+                dict(action=action, **kw),
+                HTTP_X_ALBUM_REACTION="1",
+                HTTP_ACCEPT_LANGUAGE="zh-CN",
+            )
+
+        # Even an approved French cooking letter cannot supply a new like's origin.
+        Note.objects.create(
+            page=self.p,
+            family=self.other.family,
+            result="TEST",
+            kind="success",
+            country="FR",
+            share_origin=True,
+        )
+        for kwargs in (dict(support_country="FR"), dict(aggregate="yes", support_country="XX")):
+            self.assertEqual(react("star_with_place", **kwargs).status_code, 400)
+        self.assertFalse(self.p.book.stars.exists())
+        self.assertEqual(
+            react("star", support_country="FR").json()["feedback"]["title"], "谢谢你的喜欢！"
+        )
+        self.assertIsNone(react("star").json()["feedback"])
+        self.assertFalse(SupportOrigin.objects.exists())
+        self.assertIsNone(react("unstar").json()["feedback"])
+        data = react("star_with_place", support_country="FR", aggregate="yes").json()
+        self.assertEqual(data["feedback"]["title"], "你的喜欢跨越了约8,000公里！")
+        self.assertEqual(data["stars"], 1)
+        self.assertEqual(SupportOrigin.objects.get().country, "FR")
+        self.assertIsNone(
+            react("star_with_place", support_country="CN", aggregate="yes").json()["feedback"]
+        )
+        self.assertEqual(SupportOrigin.objects.get().country, "FR")
+        self.assertFalse(react("unstar").json()["liked"])
+        self.assertFalse(SupportOrigin.objects.exists())
+        self.home.blocked.add(self.other.family)
+        self.assertEqual(
+            react("star_with_place", support_country="FR", aggregate="yes").status_code, 404
+        )
+        self.assertFalse(self.p.book.stars.exists())
+
+    def test_thanks_languages(self):
+        from django.utils.translation import override
+
+        from .cheers import thanks
+        from .locales import LANGUAGES
+
+        doc = dict(country="CN", relation="爸爸")
+        titles = set()
+        for lang, _ in LANGUAGES:
+            with override(lang):
+                feedback = thanks(doc, "FR")
+                self.assertNotIn("{}", feedback["title"])
+                titles.add(feedback["title"])
+                if lang.startswith("zh"):
+                    self.assertIn("爸爸要是知道了", feedback["detail"])
+                    self.assertNotIn(
+                        "妈妈", thanks(dict(country="CN", relation="邻居"), "CN")["detail"]
+                    )
+        self.assertEqual(len(titles), len(LANGUAGES))
