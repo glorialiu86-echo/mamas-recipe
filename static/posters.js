@@ -109,52 +109,49 @@
     // boundary only, so even a soft mask can never duplicate a face.
     const rise=lift?Math.min(80,Math.round(h*.115)):0;
     const scene=lift?152:82, top=scene-rise, quoteTop=top+h;
-    y=quoteTop+(photo?26:64);
-    if(info.show_role) { text(info.role,45,flare);y+=8; }
-    if(info.prefix) { text(info.prefix,53,flare);y+=8; }
-    text(info.quote,81,paper);
-    const quoteEnd=y+72;
-    // Give the dish and every confirmed detail the full width of the poster.
-    const facts=info.highlights;
-    const titleStart=rows.length;
-    y=quoteEnd-53;
-    text(info.title,90,token("hair"),886,88);
+    // The headline straddles the lower edge of the photograph. Fit by measured
+    // glyphs, keeping even a long dish name distinctly larger than the quote.
+    c.font=font(144);
+    const titleWidth=c.measureText(info.title).width;
+    const size=Math.max(94,Math.min(144,Math.floor(144*888/Math.max(1,titleWidth))));
+    y=quoteTop+(photo?-38:48);
+    text(info.title,size,token("hair"),890,95);
     const titleEnd=rows.length;
-    const sparks=[];
-    y+=29;
-    if(facts.length){
-      for(let i=0;i<facts.length;){
-        // Pack two short facts by their actual printed widths, not character count.
-        c.font=font(41,800);
-        const a=Math.ceil(c.measureText(facts[i]).width);
-        const b=i+1<facts.length ? Math.ceil(c.measureText(facts[i+1]).width) : Infinity;
-        const pair=a+b<=810;
-        const from=y;
-        const start=rows.length;
-        if(pair){
-          const gap=Math.min(160,905-a-b);
-          const left=(1080-a-b-gap)/2+26;
-          sparks.push([left-39,y+25],[left+a+gap-39,y+25]);
-          text(facts[i++],41,ink,a+1,left,800);
-          y=from;
-          text(facts[i++],41,ink,b+1,left+a+gap,800);
-        }else{
-          const left=Math.max(139,(1080-a)/2+26);
-          sparks.push([left-39,y+25]);
-          text(facts[i++],41,ink,855,left,800);
-        }
-        for(let k=start;k<rows.length;k++) rows[k].fact=true;
-        y+=16;
+    y+=12;
+    if(info.show_role) { text(info.role,40,flare,896,92,700);y+=8; }
+    if(info.prefix) { text(info.prefix,45,flare,896,92,750);y+=8; }
+    // Balance short quotes within their existing line count. Never change the words.
+    const quoteStart=rows.length, baseline=y;
+    const quote=width=>text(info.quote,62,paper,width,97,750);
+    quote(886);
+    const count=rows.length-quoteStart;
+    if(count>1 && count<=4 && !/[\r\n]/.test(info.quote)){
+      let width=886;
+      const ideal=Math.ceil(c.measureText(info.quote).width/count);
+      for(let trial=ideal;trial<886;trial+=24){
+        rows.length=quoteStart;y=baseline;quote(trial);
+        if(rows.length-quoteStart===count){width=trial;break;}
       }
+      rows.length=quoteStart;y=baseline;quote(width);
+      for(let k=quoteStart;k<rows.length;k++) rows[k].width=886;
     }
-    if(info.machine_highlights || (info.show_role && info.translated)) text(data.auto,29,rust,895,88,650);
-    if(info.honors) {y+=8;text(info.honors,36,rust,895,88,750);}
-    const foot=y+18;
-    const qrY=foot+3;
+    const quoteEnd=y+50;
+    const panelEnd=rows.length;
+    const bullets=[];
+    y=quoteEnd+40;
+    for(const line of info.highlights){
+      bullets.push(y+26);
+      text(line,43,ink,848,132,600);
+      y+=15;
+    }
+    if(info.machine_highlights || (info.show_role && info.translated)) text(data.auto,29,rust,895,88,600);
+    if(info.honors) {y+=8;text(info.honors,34,rust,895,88,650);}
+    const foot=y+4;
+    const qrY=foot+4;
     const signature=[info.family,info.location].filter(Boolean).join("  ·  ");
-    rows.push({line:signature,face:font(37,750),left:84,width:code?630:915,color:token("faint"),top:foot+214});
+    rows.push({line:signature,face:font(32,550),left:92,width:code?650:895,color:token("faint"),top:foot+162});
     canvas.width=1080;
-    canvas.height=Math.ceil(foot+277);
+    canvas.height=Math.ceil(foot+232);
     function box(x,top,width,height,r,fill,stroke){
       c.beginPath();
       if(c.roundRect) c.roundRect(x,top,width,height,r);else c.rect(x,top,width,height);
@@ -167,7 +164,7 @@
     for(let i=0;i<1080;i+=17)for(let j=0;j<scene+40;j+=17){
       c.beginPath();c.arc(i+(j%2)*8,j,2.6,0,Math.PI*2);c.fill();
     }
-    c.drawImage(logo,76,foot+29,520,125);
+    c.drawImage(logo,86,foot+33,310,75);
     function stick(x,top,size,angle){
       c.save();c.translate(x,top);c.rotate(angle);
       c.drawImage(star,-size/2,-size/2,size,size);c.restore();
@@ -194,54 +191,32 @@
       shadow.addColorStop(0,"rgba(65,35,28,0)");shadow.addColorStop(1,ink);
       box(48,quoteTop-Math.min(h*.075,55),984,Math.min(h*.075,55),0,shadow);
     }
-    function slash(x,top,length,tone){
-      c.save();c.translate(x,top);c.rotate(-.045);
-      c.beginPath();c.moveTo(-9,5);c.lineTo(length,0);c.lineTo(length-19,14);
-      c.lineTo(0,18);c.fillStyle=tone;c.fill();c.restore();
+    if(photo) stick(84,scene-11,87,-.24);
+    for(const cy of bullets){
+      c.beginPath();c.arc(102,cy,8,0,Math.PI*2);c.fillStyle=token("hair");c.fill();
     }
-    stick(79,scene-11,108,-.27);
-    stick(166,scene-41,53,.28);
-    stick(1001,scene-16,82,.22);
-    sparks.forEach(([x,top],i)=>stick(x,top,47,.24-i*.4));
     for(const [i,row] of rows.entries()){
-      c.save();c.font=row.face;c.fillStyle=row.color;c.textAlign="left";
-      if(i>=titleStart && i<titleEnd){
-        const size=Math.min(row.width,c.measureText(row.line).width);
-        c.translate((1080-size)/2,row.top+size*.021);c.rotate(-.042);c.transform(1,0,-.09,1,0,0);
-        c.lineJoin="round";
-        const length=Math.min(row.width,c.measureText(row.line).width);
-        if(i===titleEnd-1) slash(0,0,length+8,flare);
-        for(const [dy,width,tone] of [[7,23,ink],[0,20,paper]]){
+      c.save();c.font=row.face;c.fillStyle=row.color;
+      if(i<titleEnd){
+        c.translate(540,row.top);c.rotate(-.034);c.transform(1,0,-.07,1,0,0);
+        c.textAlign="center";c.lineJoin="round";
+        for(const [dy,width,tone] of [[7,24,ink],[0,18,paper]]){
           c.lineWidth=width;c.strokeStyle=tone;c.strokeText(row.line,0,dy,row.width);
         }
         c.fillText(row.line,0,0,row.width);
-        if(i===titleEnd-1 && length<row.width-95){
-          for(const side of [-1,1]){
-            c.save();c.translate(side===1?length+35:-35,-32);c.scale(side,1);
-            for(const a of [-.58,0,.58]){
-              c.save();c.rotate(a);slash(7,-9,a?52:83,token("hair"));c.restore();
-            }
-            c.restore();
-          }
-        }
+      }else if(i<panelEnd){
+        c.textAlign="center";c.fillText(row.line,540,row.top,row.width);
       }else{
-        if(row.fact){
-          // Underline a measured quantity; never infer one or edit the original wording.
-          const measure=row.line.match(/[0-9]+(?:[.:/][0-9]+)*(?:[%°℃℉]|[a-zA-Z]+|克|分钟|小时|遍|次)?/u);
-          if(measure && c.measureText(row.line).width<=row.width){
-            slash(row.left+c.measureText(row.line.slice(0,measure.index)).width,row.top-8,c.measureText(measure[0]).width+13,flare);
-          }
-        }
-        c.fillText(row.line,row.left,row.top,row.width);
+        c.textAlign="left";c.fillText(row.line,row.left,row.top,row.width);
       }
       c.restore();
     }
     if(code){
       const modules=code.naturalWidth/12;
-      const n=Math.max(1,Math.floor(260/modules))*modules;
+      const n=Math.max(1,Math.floor(210/modules))*modules;
       c.imageSmoothingEnabled=true;
       c.imageSmoothingQuality="high";
-      c.drawImage(code,Math.round(879-n/2),Math.round(qrY+130-n/2),n,n);
+      c.drawImage(code,Math.round(898-n/2),Math.round(qrY+101-n/2),n,n);
     }
     await verify();
     return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(),"image/png"));

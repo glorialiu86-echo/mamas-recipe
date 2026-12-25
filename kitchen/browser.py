@@ -1601,8 +1601,22 @@ class PosterQR(StaticLiveServerTestCase):
                         self.assertEqual(
                             info["prefix"], "My student says: " if mode == "thanks" else ""
                         )
+                        p.evaluate("""() => {
+                          window.typeSizes={};
+                          const proto=CanvasRenderingContext2D.prototype;
+                          const fill=proto.fillText;
+                          proto.fillText=function(value,...args){
+                            window.typeSizes[value]=Number(this.font.match(/([0-9]+)px/)[1]);
+                            return fill.call(this,value,...args);
+                          };
+                        }""")
                         p.tap("#save")
                         expect(p.locator("#poster")).to_be_visible(timeout=8000)
+                        sizes = p.evaluate("window.typeSizes")
+                        self.assertEqual(max(sizes.values()), sizes[info["title"]])
+                        self.assertGreater(sizes[info["title"]], sizes[quote])
+                        self.assertGreater(sizes[quote], sizes["抖开"])
+                        self.assertEqual(len({sizes[line] for line in info["highlights"]}), 1)
                         with p.expect_download() as dl:
                             p.tap("#download")
                         with Image.open(io.BytesIO(dl.value.path().read_bytes())) as image:
