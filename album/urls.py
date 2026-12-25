@@ -21,6 +21,7 @@ urlpatterns = [
     path(item + "request/", mail.invite, name="invite"),
     path("mine/", k.mine, name="mine"),
     path("family/<int:pk>/", k.shelf, name="family"),
+    path("spring/", TemplateView.as_view(template_name="spring.html")),
     path("start/", k.start),
     path("record/", k.edit),
     path("fork/<int:fork>/", k.edit),

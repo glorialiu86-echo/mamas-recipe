@@ -5,6 +5,7 @@ import secrets
 
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.core.cache import cache
+from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
 from .models import Book, Note, Page
@@ -49,6 +50,18 @@ class TwoKitchens(StaticLiveServerTestCase):
 
         a = household("recorder", "zh-CN", 390)
         b = household("guest", "en", 1200)
+        a.goto(base + "/spring/")
+        question = a.locator(".question blockquote:visible")
+        first = question.inner_text()
+        a.click(".draw")
+        expect(question).not_to_have_text(first)
+        a.click(".make-card")
+        with a.expect_download() as download:
+            a.click(".card-output a")
+        with Image.open(download.value.path()) as poster:
+            self.assertEqual(poster.format, "PNG")
+            self.assertEqual(poster.width, 1080)
+            poster.verify()
         a.goto(base + "/record/")
         # No real keys, model calls, personal data or recipe measurements.
         fake = {
@@ -121,6 +134,7 @@ class TwoKitchens(StaticLiveServerTestCase):
             "form:has(#id_pride) button[type=submit], form:has(#id_pride) button:not([type])"
         ).last.click()
         expect(a.locator("button[value=publish]")).to_be_visible()
+        expect(a.locator(".postcard")).to_have_count(0)
         url = a.url
         self.assertEqual(b.request.get(url).status, 404)
         a.check("input[name=consent]")
@@ -138,10 +152,17 @@ class TwoKitchens(StaticLiveServerTestCase):
         b.click("button[value=note]")
         expect(b.locator("body")).to_contain_text("TEST result")
         self.assertEqual(b.request.get(url + "export/").json()["recipe"]["pride"], pride)
+        expect(b.locator(".card-quote")).to_have_text(pride)
+        expect(b.locator(".card-stats")).to_contain_text("1 Star")
+        b.click(".make-card")
+        expect(b.locator(".card-output img")).to_be_visible()
         album_path = a.locator('a[href^="/family/"]').first.get_attribute("href")
         for page in [a, b]:
             for path in ["/", album_path, "/record/", url, "/about/"]:
                 page.goto(base + path if path.startswith("/") else path)
+                if path in (album_path, url):
+                    expect(page.locator(".honor a[href*='#letter-']")).to_be_visible()
+                    expect(page.locator(".card-stats")).to_contain_text("1 Star")
                 if path in ("/", album_path, url):
                     expect(page.locator("blockquote.pride")).to_have_text(pride)
                 self.assertTrue(

@@ -1,15 +1,5 @@
 const byId = id => document.getElementById(id);
 const local = (zh,en) => document.documentElement.lang.startsWith("zh") ? zh : en;
-document.querySelectorAll(".share").forEach(button => button.onclick = async () => {
-  const text = document.querySelector(".honor p")?.innerText || document.title;
-  try {
-    if (navigator.share) await navigator.share({text,url:location.href});
-    else {
-      await navigator.clipboard.writeText(text+" "+location.href);
-      button.textContent = local("链接已复制","Link copied");
-    }
-  } catch { button.textContent = local("可复制地址栏链接","Copy the address bar link"); }
-});
 if (byId("organize")) byId("organize").onclick = async function() {
   const status = byId("status");
   const key = byId("key").value.trim();

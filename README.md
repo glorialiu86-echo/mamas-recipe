@@ -2,7 +2,9 @@
 
 **Come for the recipes. Stay for the love.**
 
-我可能永远学不会妈妈的拿手菜。可只要有人记下来，世界另一头的一家人也能尝到我小时候的味道。
+**春节回家，采访一下妈妈。**「妈，我没玩手机，我在采访您！」举起手机当话筒，让家里大厨挑一道最想向世界炫耀的菜。不会做饭也能当个好记者。
+
+[春节首发文案与短片脚本](docs/spring-festival.md) · 本地启动后打开 /spring/ 换一句问题、制作邀请卡。家庭相册和已公开的菜谱也可以在浏览器里生成 PNG 分享卡，默认使用厨房插画。HTTPS 公网页面会在本地生成二维码。
 
 A noncommercial, self-hostable family cookbook. Each household keeps an album. Each dish credits the person who makes it. The recorder writes one line about what makes them proud. Ask before recording and again before sharing. Keep the cook’s words, even when measurements are unknown.
 

@@ -1,7 +1,10 @@
 {% extends 'base.html' %}{% load words static %}{% block main %}
 <article class="narrow journal">
 <small>FROM OUR FAMILY TO YOURS</small>
-<h1>{% if prev %}{% say "又问到了一点？" "Learned a little more?" %}{% else %}{% say "不会做饭，也能记下这一道菜。" "You don’t need to know how to cook." %}{% endif %}</h1>
+<h1>{% if prev %}{% say "又问到了一点？" "Learned a little more?" %}{% else %}{% say "春节回家，采访一下妈妈。" "Interview Mum this Lunar New Year." %}{% endif %}</h1>
+{% if not prev %}<p>{% say "「妈，我今天申请不洗碗，改当您的随身记者，行吗？」她要是说不行，碗还是得洗。采访可以接着玩。" "“Mum, can I be your personal reporter instead of doing the dishes?” She might still hand you the sponge. You can do the interview anyway." %}</p>
+<details class="guide"><summary>{% say "手机当话筒，先试一句" "Try a question with your phone as the mic" %}</summary>
+{% include 'questions.html' %}{% include 'guide.html' %}</details>{% endif %}
 {% if prev %}<p><a href="{{ prev.get_absolute_url }}">← {{ prev.doc.title }} · v{{ prev.number }}</a>　<a href="{{ prev.get_absolute_url }}export/">{% say "下载上一版" "Download previous version" %}</a></p>
 <p>{% say "继续上次的对话，或把旧版给自己的 AI。请它合并补充内容，再发一份完整记录。旧版仍会保留。" "Continue the conversation or give your AI the previous version. Ask for a complete updated document. Earlier versions stay intact." %}</p>{% endif %}
 <section class="paper prompt-card">
@@ -36,4 +39,6 @@
 <a href="?manual=1">{% say "需要自己动笔？手动编辑" "Prefer to edit by hand?" %}</a>
 {% endif %}
 <details><summary>{% say "开放工具与格式" "Open tools and formats" %}</summary><a href="{% static 'SKILL.md' %}" download>SKILL.md</a>　<a href="/schema.json">mama/1</a></details>
+<section class="after-dinner"><h3>{% say "今晚的彩蛋，念给大厨听。" "Tonight’s surprise for the cook." %}</h3>
+<p>{% say "把你最骄傲的那句话当面念出来。家人愿意公开，世界各地的人就能免费读到家乡的故事、照着做、点 Star，寄回他们的成品照。下次回家，带上这些回信。" "Read your line of pride aloud. With permission, families around the world can enjoy the story for free, cook along, leave Stars and send photos. Bring their letters home next time." %}</p></section>
 </article>{% endblock %}

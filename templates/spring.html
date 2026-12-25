@@ -1,0 +1,17 @@
+{% extends 'base.html' %}{% load words %}
+{% block title %}{% say "春节回家，采访一下妈妈" "Interview Mum this Lunar New Year" %} · Mama’s Recipe{% endblock %}
+{% block main %}
+{% include 'spring_hero.html' with special=True %}
+<div class="narrow">
+{% include 'questions.html' %}
+<h2>{% say "话筒给妈妈，掌声给全家。" "A microphone for Mum, applause for everyone." %}</h2>
+{% include 'guide.html' %}
+<a class="btn" href="{% if user.is_authenticated %}/record/{% else %}/start/{% endif %}">{% say "带上采访指令" "Take the prompts" %} →</a>
+</div>
+{% include 'spring_benefits.html' %}
+<section class="honor">
+<h2>{% say "约个朋友，各回各家炫个妈？" "Invite a friend to interview their family too." %}</h2>
+<p>{% say "今年过年，咱俩都当小记者。看看谁先把自家大厨逗笑！" "This New Year, we’re both kitchen reporters. Let’s see who gets the first laugh!" %}</p>
+{% include 'card_controls.html' with kind='spring' path='/spring/' %}
+</section>
+{% endblock %}

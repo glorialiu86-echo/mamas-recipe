@@ -91,9 +91,15 @@ def shelf(r, pk=None):
     )
     cooks = []
     stars = 0
+    published = books.filter(public=True, hidden=False)
     if family:
         cooks = sorted(set(shelf_pages.values_list("doc__cook", flat=True)) - {""})
-        stars = shelf_pages.aggregate(total=Sum("star_count"))["total"] or 0
+        stars = (
+            published.annotate(total_stars=Count("stars")).aggregate(total=Sum("total_stars"))[
+                "total"
+            ]
+            or 0
+        )
         if r.GET.get("cook"):
             shelf_pages = shelf_pages.filter(doc__cook=r.GET["cook"])
     else:
@@ -112,6 +118,13 @@ def shelf(r, pk=None):
             cards=cards,
             cooks=cooks,
             stars=stars,
+            has_public=bool(family and published.exists()),
+            latest_success=reports.select_related("page", "family")
+            .defer("photo")
+            .order_by("-id")
+            .first()
+            if family
+            else None,
             success=reports.count(),
             places=reports.exclude(country="").values_list("country", flat=True).distinct(),
         ),
@@ -128,6 +141,11 @@ def detail(r, pk, v=None, reply=None):
     owner = b.family == me(r)
     public = b.public and p.approved and not b.hidden
     translations.prepare(p, r)
+    successes = (
+        letters(p).filter(kind="success").exclude(family=b.family)
+        if public
+        else Note.objects.none()
+    )
     reply = reply or Reply()
     if owner:
         reply.fields["kind"].choices = reply.fields["kind"].choices[2:]
@@ -149,6 +167,12 @@ def detail(r, pk, v=None, reply=None):
             reply=reply,
             current=p == pages(r, b).last(),
             notes=letters(p) if public else [],
+            success=successes.count(),
+            places=successes.exclude(country="")
+            .order_by("country")
+            .values_list("country", flat=True)
+            .distinct(),
+            latest_success=successes.first(),
             starred=b.stars.filter(pk=me(r).pk).exists() if me(r) else False,
             proposals=Book.objects.filter(parent__book=b, public=True, hidden=False, proposed=True)
             if owner

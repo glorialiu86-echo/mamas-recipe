@@ -103,6 +103,9 @@ def run():
             for path in [
                 "/",
                 "/start/",
+                "/spring/",
+                "/static/postcard.js",
+                "/static/lantern.svg",
                 "/signup/",
                 "/login/",
                 "/about/",

@@ -2,7 +2,7 @@
 <html lang="{{ request.LANGUAGE_CODE }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Mama’s Recipe{% endblock %}</title>
 <link rel="icon" href="{% static 'bowl.svg' %}">
-<link rel="stylesheet" href="{% static 'album.css' %}"><script defer src="{% static 'album.js' %}"></script></head>
+<link rel="stylesheet" href="{% static 'album.css' %}"><script defer src="{% static 'album.js' %}"></script><script defer src="{% static 'postcard.js' %}"></script></head>
 <body><header><nav><a class="logo" href="/"><img src="{% static 'bowl.svg' %}" alt="">Mama’s Recipe</a>
 <a class="storylink" href="/about/">{% say "缘起" "Our story" %}</a>
 {% if user.is_authenticated %}<a href="/mine/">{% say "我家相册" "Our album" %}</a>{% if user.family %}{% mailbox_alert user.family as alert %}<a href="/inbox/" class="mail-link">{% say "信箱" "Inbox" %}{% if alert %}<span aria-label="{% say '有新信或申请' 'New mail or request' %}"> ●</span>{% endif %}</a>{% endif %}<form method="post" action="/logout/">{% csrf_token %}<button class="plain">{% say "退出" "Sign out" %}</button></form>
@@ -10,4 +10,4 @@
 <form method="post" action="/language/">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><select name="language" class="locale" aria-label="{% say '语言' 'Language' %}">{% for code,name in LANGUAGES %}<option value="{{ code }}" {% if request.LANGUAGE_CODE == code %}selected{% endif %}>{{ name }}</option>{% endfor %}</select><noscript><button>OK</button></noscript></form>
 <a class="btn" href="{% if user.is_authenticated %}/record/{% else %}/start/{% endif %}">{% say "＋ 记录一道菜" "＋ Record a dish" %}</a></nav></header>
 <main>{% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}{% block main %}{% endblock %}</main>
-<footer><em>From our family to yours.</em><a href="/about/">{% say "约定与隐私" "Privacy & terms" %}</a><a href="/about/#guide">{% say "记录小抄" "Interview guide" %}</a><a href="https://github.com/glorialiu86-echo/mamas-recipe">{% say "一起建设" "Contribute" %} ↗</a></footer></body></html>
+<footer><em>From our family to yours.</em><a href="/spring/">{% say "春节采访小抄" "Lunar New Year" %}</a><a href="/about/">{% say "约定与隐私" "Privacy & terms" %}</a><a href="/about/#guide">{% say "记录小抄" "Interview guide" %}</a><a href="https://github.com/glorialiu86-echo/mamas-recipe">{% say "一起建设" "Contribute" %} ↗</a></footer></body></html>

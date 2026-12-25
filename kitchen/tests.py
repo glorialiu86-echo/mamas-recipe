@@ -57,6 +57,22 @@ class Journey(TestCase):
         self.p.refresh_from_db()
         self.assertTrue(self.p.approved)
 
+    def test_postcard_visibility(self):
+        self.save()
+        home = self.home.get_absolute_url()
+        self.assertNotContains(self.client.get(home), 'class="postcard"')
+        self.publish()
+        self.assertContains(self.client.get(home), 'data-kind="family"')
+        self.assertContains(self.anon.get(self.url), 'data-qr=""')
+        with self.settings(ALLOWED_HOSTS=["mama.spectrumlab.tech"]):
+            for path in ["/spring/", home, self.url]:
+                response = self.anon.get(path, secure=True, HTTP_HOST="mama.spectrumlab.tech")
+                self.assertContains(response, 'data-qr="data:image/png;base64,')
+                self.assertContains(response, f'data-path="{path}"')
+        self.client.post(self.url + "action/", {"action": "withdraw"})
+        for path in [self.url, home]:
+            self.assertNotContains(self.client.get(path), 'class="postcard"')
+
     def test_permissions(self):
         self.save(image=sample_image(), permission="on", warm="on")
         for who in [self.guest, self.anon]:
@@ -134,6 +150,10 @@ class Journey(TestCase):
         self.assertEqual(Report.objects.count(), 1)
         self.guest.post(self.url + "action/", dict(action="remove", id=n.id))
         self.assertFalse(Note.objects.exists())
+        for path in [self.url, self.home.get_absolute_url()]:
+            response = self.anon.get(path)
+            self.assertEqual(response.context["success"], 0)
+            self.assertIsNone(response.context["latest_success"])
 
     def test_fork_proposal(self):
         self.save()

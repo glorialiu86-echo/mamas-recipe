@@ -286,3 +286,26 @@ nav select.locale {width:6.6em;margin:0;padding:5px 0;border:0;color:var(--rust)
 .private-body,.write-letter textarea{white-space:pre-wrap;font:19px/1.95 var(--serif);background:repeating-linear-gradient(transparent 0 calc(1.95em - 1px),var(--line) calc(1.95em - 1px) 1.95em)}
 .mail-link{position:relative}.mail-link span{position:absolute;top:-5px;right:-6px;color:var(--rust);font-size:8px}
 @media(max-width:580px){nav:has(.mail-link) .btn{margin:0 auto}nav:has(.mail-link){justify-content:center}}
+
+/* The kitchen reporter */
+.holiday small,.question small {color:var(--rust);font-weight:bold;letter-spacing:.06em}
+.holiday .heroart:after {background:url(lantern.svg) center/contain no-repeat;top:-36px;right:2%;height:110px;width:75px;transform:rotate(-4deg)}
+.spring-link {display:block;width:fit-content;margin:0 auto 26px;padding:12px 22px;background:#fae5c9;color:var(--rust);border-radius:5px;text-align:center}
+.dinner {margin:50px auto}
+.dinner>div {display:grid;grid-template-columns:repeat(3,1fr);gap:4%}
+.dinner article {border-top:1px dashed #cfa77f}
+.dinner h3,.honor h3 {color:var(--rust);font: bold 23px/1.5 var(--hand);margin:18px 0 6px}
+.dinner p {margin:8px 0;color:var(--faint)}
+.question {text-align:center;margin:24px auto;padding:26px;box-shadow:var(--shadow)}
+.question blockquote {font: 26px/1.6 var(--hand);margin:20px auto;text-wrap:balance}
+.honor:before,.honor:after {pointer-events:none}
+.card-actions {display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin:20px auto}
+.card-output img {display:block;width:min(100%,420px);margin:16px auto;box-shadow:var(--shadow)}
+.card-output small,.card-status {display:block;margin:10px auto;color:var(--faint);overflow-wrap:anywhere}
+.postcard [hidden],.question [hidden] {display:none}
+@media(max-width:815px){
+  .dinner>div {display:block}
+  .dinner article {padding-bottom:14px}
+  .question blockquote {font-size:22px}
+  .holiday .heroart:after {height:86px;width:58px;top:-22px}
+}

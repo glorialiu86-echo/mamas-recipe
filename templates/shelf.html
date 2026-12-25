@@ -4,9 +4,10 @@
   <section class="honor">
     <small>FAMILY ALBUM · {{ album.id|stringformat:"04d" }}</small>
     <h1>{{ album }}</h1>
-    <p><span>★ {{ stars }} Star{{ stars|pluralize }}</span> <span>{{ success }} {% say "次成功复现" "successful recreations" %}</span> <span>{{ places|length }} {% say "个国家或地区" "countries or territories" %}</span></p>
-    {% for c in places %}{{ c|country }}　{% endfor %}
-    <button type="button" class="plain share">{% say "分享家庭荣誉卡 ↗" "Share family card ↗" %}</button>
+    {% if has_public %}
+      {% include 'honors.html' %}
+      {% include 'card_controls.html' with kind='family' path=album.get_absolute_url %}
+    {% elif owner %}<p>{% say "今天的头条，先念给家里人听。愿意分享的时候，再把这一页翻给大家看。" "Read today’s headline at home first. Open the album to others whenever you’re ready." %}</p>{% endif %}
   </section>
   {% if cooks %}
     <div class="row cooks">
@@ -16,7 +17,7 @@
   {% endif %}
 {% else %}
   <h1 class="slogan" lang="en">Come for the recipes. <i>Stay for the love.</i></h1>
-  {% if cards %}
+  {% if cards %}<a class="spring-link" href="/spring/">{% say "春节回家，采访一下妈妈" "Interview Mum this Lunar New Year" %}　·　{% say "领一份采访小抄" "Interview prompts" %} →</a>
     {% if cards.number == 1 %}
       {% with p=cards.0 %}
         <section class="hero tribute">
@@ -41,20 +42,10 @@
       {% endwith %}
     {% endif %}
   {% else %}
-    <section class="hero cover">
-      <div>
-        <h2>{% say "妈妈，慢一点。" "Wait a bit, Mum." %}<br><i>{% say "我想把这道菜记下来。" "Let me write it down." %}</i></h2>
-        <p>{% say "我也许一直都学不会。可要是把你的手艺记下来，说不定哪天，世界另一头的一家人，也能尝到我小时候的味道。" "I may never make it quite like you do. But if I write down how you do it, a family halfway around the world might taste a little of my childhood." %}</p>
-        <a class="btn" href="{% if user.is_authenticated %}/record/{% else %}/start/{% endif %}">{% say "记下家人的拿手菜" "Save a family recipe" %}　→</a>
-        <a class="under" href="/about/#guide">{% say "不知道怎么问？" "What should I ask?" %}</a>
-      </div>
-      <div class="print heroart">
-        <img src="{% static 'kitchen.svg' %}" alt="">
-        <em>{% say "回家吃饭啦！" "Dinner’s ready!" %} ♡</em>
-      </div>
-    </section>
+    {% include 'spring_hero.html' %}
   {% endif %}
 {% endif %}
+{% if not album and not cards %}{% include 'spring_benefits.html' %}{% endif %}
 {% if album or cards|length != 1 or cards.number != 1 %}
   <div class="sectionhead">
     <h2>{% if album %}{% say "家里的拿手菜" "Family specialties" %}{% elif cards %}{% say "听听他们怎么夸家人" "What we love about our families" %}{% else %}{% say "翻开家庭相册" "From the albums" %}{% endif %}</h2>
@@ -86,4 +77,5 @@
     {% if cards.has_next %}<a href="?cook={{ request.GET.cook|urlencode }}&amp;page={{ cards.next_page_number }}">{% say "下一页" "Next" %} →</a>{% endif %}
   </div>
 {% endif %}
+{% if not album and cards and cards.number == 1 %}{% include 'spring_benefits.html' %}{% endif %}
 {% endblock %}

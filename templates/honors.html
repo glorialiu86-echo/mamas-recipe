@@ -1,0 +1,15 @@
+{% load words %}
+{% if latest_success %}
+<h3>{% if latest_success.country %}{% say "快看，" "Look! A family in " %}{{ latest_success.country|country }}{% say "的厨房也做出了这道菜！" " made it too!" %}{% else %}{% say "又一张餐桌，端上了家里的味道。" "Your dish made it to another table." %}{% endif %}</h3>
+<p><a href="{{ latest_success.page.get_absolute_url }}#letter-{{ latest_success.pk }}">{{ latest_success.page.doc.cook }} · {{ latest_success.page.doc.title }}　{% say "读读这家人的来信" "Read their letter" %} →</a></p>
+{% elif stars %}
+<h3>{% say "快叫大厨来看，有人给咱家点星了！" "Show the cook! Someone left a Star." %}</h3>
+{% elif owner %}
+<h3>{% say "先把这句夸奖，念给家里人听。" "Read your words of pride to the cook." %}</h3>
+{% else %}<h3>{% say "喜欢这家人的手艺？送颗星，或试做一次吧。" "Love this family’s cooking? Leave a Star or try it at home." %}</h3>{% endif %}
+{% if success or stars %}
+<p>{% if stars %}<span>★ {{ stars }} Star{{ stars|pluralize }}</span>{% endif %}
+{% if success %}<span>{{ success }} {% say "次成功复现" "successful recreations" %}</span>{% endif %}
+{% if places %}<span>{{ places|length }} {% say "个国家或地区" "countries or territories" %}</span>{% endif %}</p>
+{% endif %}
+{% if album %}<p>{% for c in places %}{{ c|country }}　{% endfor %}</p>{% endif %}
