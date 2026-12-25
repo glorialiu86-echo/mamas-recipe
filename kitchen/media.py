@@ -5,7 +5,8 @@ import io
 import json
 import shutil
 from datetime import timedelta
-from functools import lru_cache
+from functools import lru_cache, wraps
+from threading import Lock
 from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
@@ -93,6 +94,21 @@ def encode(image, part):
     raise ValidationError(t("请换一张较小的照片", "Choose a smaller photo"))
 
 
+# The small-host configuration uses one threaded worker. Only serialize
+# fallback pixel work, never database, storage or signed upload operations.
+_fallback_lock = Lock()
+
+
+def one_fallback_image(process):
+    @wraps(process)
+    def run(*args, **kwargs):
+        with _fallback_lock:
+            return process(*args, **kwargs)
+
+    return run
+
+
+@one_fallback_image
 def variants(data, warm=None):
     base = Image.open(io.BytesIO(data))
     result = {"base": encode(base, "base"), "thumb": encode(base, "thumb")}

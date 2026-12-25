@@ -8,6 +8,8 @@ RequiresMountsFor=/var/lib/mamas-recipe/db /var/lib/mamas-recipe/media
 WorkingDirectory=/srv/mamas-recipe
 User=mama-recipe
 Group=mama-recipe
+# Keep freed image buffers from accumulating across glibc worker arenas.
+Environment=MALLOC_ARENA_MAX=1 MALLOC_MMAP_THRESHOLD_=131072
 EnvironmentFile=/etc/mamas-recipe.env
 ExecStartPre=/srv/mamas-recipe/.venv/bin/python /srv/mamas-recipe/ops/preflight.py
 ExecStartPre=/srv/mamas-recipe/.venv/bin/python /srv/mamas-recipe/ops/mainland.py
