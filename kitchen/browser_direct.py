@@ -99,6 +99,12 @@ class SameOriginJourney(StaticLiveServerTestCase):
             self.assertEqual(guest.goto(a.url).status, 404)
             a.check("input[name=consent]")
             a.tap("button[value=publish]")
+            expect(a.locator(".party")).to_be_visible()
+            a.tap(".party .share")
+            expect(a.locator(".card-status input")).to_have_value(
+                a.locator(".party-close").evaluate("(el)=>el.href")
+            )
+            a.tap(".party-close")
             book = a.url
             a.click('a[href$="/memories/"]')
             a.click("button[value=preview]")
@@ -204,6 +210,7 @@ class CoverFlow(StaticLiveServerTestCase):
                 self.assertEqual(calls, ["worker"])
             page.check("[name=consent]")
             page.tap("[value=publish]")
+            page.tap(".party-close")
             guest = b.new_page()
             guest.route("**/seg/**", lambda route: calls.append("unexpected"))
             self.assertEqual(guest.request.get(mask).status, 404)

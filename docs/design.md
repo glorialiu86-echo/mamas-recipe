@@ -31,3 +31,9 @@
 - [OpenCV Zoo PPHumanSeg](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/human_segmentation_pphumanseg) 的 human_segmentation_pphumanseg_2023mar.onnx 原文件以 person.onnx 保存。[Apache 2.0](../static/seg/PPHumanSeg-LICENSE)。SHA-256 为 552d8a984054e59b5d773d24b9b12022b22046ceb2bbc4c9aaeaceb36a9ddf24。三张合成家庭样片上，量化版大面积漏检，选用标准版。每次选图只使用这一版。
 - [ONNX Runtime Web 1.22.0](https://github.com/microsoft/onnxruntime/tree/v1.22.0/js/web) 使用 npm 发布包 dist 目录内的 ort.wasm.min.js 和配套 ort-wasm-simd-threaded.mjs、wasm 文件。保留 [MIT 许可](../static/seg/ORT-LICENSE) 与 [第三方声明](../static/seg/ORT-ThirdPartyNotices.txt)。CPU 单线程，无 GPU 依赖。静态组件首载约 17.4 MB，压缩前计，生产配置缓存七天。更新这组文件时需同步更换版本路径，避免混用缓存。
 - 静态资源和模型由本站提供。无远程推理、模型账户、付费接口或家庭照片训练。合成样片只在本地验收，公开仓库不含家庭投稿或本地试跑数据。
+
+## First public recipe
+
+One celebration per family, after a successful public release. The primary action shares the public recipe URL. The secondary action opens the original family page. Never display invented popularity counts. Preserve the cook’s relationship to the recorder, or the exact cook credit if unspecified. Chinese headline lines break after 创立了, with 一个全球后援会！ kept together. Other locales define their own semantic lines and wrapping units. Keep the same type sizes for long names and respect reduced motion.
+
+Migration 0017 marks albums with evidence of past publication, including surviving public activity. A historical withdrawal that left no evidence cannot be distinguished from an unpublished draft. Future withdrawals retain the milestone.

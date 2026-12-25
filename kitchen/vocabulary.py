@@ -8,6 +8,7 @@ from django.utils.translation import override
 from django_countries import countries
 
 from .locales import LANGUAGES
+from .relationships import ROWS
 
 
 def normalize(text):
@@ -150,6 +151,15 @@ def split_tags(text):
     return list(dict.fromkeys(s.strip() for s in re.split(r"[,，;；、\n]", text) if s.strip()))
 
 
+# Expand the existing search groups without losing other spellings.
+for row in ROWS:
+    words = tuple(normalize(v) for v in row)
+    for i, group in enumerate(RELATIONS):
+        if words[0] in group or words[1] in group:
+            RELATIONS[i] = tuple(dict.fromkeys(group + words))
+            break
+    else:
+        RELATIONS.append(words)
 ROLE_NAMES = {name for group in RELATIONS for name in group}
 
 

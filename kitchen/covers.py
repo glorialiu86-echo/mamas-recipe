@@ -12,9 +12,8 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_safe
 
-from . import catalog, community, places, short_provider, translations
+from . import catalog, community, places, relationships, short_provider, translations
 from .models import CoverTranslation, CoverUsage, Page
-from .templatetags.words import say
 
 # One conservative reservation: <8192 input and <=640 output at ¥0.15/1.5 per million.
 RESERVE = 2300
@@ -55,41 +54,56 @@ def needed(p):
     )
 
 
+def role_key(page, target):
+    raw = page.doc.get("relation", "")
+    if (
+        not raw
+        or relationships.label(raw, target)
+        or translations.primary(page.doc["language"]) == target
+    ):
+        return ""
+    return hashlib.sha256(
+        json.dumps(["role-v1", page.doc["language"], target, raw]).encode()
+    ).hexdigest()
+
+
+def keys(page):
+    main = identity(page, page.target) if needed(page) else ""
+    role = role_key(page, page.target)
+    return main, role
+
+
 def prepare(cards, r):
-    keys = {}
+    requests = {}
     for page in cards:
         translations.prepare(page, r)
         d = page.doc
         if not (page.approved and page.book.public and not page.book.hidden):
             continue
         page.public_card = True
+        page.credit_role = d.get("relation") or d.get("cook")
+        page.role = relationships.label(page.credit_role, page.target)
         if translations.primary(d.get("language", "")) != page.target:
-            # Only exact, unambiguous kinship labels. Preserve personal credits.
-            roles = {
-                "妈妈": ("妈妈", "Mom"),
-                "爸爸": ("爸爸", "Dad"),
-                "奶奶": ("奶奶", "Grandma"),
-                "爷爷": ("爷爷", "Grandpa"),
-            }
-            credit = d.get("cook")
-            if credit in roles:
-                page.role = say(*roles[credit])
-            elif page.target != "zh" and credit in {"Mom", "Dad", "Grandma", "Grandpa"}:
-                page.role = say("", credit) or credit
             page.area = places.region(d.get("country"), d.get("region"), page.target)
-        if needed(page):
-            keys[page.pk] = identity(page, page.target)
-    cached = CoverTranslation.objects.in_bulk(keys.values())
+            if page.target in LANGS:
+                requests[page.pk] = keys(page)
+    cached = CoverTranslation.objects.in_bulk({k for pair in requests.values() for k in pair if k})
     for page in cards:
-        if page.pk not in keys:
-            continue
-        row = cached.get(keys[page.pk])
-        if row and row.ready:
-            page.machine = row.ready
-        elif settings.COVER_QUEUE and (
-            not row or (row.due and row.due <= timezone.now() + timedelta(minutes=2))
-        ):
-            page.request_cover = keys[page.pk]
+        main, role = requests.get(page.pk, ("", ""))
+        for key in (main, role):
+            if not key:
+                continue
+            row = cached.get(key)
+            if row and row.ready:
+                if key == main:
+                    page.machine = row.ready
+                else:
+                    page.role = row.ready["relation"]
+                    page.machine_role = True
+            elif settings.COVER_QUEUE and (
+                not row or (row.due and row.due <= timezone.now() + timedelta(minutes=2))
+            ):
+                page.request_cover = main + role
 
 
 @require_safe
@@ -107,36 +121,45 @@ def updates(r):
     now = timezone.now()
     for p in pages:
         translations.prepare(p, r)
-        if not needed(p):
+        main, role = keys(p)
+        if not (main or role):
             continue
-        key = identity(p, target)
-        row = CoverTranslation.objects.filter(pk=key).first()
-        if not row and settings.COVER_QUEUE:
-            row, _ = CoverTranslation.objects.get_or_create(
-                pk=key, defaults=dict(page=p, target=target, due=now)
-            )
-        if row and row.ready:
-            result[key] = row.ready
-        elif row and row.due and row.due <= now + timedelta(minutes=2):
-            result[key] = None
+        # Queue the caption first. The worker includes an uncached nickname in that call.
+        output = {}
+        for key in (main, role):
+            if not key:
+                continue
+            row = CoverTranslation.objects.filter(pk=key).first()
+            if not row and settings.COVER_QUEUE:
+                row, _ = CoverTranslation.objects.get_or_create(
+                    pk=key, defaults=dict(page=p, target=target, due=now)
+                )
+            if row and row.ready:
+                output.update(row.ready)
+            elif row and row.due and row.due <= now + timedelta(minutes=2):
+                output = None
+                break
+        if output is None or output:
+            result[main + role] = output
     return JsonResponse(result)
 
 
 def validated(raw, source):
     result = json.loads(raw, object_pairs_hook=translations.unique_languages)
-    if not isinstance(result, dict) or set(result) != {"pride", "title"}:
+    expected = {"pride", "title", "relation"}.intersection(source)
+    if not isinstance(result, dict) or set(result) != expected:
         raise ValueError
     for field, value in result.items():
         if (
             not isinstance(value, str)
             or not value.strip()
-            or len(value) > 800
+            or len(value) > (140 if field == "relation" else 800)
             or re.search(r"https?://|www\.|[\x00-\x08]", value, re.I)
             or translations.numbers(value) != translations.numbers(source[field])
         ):
             raise ValueError
-    result["title"].encode()
-    result["pride"].encode()
+    for text in result.values():
+        text.encode()
     if community.risk(result):
         raise ValueError
     return result
@@ -147,8 +170,10 @@ def public(row):
     if (
         p
         and row.target in LANGS
-        and row.target not in p.translations
-        and identity(p, row.target) == row.pk
+        and (
+            role_key(p, row.target) == row.pk
+            or (row.target not in p.translations and identity(p, row.target) == row.pk)
+        )
     ):
         return p
 
@@ -182,7 +207,14 @@ def claim():
     use = CoverUsage.objects.create(
         model=short_provider.MODEL, target=row.target, micro_yuan=RESERVE
     )
-    return row, use, payload(p, row.target)
+    role = role_key(p, row.target)
+    if row.pk == role:
+        data = dict(source=p.doc["language"], target=row.target, relation=p.doc["relation"])
+    else:
+        data = payload(p, row.target)
+        if role and not CoverTranslation.objects.filter(pk=role).exists():
+            data["relation"] = p.doc["relation"]
+    return row, use, data, role
 
 
 def run_one():
@@ -191,7 +223,7 @@ def run_one():
     item = claim()
     if not item:
         return False
-    row, use, data = item
+    row, use, data, role = item
     try:
         raw, i, o = short_provider.translate(data)
         if type(i) is not int or type(o) is not int or min(i, o) < 0:
@@ -212,6 +244,17 @@ def run_one():
                 current.delete()
             else:
                 if use.status == "ok":
+                    if "relation" in output and role != current.pk:
+                        text = output.pop("relation")
+                        if role_key(current.page, current.target) == role:
+                            CoverTranslation.objects.get_or_create(
+                                pk=role,
+                                defaults=dict(
+                                    page=current.page,
+                                    target=current.target,
+                                    ready={"relation": text},
+                                ),
+                            )
                     current.ready = output
                     current.due = None
                 else:

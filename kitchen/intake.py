@@ -245,7 +245,7 @@ def interview_fields():
     return {
         "title": t("菜名", "Dish"),
         "cook": t("家人署名", "Cook’s credit"),
-        "relation": t("亲属关系", "Relationship"),
+        "relation": t("与大厨的关系", "Relationship"),
         "festivals": t("节日", "Festivals"),
         "language": t("原话语言", "Original language"),
         "country": t("手艺来自", "Origin"),

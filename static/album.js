@@ -58,9 +58,10 @@ async function translatePride() {
           const answer = data[card.dataset.coverKey];
           if (answer === null && Date.now() < pending.get(card)) continue;
           pending.delete(card);
-          if (!answer) continue;
-          for (const [selector,key] of [[".pride","pride"],[".card-title","title"]]) {
+          if (!answer || !Object.keys(answer).length) continue;
+          for (const [selector,key] of [[".pride","pride"],[".card-title","title"],[".card-role","relation"]]) {
             const node = card.querySelector(selector);
+            if (!answer[key] || !node || node.querySelector(".paired")) continue;
             node.replaceChildren(pairedText(answer[key],targetLanguage,node.textContent,card.dataset.source));
           }
           badge(card);
@@ -571,5 +572,50 @@ if (document.querySelector("#recipe[data-kitchen]")) {
       const details=document.querySelector("#write>details");
       if (details) details.open=true;
     };
+  }
+}
+
+for (const field of document.querySelectorAll("input[data-roles]")) {
+  const pick = document.createElement("select");
+  pick.id = "cook-role";
+  const label = field.labels[0];
+  if (label) label.htmlFor = pick.id;
+  field.setAttribute("aria-label",field.dataset.custom);
+  const roles = JSON.parse(field.dataset.roles);
+  pick.add(new Option(field.dataset.blank,""));
+  for (const role of roles) pick.add(new Option(role,role));
+  pick.add(new Option(field.dataset.custom,"custom"));
+  field.before(pick);
+  let custom = field.value && !roles.includes(field.value) ? field.value : "";
+  pick.value = custom ? "custom" : field.value;
+  field.hidden = pick.value !== "custom";
+  pick.onchange = () => {
+    if (!field.hidden) custom = field.value;
+    field.hidden = pick.value !== "custom";
+    field.value = field.hidden ? pick.value : custom;
+    field.dispatchEvent(new Event("input",{bubbles:true}));
+    if (!field.hidden) field.focus();
+  };
+}
+const party = document.querySelector(".party");
+if (party) {
+  window.addEventListener("pageshow",e=>{if(e.persisted) location.replace(party.dataset.back);});
+  if (party.animate && matchMedia("(prefers-reduced-motion:no-preference)").matches) {
+    const reach = Math.min(innerWidth*.41,355);
+    for (let n=0;n<32;n++) {
+      const bit = document.createElement("i");
+      bit.className="party-flake";
+      bit.setAttribute("aria-hidden","true");
+      bit.style.background=["#cf4b32","#fa9858","#bc9a77","#41231c"][n%4];
+      party.append(bit);
+      const x = (n%2?1:-1)*reach*(.4+(n*17%19)/32);
+      const y = 55+n*29%117;
+      const move = bit.animate([
+        {transform:"translate(-50%,0)",opacity:0},
+        {transform:`translate(${x*.85}px,-${y}px) rotate(${n*39}deg)`,opacity:1,offset:.3},
+        {transform:`translate(${x}px,${130+y}px) rotate(${n*39+340}deg)`,opacity:0}
+      ],{duration:1250+n%5*160,delay:n%8*35,easing:"ease-out"});
+      move.onfinish=()=>bit.remove();
+    }
   }
 }

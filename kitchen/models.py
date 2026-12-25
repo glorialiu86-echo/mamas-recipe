@@ -4,6 +4,7 @@ from django.urls import reverse
 
 
 class Family(models.Model):
+    has_published = models.BooleanField(default=False, editable=False)
     manager = models.OneToOneField(User, on_delete=models.PROTECT)
     name = models.CharField(max_length=60)
     blocked = models.ManyToManyField(

@@ -51,6 +51,7 @@ urlpatterns = [
     path("r/<int:pk>/report/", k.report),
     path(item, k.detail, name="page"),
     path(item + "languages/", k.languages),
+    path(item + "celebrate/", k.celebrate, name="celebrate"),
     path(item + "action/", k.action),
     path(item + "picture/", k.picture),
     path(item + "original/", k.picture, {"original": True}),

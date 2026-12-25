@@ -198,3 +198,14 @@ Copy translation request|Copiar instrucción|Copia istruzioni|Copier la consigne
 Side by side|En paralelo|A confronto|Côte à côte|対訳|Lado a lado|Parallel lesen|나란히 보기
 """)
 )
+
+READING.update(
+    labels("""
+Who is the cook to you?|¿Quién cocina para ti?|Chi cucina per te?|Qui cuisine pour toi ?|作ってくれた人は？|Quem cozinha para você?|Wer kocht für dich?|누가 만들어 주셨나요?
+Choose or skip|Elegir u omitir|Scegli o salta|Choisir ou passer|選択・省略可|Escolha ou pule|Auswählen oder überspringen|선택 사항
+Custom name|Otro nombre|Altro nome|Autre nom|自由入力|Outro nome|Eigene Bezeichnung|직접 입력
+Show it off|¡A presumir!|Fallo vedere!|Partager ma fierté|自慢する|Mostrar ao mundo|Stolz teilen|자랑하기
+See our family’s fan club|Ver el club de mi familia|Il fan club di famiglia|Voir le fan-club familial|家族のファンクラブを見る|Ver o fã-clube da família|Zum Familienfanclub|우리 가족 팬클럽 보기
+View recipe|Ver receta|Vedi ricetta|Voir la recette|レシピを見る|Ver receita|Rezept ansehen|레시피 보기
+""")
+)

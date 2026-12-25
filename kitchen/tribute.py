@@ -21,6 +21,8 @@ RELATIONS = {
     "son": "我儿子说：|My son says: |Mi hijo dice: |Mio figlio dice: |Mon fils dit : |息子が言うには、|Meu filho diz: |Mein Sohn sagt: |우리 아들이 말했어요. ",
     "granddaughter": "我孙女说：|My granddaughter says: |Mi nieta dice: |Mia nipote dice: |Ma petite-fille dit : |孫娘が言うには、|Minha neta diz: |Meine Enkelin sagt: |우리 손녀가 말했어요. ",
     "grandson": "我孙子说：|My grandson says: |Mi nieto dice: |Mio nipote dice: |Mon petit-fils dit : |孫息子が言うには、|Meu neto diz: |Mein Enkel sagt: |우리 손자가 말했어요. ",
+    "neighbor": "我邻居说：|My neighbor says: |Mi vecino o vecina dice: |Chi abita accanto a me dice: |Mon voisin ou ma voisine dit : |お隣さんが言うには、|Quem mora ao lado diz: |Mein Nachbar oder meine Nachbarin sagt: |우리 이웃이 말했어요. ",
+    "friend": "我朋友说：|My friend says: |Un amigo o una amiga dice: |Un amico o un’amica dice: |Un·e ami·e dit : |友人が言うには、|Um amigo ou uma amiga diz: |Ein Freund oder eine Freundin sagt: |내 친구가 말했어요. ",
     "custom": "我{}说：|My {} says: |Mi {} dice: |{} dice: |{} dit : |{}が言うには、|{} diz: |{} sagt: |{}의 말이에요. ",
 }
 

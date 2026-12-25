@@ -407,3 +407,32 @@ nav .login-link {white-space:nowrap}
 #copy-recipe {font-size:15px;display:inline-flex;align-items:center;gap:6px}
 #copy-recipe[hidden] {display:none}
 #reader .row:empty {display:none}
+
+/* The first public recipe gets one curtain call. */
+.party-close {margin-left:auto;font:700 32px/42px var(--face);color:var(--cream);width:44px;text-align:center}
+.party {position:relative;isolation:isolate;text-align:center;display:grid;justify-items:center;align-content:center;min-height:78vh;min-height:78svh;margin:auto;padding-block:16px 28px}
+.hooray {position:relative;width:min(92%,420px,56vh);aspect-ratio:340/225}
+.hooray svg {width:100%;height:100%}
+.hooray .crew {position:absolute;bottom:0;left:19%;width:62%;background-position:50% 0;filter:drop-shadow(0 4px 0 #41231c33)}
+.party-star {position:absolute;right:9%;bottom:16%;width:14%;aspect-ratio:1;background:center/contain no-repeat url(spark.svg);transform:rotate(14deg)}
+.party-star.little {right:auto;left:19%;bottom:6%;width:9%;transform:rotate(-19deg)}
+.party h1 {position:relative;text-wrap:balance;margin:-.35em auto 1em;max-width:19em;font-size:clamp(24px,6.6vw,38px);line-height:1.28}
+.party h1 b {display:block;color:var(--flare);font:italic 1000 clamp(32px,8vw,56px)/1.15 var(--display);letter-spacing:-.05em;transform:rotate(-4deg);paint-order:stroke fill;-webkit-text-stroke:4px var(--ink);text-shadow:1px 4px var(--ink);margin-bottom:18px}
+.party:lang(zh) h1 {max-width:13em}
+.party:lang(zh) h1 b {font-size:clamp(52px,14vw,74px);-webkit-text-stroke-width:6px}
+.party .postcard {display:block;margin:0;width:min(100%,300px)}
+.party .share {min-height:56px;width:100%;font-size:20px;box-shadow:var(--lift)}
+.party .card-status:not(:empty) {display:block;margin-top:14px}
+.party .club {display:inline-block;padding:16px 4px;margin-top:5px;color:var(--ink)}
+.party-flake {position:absolute;z-index:-1;border-radius:2px;width:7px;height:14px;top:29%;left:50%;pointer-events:none;opacity:0}
+@media(prefers-reduced-motion:no-preference) {
+  .hooray .crew {animation:cheer .66s ease-out}
+  .party-star {animation:twinkle .8s ease-out 2}
+  @keyframes cheer {0% {opacity:0;transform:translateY(15%) scale(.72) rotate(-12deg)}60% {transform:translateY(-4%) rotate(4deg)}}
+  @keyframes twinkle {50% {scale:1.24;rotate:16deg}}
+}
+.party {grid-template-columns:minmax(0,1fr)}
+.party h1 {width:100%;min-width:0}
+.party .cheer-line {display:block;text-wrap:balance}
+.cheer-line>span {display:inline-block;max-width:100%;vertical-align:top;overflow-wrap:anywhere;word-break:normal}
+.cheer-line:lang(ko)>span {word-break:keep-all}

@@ -24,6 +24,7 @@ from jsonschema import ValidationError
 from . import community, covers, discovery, intake, mail, media, memories, protocol, translations
 from .forms import Recipe, Reply, Review, Signup, initial, tag_values, warm_print
 from .models import Book, Family, Note, Page, Tribute
+from .relationships import celebration
 from .templatetags.words import say as t
 
 
@@ -727,6 +728,9 @@ def action(r, pk, v):
                 p.save(update_fields=["approved"])
                 b.public = True
                 b.save(update_fields=["public"])
+                if Family.objects.filter(pk=f.pk, has_published=False).update(has_published=True):
+                    r.session["first_publication"] = p.pk
+                    return redirect("celebrate", pk=b.pk, v=p.number)
                 messages.success(r, t("已发布", "Published"))
             return redirect(p)
     if not b.public or not p.approved or b.hidden:
@@ -946,3 +950,20 @@ def languages(r, pk, v):
                 ),
             )
     return editor()
+
+
+@login_required
+@require_http_methods(["GET"])
+def celebrate(r, pk, v):
+    p = get(
+        Page.objects.select_related("book__family"),
+        book_id=pk,
+        number=v,
+        book__family__manager=r.user,
+    )
+    if r.session.get("first_publication") != p.pk:
+        return redirect(p)
+    del r.session["first_publication"]
+    if not p.approved or not p.book.public or p.book.hidden:
+        return redirect(p)
+    return render(r, "celebrate.html", dict(p=p, **celebration(p.doc)))
