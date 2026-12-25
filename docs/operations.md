@@ -40,7 +40,23 @@ Run restore on an authenticated offline package using a new path outside the bac
 
 Keep the package read-only. Transfer the recovered database and media tree to empty, separately capped locations under the app account. Use the recovered `media/` as PHOTO_ROOT, preserving the relative paths under it. Leave PHOTO_BUCKET empty. Start privately with matching code, no outbound traffic, fresh application secret and invalidated sessions. Reconcile withdrawals and deletions since the snapshot. An older snapshot can still contain a subsequently deleted story or photo. Test both public and private access before routing visitors. To change providers, copy only photos/ into an empty private bucket with the same keys, JPEG type and private no-store metadata. Re-export with read access and compare media hashes before switching. Never overwrite a live tree. Hold the old source read-only until acceptance. Full exports are for small deployments or moves. For large collections use incremental encrypted object backups, frequent consistent DB snapshots and restore drills. An offline monthly export by itself is insufficient.
 
-The local `python ops/smoke.py` rehearsal creates synthetic public and private records, tests corruption, links and destination reuse, then starts Gunicorn on a temporary Unix socket from the restored copy. It checks public recipe and export access, original and thumbnail privacy, access by the family manager, and that the backup still verifies afterward. This test does not exercise a remote bucket, off-site encryption or recovery of post-snapshot withdrawals.
+### Reducing repeated object reads
+
+When a trusted, complete earlier export of **the same installation** is local to the backup operator, keep it read-only. With the same write freeze and isolation as a full export, run:
+
+```sh
+python ops/portable.py export /protected/next-package --reuse /protected/new-package
+python ops/portable.py verify /protected/next-package
+python ops/portable.py restore /protected/next-package /protected/next-recovery
+```
+
+Each export snapshots the database again. It copies only currently claimed image parts. A reusable part must have the same immutable object path and recorded base digest. The tool verifies the earlier package, checks copied bytes against the verified part digest and verifies the resulting package. New objects and older rows without a recorded base digest come from the configured store. A damaged previous package stops reuse. Investigate the damage and use a full export to a fresh destination if the live source is intact. Never pass a working recovery directory as the previous package.
+
+The result is a standalone full copy, with no hard links or chain to retain. This reduces object requests and download traffic when prior media are already local. It still needs space for a full package, a full local read of the previous package and an in-memory index per file. It does not detect damage in skipped live objects. Include periodic full reads of the live store in the drill. Enforce retention separately on every old copy. Always check changes made **after** the snapshot before reopening.
+
+`python manage.py test kitchen.browser.DirectStorage` uses a local simulated bucket. In the two-cover case, the initial export read four image parts, adding another cover read four more, and withdrawing its public photo permission required no further object reads. The retained photo was available only to the owner after disk restore. Actual provider costs and off-site transfers are outside this test.
+
+The local `python ops/smoke.py` rehearsal creates synthetic public and private records, tests corruption, links and destination reuse, then starts Gunicorn on a temporary Unix socket from the restored copy. It checks public recipe and export access, original and thumbnail privacy, access by the family manager, and that the backup still verifies afterward. It also restores a subsequent export after deleting a story and a photo and withdrawing another image. It does not exercise a remote bucket, off-site encryption or changes after the last snapshot.
 
 ## Family mail
 
