@@ -2,10 +2,10 @@
 <article class="narrow journal">
 {% include "repair.html" %}
 <div class="interview-intro"><div>
-<h1>{% if prev %}{% say "又问到了一点？" "Learned a little more?" %}{% else %}{% say "春节，采访妈妈！" "Interview Mum this Lunar New Year!" %}{% endif %}</h1>
-{% if not prev %}<p>{% say "「妈，今天不洗碗，改当您的随身记者，行吗？」" "“Mum, can I be your reporter instead of doing the dishes?”" %}</p>{% endif %}
+<h1>{% if parent %}{% say "换我家来做！" "Our family’s version" %}{% elif branch %}{% say "一起改一改" "Adapt their suggestion" %}{% elif prev %}{% say "又问到了一点？" "Learned a little more?" %}{% else %}{% say "春节，采访妈妈！" "Interview Mum this Lunar New Year!" %}{% endif %}</h1>
+{% if parent or branch %}{% include "adapted.html" %}{% elif not prev %}<p>{% say "「妈，今天不洗碗，改当您的随身记者，行吗？」" "“Mum, can I be your reporter instead of doing the dishes?”" %}</p>{% endif %}
 </div><span class="youjiang" aria-hidden="true"></span></div>
-{% if not prev %}<details class="guide"><summary>{% say "第一句问什么？" "What should I ask first?" %}</summary>
+{% if not prev and not parent %}<details class="guide"><summary>{% say "第一句问什么？" "What should I ask first?" %}</summary>
 {% include 'questions.html' %}{% include 'guide.html' %}</details>{% endif %}
 {% if prev %}<p><a href="{{ prev.get_absolute_url }}">← {{ prev.doc.title }} · v{{ prev.number }}</a>　<a href="{{ prev.get_absolute_url }}export/">{% say "下载上一版" "Download previous version" %}</a></p>
 {% if previous_facts %}
@@ -26,7 +26,7 @@
 <button type="button" id="interview-copy" data-copy-prompt="interview-text">01　{% say "开始采访" "Start interview" %} {% include "icon.html" with name="copy" only %}</button>
 <details id="instructions"><summary>{% say "查看" "Read" %}</summary>
 <textarea id="interview-text" readonly rows="10" aria-label="Interview">{{ prompt }}</textarea></details>
-<p>{% say "复制到 AI 新对话，先问家人愿不愿意。" "Paste into a new AI chat. Ask your family first." %}</p>
+<p>{% if parent %}{% say "带上原做法，去新对话聊聊我家改了哪一步。" "Take the original method into a new chat. What did your family change?" %}{% else %}{% say "复制到 AI 新对话，先问家人愿不愿意。" "Paste into a new AI chat. Ask your family first." %}{% endif %}</p>
 {% if previous_facts %}</section></details><section class="paper prompt-card">{% else %}<hr>{% endif %}
 <button type="button" id="export-copy" data-copy-prompt="export-text">02　{% say "整理菜谱" "Organize recipe" %} {% include "icon.html" with name="copy" only %}</button>
 <details><summary>{% say "查看" "Read" %}</summary>
@@ -35,7 +35,8 @@
 </section>
 <section class="paper import-card">
 <h2>03　{% say "导入发布" "Import & publish" %}</h2>
-<form method="post" enctype="multipart/form-data" action="{% if not user.is_authenticated %}/start/{% elif b %}{{ request.path }}{% else %}/record/{% endif %}">{% csrf_token %}
+<form method="post" enctype="multipart/form-data" action="{% if not user.is_authenticated %}/start/{% elif b or parent %}{{ request.path }}{% else %}/record/{% endif %}">{% csrf_token %}
+{% if branch %}<input type="hidden" name="proposal" value="{{ source.pk }}">{% endif %}
 <label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea id="raw" autocorrect="off" spellcheck="false" autocapitalize="none" name="raw" rows="3" maxlength="500000" placeholder="{% say '不用删开头和结尾，也不用自己改格式。' 'No need to edit the formatting.' %}">{{ request.POST.raw }}</textarea></label>
 <p><label>{% say "或上传文档 · ≤ 500 KB" "Or choose its document (up to 500 KB)" %}<input type="file" name="document" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label></p>
 <button name="import">{% say "预览 →" "Preview →" %}</button></form>

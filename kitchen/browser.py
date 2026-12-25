@@ -1181,3 +1181,94 @@ class AcrossTables(StaticLiveServerTestCase):
                 browser.close()
         self.assertEqual(first.notes.filter(thanked_at__isnull=False).count(), 2)
         self.assertFalse(book.latest.notes.exists())
+
+
+class MobileAdaptation(StaticLiveServerTestCase):
+    def test_fork_with_interview(self):
+        from django.contrib.auth.models import User
+
+        from . import intake
+        from .models import Family
+
+        cache.clear()
+        first = Family.objects.create(
+            manager=User.objects.create_user("first"), name="测试一号家庭"
+        )
+        book = Book.objects.create(family=first, public=True)
+        source = intake.unpack(
+            json.dumps(
+                {
+                    "recipe": dict(
+                        title="测试小碗",
+                        cook="测试大厨",
+                        country="CN",
+                        region="测试省",
+                        language="zh",
+                        ingredients=[dict(name="测试材料", amount="一点儿", unit="")],
+                        steps=["演示动作"],
+                        cues="未知",
+                        conditions="未知",
+                    )
+                }
+            )
+        )
+        source["pride"] = "SOURCE PRIDE"
+        page = Page.objects.create(book=book, number=1, doc=source, approved=True)
+        for engine in ("chromium", "webkit"):
+            user = User.objects.create_user(engine)
+            other = Family.objects.create(manager=user, name="测试二号家庭")
+            self.client.force_login(user)
+            with sync_playwright() as pw:
+                browser = getattr(pw, engine).launch()
+                p = browser.new_page(
+                    is_mobile=True,
+                    has_touch=True,
+                    locale="zh-CN",
+                    viewport={"width": 360, "height": 780},
+                )
+                p.context.add_cookies(
+                    [
+                        dict(
+                            name="sessionid",
+                            value=self.client.cookies["sessionid"].value,
+                            url=self.live_server_url,
+                        )
+                    ]
+                )
+                p.set_default_timeout(4500)
+                p.goto(self.live_server_url + page.get_absolute_url())
+                p.click('a[href^="/fork/"]')
+                expect(p.locator("#interview-copy")).to_be_visible()
+                expect(p.locator("#id_ingredients")).to_have_count(0)
+                self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                prompt = p.locator("#interview-text").input_value()
+                self.assertIn("演示动作", prompt)
+                self.assertNotIn("SOURCE PRIDE", prompt)
+                self.assertNotIn("测试大厨", prompt)
+                p.fill("#raw", '{"recipe":{"title":"测试"')
+                p.click("button[name=import]")
+                expect(p.locator('[data-copy-prompt="repair-text"]')).to_be_visible()
+                p.fill(
+                    "#raw",
+                    json.dumps(
+                        {"recipe": {**source, "cook": "另一位大厨", "steps": ["测试动作二"]}}
+                    ),
+                )
+                p.click("button[name=import]")
+                expect(p.locator(".revision")).to_contain_text("测试动作二")
+                expect(p.locator("#id_pride")).to_have_value("")
+                p.fill("#id_pride", "测试亲笔")
+                p.click("#save button")
+                expect(p.locator(".credit a")).to_have_attribute(
+                    "href", self.live_server_url + page.get_absolute_url()
+                )
+                expect(p.locator("button[value=publish]")).to_be_visible()
+                p.check("input[name=consent]")
+                p.click("button[value=publish]")
+                p.click("button[value=propose]")
+                expect(p.locator(".notice.success")).to_contain_text("第 1 版")
+                browser.close()
+            draft = other.books.get()
+            self.assertEqual(draft.parent, page)
+            self.assertEqual(draft.latest.doc["pride"], "测试亲笔")
+            self.assertEqual(draft.proposal, draft.latest)

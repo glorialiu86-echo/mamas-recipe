@@ -66,7 +66,7 @@
 {% if b.public %}<form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}
 <button class="plain" name="action" value="withdraw">{% say "撤回所有配方版本（不改变单独公开的记忆）" "Withdraw recipes only · shared memories stay visible" %}</button>
 {% if public and b.parent %}<button name="action" value="propose">{% say "向原家庭提出改进" "Propose changes upstream" %}</button>{% endif %}</form>{% endif %}
-{% for branch in proposals %}<p>PR · <a href="{{ branch.get_absolute_url }}">{{ branch.family }}</a>　<a href="/r/{{ b.id }}/merge/{{ branch.id }}/">{% say "审阅并载入为私稿" "Review as draft" %}</a></p>{% endfor %}
+{% for branch in proposals %}<p><a href="{{ branch.proposal.get_absolute_url }}">{{ branch.family }} · v{{ branch.proposal.number }}</a>　<a href="/r/{{ b.id }}/merge/{{ branch.id }}/">{% say "审阅并载入为私稿" "Review as draft" %}</a></p>{% endfor %}
 {% endif %}
 {% if public %}
 {% if not owner and not blocked %}{% include 'invite.html' %}{% endif %}

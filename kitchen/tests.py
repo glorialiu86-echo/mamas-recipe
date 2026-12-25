@@ -193,6 +193,101 @@ class Journey(TestCase):
             self.assertEqual(response.context["success"], 0)
             self.assertIsNone(response.context["latest_success"])
 
+    def test_import_adaptation_and_pin_proposal(self):
+        from . import community
+
+        self.save(pride="ORIGINAL PRIDE", story="PRIVATE STORY", cook="ORIGINAL COOK")
+        self.publish()
+        url = f"/fork/{self.p.pk}/"
+        start = self.guest.get(url)
+        self.assertContains(start, 'id="interview-copy"')
+        self.assertContains(start, f'action="{url}"')
+        self.assertNotContains(start, 'id="id_ingredients"')
+        self.assertContains(self.guest.get(url + "?manual=1"), 'id="id_ingredients"')
+        self.assertIn("少许", start.context["prompt"])
+        for text in ["ORIGINAL PRIDE", "PRIVATE STORY", "ORIGINAL COOK", "测试省"]:
+            self.assertNotContains(start, text)
+        raw = json.dumps(
+            {
+                "recipe": {
+                    **self.p.doc,
+                    "title": "VERSION ONE",
+                    "cook": "OTHER COOK",
+                    "country": "IT",
+                    "region": "OTHER REGION",
+                    "language": "it",
+                    "pride": "AI PRIDE",
+                }
+            }
+        )
+        review = self.guest.post(url, {"raw": raw, "import": ""})
+        self.assertContains(review, "VERSION ONE")
+        self.assertNotContains(review, "AI PRIDE")
+        self.assertNotContains(review, "PRIVATE STORY")
+        token = review.context["token"]
+        self.guest.post("/record/", {"preview": token})
+        self.assertEqual(Book.objects.count(), 1)
+        self.guest.post(url, {"preview": token, "pride": "OTHER PRIDE"})
+        fork = Book.objects.last()
+        first = fork.latest
+        self.assertEqual(fork.parent, self.p)
+        self.assertFalse(first.approved)
+        self.assertEqual(first.credits[0]["cook"], "ORIGINAL COOK")
+        self.assertFalse(fork.memories.exists())
+        for action in ["publish", "propose"]:
+            self.guest.post(first.get_absolute_url() + "action/", dict(action=action, consent="on"))
+        self.guest.post(
+            fork.get_absolute_url() + "edit/", {**self.form, "title": "VERSION TWO", "base": 1}
+        )
+        second = fork.latest
+        self.guest.post(second.get_absolute_url() + "action/", dict(action="publish", consent="on"))
+        merge = self.p.book.get_absolute_url() + f"merge/{fork.pk}/"
+        check = self.client.get(merge)
+        self.assertContains(check, "VERSION ONE")
+        self.assertNotContains(check, "VERSION TWO")
+        self.assertNotContains(check, "OTHER PRIDE")
+        self.assertContains(check, "ORIGINAL COOK")
+        self.assertEqual(check.context["doc"]["country"], "CN")
+        self.assertEqual(check.context["doc"]["language"], "it")
+        self.assertContains(self.client.get(self.url), first.get_absolute_url())
+        self.guest.post(second.get_absolute_url() + "action/", dict(action="propose"))
+        stale = self.client.post(merge, {"preview": check.context["token"]})
+        self.assertEqual(stale.status_code, 409)
+        self.assertEqual(self.p.book.pages.count(), 1)
+        check = self.client.get(merge)
+        self.assertContains(check, "VERSION TWO")
+        community.take_down(second)
+        self.assertEqual(self.client.get(merge).status_code, 404)
+        self.assertEqual(
+            self.client.post(merge, {"preview": check.context["token"]}).status_code, 404
+        )
+        self.guest.post(first.get_absolute_url() + "action/", dict(action="propose"))
+        current = self.client.get(merge)
+        data = {"preview": current.context["token"]}
+        response = self.client.post(merge, data, HTTP_X_ALBUM_SAVE="preview")
+        draft = self.p.book.latest
+        self.assertEqual(response.json()["saved"], draft.get_absolute_url())
+        self.assertEqual(draft.merged, first)
+        self.assertFalse(draft.approved)
+        self.assertFalse(draft.doc["pride"])
+        self.assertEqual(draft.doc["cook"], "ORIGINAL COOK")
+        self.assertEqual(draft.doc["title"], "VERSION ONE")
+        self.assertEqual(self.client.get(merge).status_code, 404)
+        retry = self.client.post(merge, data, HTTP_X_ALBUM_SAVE="preview")
+        self.assertEqual(retry.json(), response.json())
+        self.assertEqual(self.p.book.pages.count(), 2)
+
+    def test_withdrawn_source_cannot_be_adapted_from_open_preview(self):
+        self.save()
+        self.publish()
+        url = f"/fork/{self.p.pk}/"
+        review = self.guest.post(url, {"raw": '{"recipe":{"title":"sample"}}', "import": ""})
+        self.client.post(self.url + "action/", dict(action="withdraw"))
+        self.assertEqual(
+            self.guest.post(url, {"preview": review.context["token"]}).status_code, 404
+        )
+        self.assertEqual(Book.objects.count(), 1)
+
     def test_fork_proposal(self):
         self.save()
         self.publish()

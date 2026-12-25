@@ -1,0 +1,2 @@
+{% load words %}
+<p class="credit">{% if parent %}{% say "手艺传自" "Adapted from" %}{% else %}{% say "改进来自" "Suggested by" %}{% endif %} · <a href="{{ source.get_absolute_url }}">{{ source.book.family }} / {{ source.doc.title }} · v{{ source.number }}</a></p>

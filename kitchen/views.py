@@ -288,9 +288,15 @@ def detail(r, pk, v=None, reply=None):
             blocked=community.blocked(me(r), b.family),
             **(milestones(b.family, p) if public else {}),
             starred=b.stars.filter(pk=me(r).pk).exists() if me(r) else False,
-            proposals=Book.objects.filter(
-                parent__book=b, public=True, hidden=False, proposed=True
-            ).exclude(family_id__in=community.ignored(me(r)))
+            proposals=Book.objects.select_related("proposal", "family")
+            .filter(
+                parent__book=b,
+                public=True,
+                hidden=False,
+                proposal__approved=True,
+                proposal__book_id=F("pk"),
+            )
+            .exclude(family_id__in=community.ignored(me(r)))
             if owner
             else [],
         ),
@@ -416,51 +422,140 @@ def saved_page(page, asynchronous):
     return redirect(page)
 
 
+def review_document(r, context, doc, base):
+    compare = context["prev"] or context["parent"]
+    if context["branch"]:
+        base = [base, context["source"].pk]
+    return render(
+        r,
+        "review.html",
+        {
+            **context,
+            "doc": doc,
+            "entries": memories.extract(doc.copy()),
+            "changes": intake.changes(compare.doc, doc) if compare else [],
+            "before_family": compare.book.family if compare else None,
+            "after_family": context["branch"].family if context["branch"] else me(r),
+            "gaps": intake.missing(doc),
+            "token": r.POST.get("preview") or intake.seal(r, doc, base),
+        },
+    )
+
+
+def save_fingerprint(r, submission, data):
+    # A retry must match all choices, including the recorder's own words.
+    return salted_hmac(
+        "private-save",
+        json.dumps(
+            [
+                submission.hex,
+                data["pride"],
+                data["warm"],
+                data["remove"],
+                r.POST.get("photo_key", ""),
+            ]
+        ),
+        algorithm="sha256",
+    ).hexdigest()
+
+
+def adaptation_receipt(r, family):
+    # A successful merge consumes the offer. A fork's source can also be
+    # withdrawn after saving. Return only the caller's already saved receipt.
+    try:
+        _, _, submission = intake.open_preview(r)
+    except (signing.BadSignature, ValueError, TypeError, KeyError):
+        return None
+    previous = Page.objects.filter(submission=submission, book__family=family).first()
+    if not previous:
+        return None
+    form = Review(r.POST)
+    if (
+        not r.FILES
+        and form.is_valid()
+        and previous.submitted_values == save_fingerprint(r, submission, form.cleaned_data)
+    ):
+        return saved_page(previous, True)
+    return JsonResponse({"existing": previous.get_absolute_url()}, status=409)
+
+
 @login_required
 @sensitive_post_parameters()
 def edit(r, pk=None, fork=None, proposal=None):
     family = me(r)
     if not family:
         raise Http404
+    asynchronous = r.headers.get("X-Album-Save") == "preview" and "preview" in r.POST
+    if asynchronous and (proposal or fork):
+        receipt = adaptation_receipt(r, family)
+        if receipt is not None:
+            return receipt
     b = get(Book, family=family, pk=pk) if pk else None
     prev = b.latest if b else None
     parent = (
         get(Page, pk=fork, approved=True, book__public=True, book__hidden=False) if fork else None
     )
     branch = (
-        get(Book, pk=proposal, parent__book=b, public=True, hidden=False, proposed=True)
+        get(
+            Book,
+            pk=proposal,
+            parent__book=b,
+            public=True,
+            hidden=False,
+            proposal__approved=True,
+            proposal__book_id=F("pk"),
+        )
         if proposal and b
         else None
     )
-    source = branch.pages.filter(approved=True).last() if branch else parent or prev
+    source = branch.proposal if branch else parent or prev
     data = initial(source.doc) if source else {"language": r.LANGUAGE_CODE}
     if parent:
-        data.update(cook="", story="", pride="")
+        data.update(cook="", language="", country="", region="", city="", no_region=False)
     if parent and community.blocked(family, parent.book.family):
         raise Http404
     if branch and community.blocked(family, branch.family):
         raise Http404
     if branch:
-        data.update(cook=prev.doc["cook"])
+        if r.method == "POST" and r.POST.get("proposal", str(source.pk)) != str(source.pk):
+            return HttpResponse(
+                t("建议已更新，请重新核对。", "Proposal changed. Review again."), status=409
+            )
+        # Adopt only the submitted method and its language. Preserve the
+        # recipient's credit and origin. Never copy album data or pride.
+        method = {k: source.doc[k] for k in (*intake.METHOD_FIELDS, "language")}
+        identity = {k: prev.doc[k] for k in ("cook", "country", "region", "city", "no_region")}
+        proposal_doc = dict(**method, **identity, pride="", story="")
+        data = initial(proposal_doc)
     data.update(pride="", story="")
     data.update(base=prev.number if prev else 0, warm=prev.warm if prev else True)
     context = dict(
         b=b, source=source, branch=branch, parent=parent, prev=prev, **intake.instructions(r)
     )
+    if parent:
+        intake.adaptation(parent.doc, context)
     if prev and not branch:
         context.update(intake.follow_up(prev.doc, context["prompt"]))
     base = data["base"]
     submission = None
     submitted_values = ""
-    asynchronous = r.headers.get("X-Album-Save") == "preview" and "preview" in r.POST
     form = Review(initial=data)
     context["form"] = form
-    if r.method == "GET" and "manual" not in r.GET and not (branch or parent):
+    if r.method == "GET" and "manual" not in r.GET:
+        if branch and "import" not in r.GET:
+            return review_document(r, context, proposal_doc, base)
         return render(r, "start.html", context)
     if r.method == "POST" and ("import" in r.POST or "preview" in r.POST):
         try:
             if "preview" in r.POST:
                 base, doc, submission = intake.open_preview(r)
+                if branch:
+                    if not isinstance(base, list) or base[1] != source.pk:
+                        return HttpResponse(
+                            t("建议已更新，请重新核对。", "Proposal changed. Review again."),
+                            status=409,
+                        )
+                    base = base[0]
                 form = Review(r.POST, r.FILES, initial=data)
             else:
                 doc = intake.unpack(intake.read_input(r))
@@ -478,30 +573,10 @@ def edit(r, pk=None, fork=None, proposal=None):
         if not form.is_valid():
             if asynchronous:
                 return JsonResponse({"error": next(iter(form.errors.values()))[0]}, status=400)
-            return render(
-                r,
-                "review.html",
-                {
-                    **context,
-                    "form": form,
-                    "doc": doc,
-                    "entries": memories.extract(doc.copy()),
-                    "changes": intake.changes(prev.doc, doc) if prev else [],
-                    "gaps": intake.missing(doc),
-                    "token": r.POST.get("preview") or intake.seal(r, doc, base),
-                },
-            )
+            return review_document(r, context, doc, base)
         d = form.cleaned_data
         doc["pride"] = d["pride"]
-        # Bind a retry to the choices actually saved, never to the recipe text
-        # alone. Two independently opened previews may be saved separately.
-        submitted_values = salted_hmac(
-            "private-save",
-            json.dumps(
-                [submission.hex, d["pride"], d["warm"], d["remove"], r.POST.get("photo_key", "")]
-            ),
-            algorithm="sha256",
-        ).hexdigest()
+        submitted_values = save_fingerprint(r, submission, d)
     else:
         form = Recipe(r.POST if r.method == "POST" else None, r.FILES, initial=data)
         if not form.is_valid():
@@ -524,6 +599,15 @@ def edit(r, pk=None, fork=None, proposal=None):
                 )
         if base != data["base"] or (b and base != b.pages.count()):
             return HttpResponse(t("版本已变更", "Version changed"), status=409)
+        if parent or branch:
+            # Recheck visibility and provenance in the write transaction.
+            current = get(Page, pk=source.pk, approved=True, book__public=True, book__hidden=False)
+            if community.blocked(family, current.book.family):
+                raise Http404
+            if branch and current.book.proposal_id != source.pk:
+                return HttpResponse(
+                    t("建议已更新，请重新核对。", "Proposal changed. Review again."), status=409
+                )
         try:
             new_photo = save_photo(family, d["image"], d["warm"]) if d["image"] else None
         except PhotoError as error:
@@ -554,8 +638,8 @@ def edit(r, pk=None, fork=None, proposal=None):
             merged=source if branch else None,
         )
         if branch:
-            branch.proposed = False
-            branch.save(update_fields=["proposed"])
+            branch.proposal = None
+            branch.save(update_fields=["proposal"])
     return saved_page(page, asynchronous)
 
 
@@ -576,8 +660,8 @@ def action(r, pk, v):
         if a == "withdraw":
             with transaction.atomic():
                 b.public = False
-                b.proposed = False
-                b.save(update_fields=["public", "proposed"])
+                b.proposal = None
+                b.save(update_fields=["public", "proposal"])
                 Tribute.objects.filter(page__book=b).update(enabled=False)
                 b.pages.update(approved=False)
                 for case in b.report_set.filter(kind="page", state__in=["held", "appealed"]):
@@ -645,8 +729,17 @@ def action(r, pk, v):
     elif a == "unstar":
         b.stars.remove(f)
     elif a == "propose" and b.family == f and b.parent_id:
-        b.proposed = True
-        b.save(update_fields=["proposed"])
+        if community.blocked(f, b.parent.book.family):
+            raise Http404
+        b.proposal = p
+        b.save(update_fields=["proposal"])
+        messages.success(
+            r,
+            t(
+                f"已把第 {p.number} 版的做法捎给原家庭。",
+                f"Version {p.number} shared with the original family.",
+            ),
+        )
     elif a == "note":
         form = Reply(r.POST, r.FILES)
         if not form.is_valid():

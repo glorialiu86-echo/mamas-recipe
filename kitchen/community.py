@@ -364,10 +364,12 @@ def take_down(obj):
         Tribute.objects.filter(page=obj).update(enabled=False)
         obj.approved = False
         obj.save(update_fields=["approved"])
+        if obj.book.proposal_id == obj.pk:
+            obj.book.proposal = None
+            obj.book.save(update_fields=["proposal"])
         if not obj.book.pages.filter(approved=True).exists():
             obj.book.public = False
-            obj.book.proposed = False
-            obj.book.save(update_fields=["public", "proposed"])
+            obj.book.save(update_fields=["public"])
         obj.correspondence_set.filter(state="pending").update(state="closed")
     elif isinstance(obj, Memory):
         obj.public = False
