@@ -7,14 +7,14 @@ from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Case, Count, F, OuterRef, Q, Subquery, Sum, Value, When
+from django.db.models import Count, F, OuterRef, Q, Subquery, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404 as get
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from jsonschema import ValidationError
 
-from . import intake, mail, memories, translations
+from . import discovery, intake, mail, memories, translations
 from .forms import Recipe, Reply, Review, Signup, initial, warm_print
 from .models import Book, Family, Note, Page, Portrait, Report
 from .templatetags.words import say as t
@@ -149,20 +149,19 @@ def shelf(r, pk=None):
     shelf_pages = (
         Page.objects.filter(id__in=page_ids)
         .select_related("book__family")
-        .annotate(star_count=Count("book__stars"), shared_cover=F("portrait__memory__public"))
+        .annotate(shared_cover=F("portrait__memory__public"))
         .order_by("-id")
     )
+    draw_token = ""
     cooks = []
     has_public = bool(family and public_books(family).exists())
     if family:
         cooks = sorted(set(shelf_pages.values_list("doc__cook", flat=True)) - {""})
         if r.GET.get("cook"):
             shelf_pages = shelf_pages.filter(doc__cook=r.GET["cook"])
+        cards = Paginator(shelf_pages, 18).get_page(r.GET.get("page"))
     else:
-        shelf_pages = shelf_pages.order_by(
-            Case(When(shared_cover=True, then=Value(0)), default=Value(1)), "-id"
-        )
-    cards = Paginator(shelf_pages, 18).get_page(r.GET.get("page"))
+        cards, draw_token = discovery.draw(r, shelf_pages)
     for page in cards:
         translations.prepare(page, r)
     return render(
@@ -172,6 +171,7 @@ def shelf(r, pk=None):
             album=family,
             owner=family and family == me(r),
             cards=cards,
+            draw_token=draw_token,
             cooks=cooks,
             has_public=has_public,
             **(milestones(family) if has_public else {}),

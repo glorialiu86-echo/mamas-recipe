@@ -8,6 +8,10 @@
 
 A noncommercial, self-hostable family cookbook. Each household keeps an album. Each dish credits the person who makes it. The recorder writes one line about what makes them proud. Ask before recording and again before sharing. Keep the cook’s words, even when measurements are unknown.
 
+## Finding a family dish
+
+The home page shuffles confirmed public recipes without replacement. Stars and past popularity have no influence. Useful notes, open questions, public photos and stories are alternative ways to add context. Repetition gives no extra credit. The first few spots include chances for new and less frequently shown dishes. The counter belongs to the dish across revisions, never to a visitor. Family albums keep their own ordering.
+
 ## Family memories
 
 每份菜谱都能单独存放回忆和多张照片。可以只讲一件小事，或继续用自己的 AI 整理口述。每条默认私藏，预览后逐条公开。单独分享的链接不随配方撤回。骄傲宣言由记录者亲自写，私稿可留空，公开前必填。详见[家庭记忆协议](docs/protocol.md#optional-memories)。
@@ -39,7 +43,7 @@ A family can request private correspondence from a public recipe. The other fami
 python -m playwright install chromium webkit
 python manage.py collectstatic --noinput
 python manage.py makemigrations --check --dry-run
-python manage.py test kitchen.tests kitchen.test_mail kitchen.browser
+python manage.py test kitchen.tests kitchen.test_mail kitchen.test_discovery kitchen.browser
 python ops/smoke.py
 ruff check album kitchen ops
 ```

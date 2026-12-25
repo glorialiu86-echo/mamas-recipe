@@ -36,3 +36,7 @@ The database and backups contain private letters in plaintext. Restrict operatio
 ## Upgrading family albums
 
 Back up the database before applying migration 0006. Stop old workers during migration. This data split has no automatic reverse migration. Legacy story text moves into private memories and the corresponding translation row leaves the recipe. When the previous translation rows cannot be unambiguously mapped they are omitted. Existing covers start private and require a separate approval for their new independent link. A household can review them in the album. Backups contain private photos, stories and correspondence.
+
+## Home page draws
+
+Migration 0007 starts the aggregate front placement counter at zero for all dishes. It records server placement on a fresh home GET, not actual reading, clicks or a visitor identifier. Only a random token and a list of dish IDs are needed for pagination. The order lives in the single worker’s separate bounded local cache for up to 30 minutes. A restart, expiry or eviction causes a fresh draw. Visibility is always rechecked. If moving to multiple workers, share this cache to keep pagination consistent.

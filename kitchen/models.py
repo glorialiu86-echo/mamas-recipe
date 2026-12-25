@@ -23,6 +23,7 @@ class Book(models.Model):
     hidden = models.BooleanField(default=False)
     stars = models.ManyToManyField(Family, blank=True, related_name="stars")
     proposed = models.BooleanField(default=False)
+    front_shows = models.PositiveBigIntegerField(default=0, editable=False)
 
     def get_absolute_url(self):
         return reverse("book", args=[self.pk])

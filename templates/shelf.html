@@ -28,19 +28,20 @@
   {% for p in cards %}
     {% include 'pride.html' %}
   {% empty %}
+      {% if cards.paginator.count and not album %}<div class="empty"><a href="/">{% say "这一页的分享已收回，换一页看看" "These entries are no longer public. See another album." %} →</a></div>{% else %}
       <div class="empty">
         <img src="{% static 'bowl.svg' %}" alt="">
         <h3>{% say "这一页，留给家人的第一张合照。" "A space for the first family photo." %}</h3>
         <p>{% say "不用摆盘。拍下家人把菜端上桌的那一刻，就很好。" "No styling needed. Catch the moment someone brings the dish to the table." %}</p>
         <a href="{% if user.is_authenticated %}/record/{% else %}/start/{% endif %}">{% say "先私藏一页 →" "Save a private page →" %}</a>
-      </div>
+      </div>{% endif %}
     {% endfor %}
   </div>
 {% if cards.has_other_pages %}
   <div class="row turnpage">
-    {% if cards.has_previous %}<a href="?cook={{ request.GET.cook|urlencode }}&amp;page={{ cards.previous_page_number }}">← {% say "上一页" "Previous" %}</a>{% endif %}
+    {% if cards.has_previous %}<a href="?{% if album %}cook={{ request.GET.cook|urlencode }}{% else %}draw={{ draw_token }}{% endif %}&amp;page={{ cards.previous_page_number }}">← {% say "上一页" "Previous" %}</a>{% endif %}
     {{ cards.number }} / {{ cards.paginator.num_pages }}
-    {% if cards.has_next %}<a href="?cook={{ request.GET.cook|urlencode }}&amp;page={{ cards.next_page_number }}">{% say "下一页" "Next" %} →</a>{% endif %}
+    {% if cards.has_next %}<a href="?{% if album %}cook={{ request.GET.cook|urlencode }}{% else %}draw={{ draw_token }}{% endif %}&amp;page={{ cards.next_page_number }}">{% say "下一页" "Next" %} →</a>{% endif %}
   </div>
 {% endif %}
 {% if not album and cards.number == 1 %}{% include 'spring_benefits.html' %}{% endif %}
