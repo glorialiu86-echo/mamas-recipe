@@ -2904,6 +2904,13 @@ class MobileSearch(StaticLiveServerTestCase):
                 approved=True,
                 doc={**doc, "title": f"TEST {i}", "region": "广东", "festivals": []},
             )
+        for country, region in [("IQ", ""), ("US", "US-WV")]:
+            Page.objects.create(
+                book=Book.objects.create(family=family, public=True),
+                number=1,
+                approved=True,
+                doc={**doc, "country": country, "region": region, "ingredients": [], "festivals": []},
+            )
         with sync_playwright() as pw:
             for engine, lang in [(pw.chromium, "zh-CN"), (pw.webkit, "es-MX")]:
                 browser = engine.launch()
@@ -2937,6 +2944,17 @@ class MobileSearch(StaticLiveServerTestCase):
                 p.click(".tag-links a[href*=festival]")
                 expect(p.locator(".snapshot")).to_have_count(1)
                 expect(p.locator("input[name=festival]")).to_have_value("春节")
+                p.fill("input[name=festival]", "")
+                p.fill("input[name=country]", "Iran")
+                p.click(".refine button")
+                expect(p.locator(".snapshots .empty")).to_be_visible()
+                p.fill("input[name=country]", "USA")
+                p.fill("input[name=region]", "Virginia")
+                p.click(".dice")
+                expect(p.locator(".snapshots .empty")).to_be_visible()
+                p.fill("input[name=region]", "West Virginia")
+                p.click(".refine button")
+                expect(p.locator(".snapshot")).to_have_count(1)
                 browser.close()
 
 
