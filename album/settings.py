@@ -168,3 +168,8 @@ def cover_asset_headers(headers, path, url):
 
 WHITENOISE_ADD_HEADERS_FUNCTION = cover_asset_headers
 WHITENOISE_MIMETYPES = {".wasm": "application/wasm", ".mjs": "text/javascript"}
+
+# Enable on the web process only when a separate, funded worker is available.
+COVER_QUEUE = os.getenv("MAMA_COVER_QUEUE") == "1" and "test" not in sys.argv
+COVER_DAILY_FEN = int(os.getenv("MAMA_COVER_DAILY_FEN", "0"))
+COVER_RPM = int(os.getenv("MAMA_COVER_RPM", "12"))

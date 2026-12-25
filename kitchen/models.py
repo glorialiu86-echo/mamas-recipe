@@ -228,3 +228,22 @@ class SearchTag(models.Model):
 
     class Meta:
         indexes = [models.Index(fields=["kind", "value", "page"], name="catalog_value")]
+
+
+class CoverTranslation(models.Model):
+    # Content identity is shared by identical versions, not by mutable book id.
+    fingerprint = models.CharField(max_length=64, primary_key=True)
+    page = models.ForeignKey(Page, on_delete=models.SET_NULL, null=True)
+    target = models.CharField(max_length=3)
+    ready = models.JSONField(default=dict)
+    due = models.DateTimeField(db_index=True, null=True)
+
+
+class CoverUsage(models.Model):
+    started = models.DateTimeField(auto_now_add=True, db_index=True)
+    model = models.CharField(max_length=40)
+    target = models.CharField(max_length=3)
+    status = models.CharField(max_length=20, default="reserved")
+    input_tokens = models.PositiveIntegerField(default=0)
+    output_tokens = models.PositiveIntegerField(default=0)
+    micro_yuan = models.PositiveIntegerField()

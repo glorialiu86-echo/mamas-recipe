@@ -1,14 +1,19 @@
 {% load words %}
-<div id="reader" class="reading-tools{% if not letter %} narrow{% endif %}" data-target="{{ p.target }}"{% if not letter %} data-source="{{ d.language }}" data-prepared="{{ p.localized|yesno:'yes,no' }}"{% endif %}
+<div id="reader" class="reading-tools{% if not letter %} narrow{% endif %}" data-target="{{ p.reader_target|default:p.target }}" data-chosen="{{ p.chosen|yesno:'yes,no' }}"{% if not letter %} data-source="{{ d.language }}" data-prepared="{{ p.localized|yesno:'yes,no' }}"{% endif %}
  data-device="{% say '设备机翻 · 请对照原文' 'On-device translation · check the original' %}"
  data-family="{% say '家人核对过的译文' 'Translation reviewed by the family' %}"
  data-personal="{% say '你的临时译文 · 请对照原文' 'Your temporary translation · check the original' %}"
  data-error="{% say '没有匹配这份原文。请让 AI 核对行数、数字和单位，再贴回完整回复。' 'Ask your AI to check the lines, numbers and units, then paste the complete reply again.' %}"
  data-download="{% say '下载设备语言包并翻译' 'Download language pack and translate' %}">
+{% if not letter %}
+<div class="row"><button type="button" data-copy-prompt="full-request" hidden id="copy-recipe">{% include "icon.html" with name="translate" only %} {% say "复制翻译指令" "Copy translation request" %} · {{ p.reader_target|language_name }}</button>
+{% for code in p.translations %}{% if code != p.target %}<a href="?read={{ code|urlencode }}">{{ code|language_name }}</a>{% endif %}{% endfor %}</div>
+<details><summary>{% say "查看" "Read" %}</summary><textarea readonly id="full-request" rows="7" aria-label="{% say '翻译指令' 'Translation request' %}"></textarea></details>
+{% endif %}
 <div class="row"><small id="translation" role="status"></small>
 <button type="button" id="original" class="plain" hidden data-switch="{% say '查看译文' 'Show translation' %}">{% say "原文" "Original" %}{% if not letter %} · {{ d.language|language_name }}{% endif %}</button></div>
 <details id="reader-tools" hidden>
-<summary>{% if letter %}{% say "翻译来信" "Translate letter" %}{% else %}{% say "用自己的 AI 翻译" "Translate with your own AI" %}{% endif %} · {{ p.target|language_name }}</summary>
+<summary>{% if letter %}{% say "翻译来信" "Translate letter" %}{% else %}{% say "对照阅读" "Side by side" %}{% endif %} · {{ p.reader_target|default:p.target|language_name }}</summary>
 <p>{% if letter %}{% say "只复制这封公开来信的正文。贴回的译文仅在本页显示。" "Copy only this public letter. The translation stays in this tab." %}{% else %}{% say "复制到新对话。仅含公开菜谱文字和宣言。贴回的译文只在本页显示，刷新后消失。" "Copy into a new chat. Only public recipe text and the family quote are included. Your translation disappears on reload." %}{% endif %}</p>
 <details><summary>{% say "先看看要复制的内容" "Preview the text" %}</summary>
 <textarea readonly aria-label="{% say '翻译指令' 'Translation request' %}" id="reader-prompt" rows="6" dir="auto"></textarea></details>

@@ -5,7 +5,7 @@
 <div class="row trail"><a href="{{ b.family.get_absolute_url }}">← {{ b.family }}</a>
 {% for version in versions %}<a href="{{ version.get_absolute_url }}">v{{ version.number }}{% if not version.approved or not b.public %} · {% say "私藏" "private" %}{% endif %}</a>{% endfor %}
 {% if owner %}<a href="/r/{{ b.id }}/edit/">{% say "更新" "Update from a document" %}</a>{% endif %}</div>
-<section class="family-story" id="story">
+<section class="family-story{% if p.localized and not p.chosen %} original-only{% endif %}" id="story">
 {% if show_photo %}<a class="moment full-photo" href="{{ p.get_absolute_url }}picture/"><img {% if 'mask' in p.portrait.sizes %}data-cut="{{ p.get_absolute_url }}picture/?mask=1{% if public %}&amp;shared=1{% endif %}" {% endif %}fetchpriority="high" src="{{ p.get_absolute_url }}picture/" alt="{{ d.cook }} · {{ d.title }}">{% endif %}
 {% if d.pride %}<blockquote dir="auto" class="pride">{% line p d.pride %}</blockquote>{% endif %}
 {% if show_photo %}</a>{% endif %}

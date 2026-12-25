@@ -69,7 +69,7 @@ Browser tests use throwaway households and simulated AI replies. The smoke test 
 - [Deployment and recovery](docs/operations.md)
 - [MIT license for software](LICENSE). Family content stays outside the repository. Never commit photos, notes, secrets or production data.
 
-The editor supports Chinese and English. Core browsing labels also support Spanish, Italian, French, Japanese, Portuguese, German and Korean. Other labels fall back to English. Public pages prefer a family-reviewed translation in the visitor’s language, then use an installed browser translator if available. Otherwise they show the original. Families choose languages and copy a prompt to their own chat. Paste the reply or upload its text file and review each line. Translation submissions include English unless the original is English. Other languages are optional. No provider credentials or direct model requests are involved.
+The editor supports Chinese and English. Core browsing labels also support Spanish, Italian, French, Japanese, Portuguese, German and Korean. Other labels fall back to English. Public cards use reviewed translations first, then [a capped background worker for titles and family quotes](docs/cover-translation.md). Recipes and memories open in the original language. A copy button prepares a request for the reader’s own chat. Families choose languages and copy a prompt to their own chat. Paste the reply or upload its text file and review each line. Translation submissions include English unless the original is English. Other languages are optional. Readers and families never enter credentials.
 
 [Explore family dishes](/docs/search.md) at `/search/`. SQLite with FTS5 is required.
 

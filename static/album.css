@@ -401,3 +401,9 @@ nav .login-link {white-space:nowrap}
   .dice:hover svg {transform:rotate(25deg)}
   .dice svg {transition:transform .18s}
 }
+.snapshot .paired>.source {display:none}
+.original-only .snapshot .paired>.source {display:inline;font:inherit;color:inherit}
+#reader .row {flex-wrap:wrap;gap:8px}
+#copy-recipe {font-size:15px;display:inline-flex;align-items:center;gap:6px}
+#copy-recipe[hidden] {display:none}
+#reader .row:empty {display:none}

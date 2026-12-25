@@ -1,5 +1,5 @@
 {% load words %}{% say "未确认" "Unconfirmed" as gap %}
-<section id="recipe"{% if public %} data-kitchen{% endif %}>
+<section id="recipe"{% if p.localized and not p.chosen %} class="original-only"{% endif %}{% if public %} data-kitchen{% endif %}>
 {% if d.unknown %}<h3>{% say "还要问家人的事" "Open questions" %}</h3><p>{% line p d.unknown %}</p>{% endif %}
 {% if d.ingredients %}<h2>{% say "食材" "Ingredients" %}</h2>
 {% for item in d.ingredients %}<div class="ingredient"><span id="item-{{ forloop.counter }}">{% line p item.name %}</span><strong translate="no">{{ item.amount|default:gap }} {{ item.unit }}</strong></div>{% endfor %}{% endif %}
