@@ -172,6 +172,66 @@ class GuestPreview(TestCase):
         self.assertFalse(Page.objects.exists())
         self.assertFalse(Memory.objects.exists())
 
+    def test_preview_tabs_are_independent_and_single_use(self):
+        path = "/start/keep/"
+
+        def preview(title):
+            raw = json.dumps({"recipe": {"title": title, "language": "zh"}})
+            return self.client.post("/start/", dict(raw=raw)).context["token"]
+
+        first = preview("FIRST_DISH")
+        second = preview("SECOND_DISH")
+        third = preview("SECOND_DISH")
+        self.assertNotEqual(second, third)
+        self.assertNotIn("SECOND_DISH", str(dict(self.client.session)))
+        review = self.client.post(path, dict(self.entry, guest_token=first))
+        self.assertEqual(review.context["doc"]["title"], "FIRST_DISH")
+        family = Family.objects.get()
+        entry = dict(enter="continue", album=str(family.pk))
+        self.assertRedirects(self.client.post(path, dict(entry, guest_token=first)), "/start/")
+        for token in (third, second):
+            self.assertEqual(self.client.get(path).json(), {"album": family.pk, "name": "Home"})
+            payload = dict(entry, guest_token=token)
+            self.assertRedirects(self.client.post(path, {**payload, "album": "0"}), "/start/")
+            review = self.client.post(path, payload)
+            self.assertEqual(review.context["doc"]["title"], "SECOND_DISH")
+            self.assertRedirects(self.client.post(path, payload), "/start/")
+        self.assertFalse(self.client.get(path).json())
+        self.assertNotIn("guest_preview", self.client.session)
+        self.assertFalse(Page.objects.exists())
+
+    def test_new_preview_does_not_extend_an_older_one(self):
+        first = self.client.post("/start/", dict(raw=self.raw)).context["token"]
+        now = time.time()
+        with patch("time.time", return_value=now + 900):
+            second = self.client.post("/start/", dict(raw=self.raw)).context["token"]
+        with patch("time.time", return_value=now + 1802):
+            path = "/start/keep/"
+            self.assertRedirects(
+                self.client.post(path, dict(self.entry, guest_token=first)), "/start/"
+            )
+            self.assertContains(
+                self.client.post(path, dict(self.entry, guest_token=second)), "团圆汤"
+            )
+            self.assertNotIn("guest_preview", self.client.session)
+
+    def test_upgrade_then_logout_clears_remaining_previews(self):
+        first = self.client.post("/start/", dict(raw=self.raw)).context["token"]
+        session = self.client.session
+        session["guest_preview"] = next(iter(session["guest_preview"]))
+        session.save()
+        second = self.client.post("/start/", dict(raw=self.raw)).context["token"]
+        path = "/start/keep/"
+        self.assertContains(self.client.post(path, dict(self.entry, guest_token=first)), "团圆汤")
+        album = Family.objects.get()
+        self.assertEqual(self.client.get(path).json()["album"], album.pk)
+        self.client.post("/logout/")
+        self.client.force_login(album.manager)
+        self.assertFalse(self.client.get(path).json())
+        entry = dict(guest_token=second, enter="continue", album=str(album.pk))
+        self.assertRedirects(self.client.post(path, entry), "/start/")
+        self.assertFalse(Page.objects.exists())
+
     def test_expiry_and_binding(self):
         self.assertEqual(
             Client(enforce_csrf_checks=True).post("/start/", {"raw": self.raw}).status_code, 403

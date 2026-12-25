@@ -1830,7 +1830,8 @@ class GuestInterview(StaticLiveServerTestCase):
         password = secrets.token_urlsafe(24)
         user = User.objects.create_user("reader", password=password)
         home = Family.objects.create(name="TEST ALBUM", manager=user)
-        raw = (Path(__file__).parent / "fixtures/chatgpt-draft.txt").read_text()
+        fixtures = Path(__file__).parent / "fixtures"
+        raw = (fixtures / "chatgpt-draft.txt").read_text()
         with sync_playwright() as pw:
             for engine in (pw.webkit, pw.chromium):
                 with self.subTest(engine=engine.name), engine.launch() as browser:
@@ -1846,6 +1847,14 @@ class GuestInterview(StaticLiveServerTestCase):
                     p.fill("#raw", raw)
                     p.tap("button[name=import]")
                     expect(p.locator("#keep")).to_contain_text("半小时")
+                    second = ctx.new_page()
+                    second.goto(self.live_server_url + "/start/")
+                    second.set_input_files(
+                        "input[name=document]", str(fixtures / "gemini-draft.txt")
+                    )
+                    second.tap("button[name=import]")
+                    expect(second.locator("h1")).to_have_text("厨房记忆")
+                    p.bring_to_front()
                     p.tap("details:has(button[value=login]) summary")
                     p.fill("#login_password", "unsent-password")
                     if engine.name == "webkit":
@@ -1875,7 +1884,22 @@ class GuestInterview(StaticLiveServerTestCase):
                     p.fill("#id_pride", "我家的！")
                     p.tap("#save > button")
                     p.wait_for_url("**/r/**")
-        self.assertEqual(home.books.count(), 2)
+                    second.bring_to_front()
+                    second.tap('nav a[href="#keep"]')
+                    expect(second.locator("#guest-continue")).to_contain_text("TEST ALBUM")
+                    second.tap("#guest-continue button")
+                    expect(second.locator("#id_pride")).to_have_value("")
+                    expect(second.locator("h1")).to_have_text("厨房记忆")
+                    second.tap("#save > button")
+                    second.wait_for_url("**/r/**")
+        self.assertEqual(home.books.count(), 4)
+        for title in ("团圆汤", "厨房记忆"):
+            pages = Page.objects.filter(book__family=home, doc__title=title)
+            self.assertEqual(pages.count(), 2)
+            for page in pages:
+                self.assertEqual(page.book.memories.count(), int(title == "团圆汤"))
+                self.assertFalse(page.book.memories.filter(public=True).exists())
+                self.assertEqual(page.doc["pride"], "我家的！" if title == "团圆汤" else "")
         self.assertFalse(home.books.filter(public=True).exists())
 
     def test_guest_chat(self):
