@@ -494,7 +494,7 @@ function languagePicker(field) {
 if (byId("id_language")) languagePicker(byId("id_language"));
 // Keep both inputs on this page until the recorder chooses one. Do not
 // persist family material or send the other source as part of the preview.
-const intakeForm = document.querySelector(".import-card form");
+const intakeForm = byId("import-source")?.form;
 if (intakeForm) {
   const raw = intakeForm.elements.raw, upload = intakeForm.elements.document;
   const choice = byId("import-choice"), source = byId("import-source"), note = byId("import-note");
@@ -608,7 +608,7 @@ if (manualCopy) {
 }
 const coachReturn = byId("coach-return");
 coachReturn?.addEventListener("click", event => {
-  const raw = document.querySelector("#write .practice-import textarea[name=raw]");
+  const raw = document.querySelector("#write .practice-import textarea[name=raw]:not([hidden])");
   if (!raw || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
   // Keep any unsent letter, file selection and translation in this tab.

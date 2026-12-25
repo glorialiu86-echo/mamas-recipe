@@ -1,0 +1,9 @@
+{% load words %}
+<p id="import-choice" hidden><label>{% if private_album %}{% say "私藏哪一份？" "Which one should we save privately?" %}{% else %}{% say "预览哪一份？" "Which one should we preview?" %}{% endif %}
+<select id="import-source"><option value="">—</option>
+<option value="text">{% say "粘贴的回复" "Pasted reply" %}</option>
+<option value="file">{% say "选中的文件" "Selected file" %}</option></select></label></p>
+<p id="import-note" role="alert" hidden
+ data-choice="{% say '请粘贴一份回复，或选择一个文件，二选一。' 'Paste one reply or choose one file, but not both.' %}"
+ data-size="{% say '这份记录超过了 500 KB。请只带回最后的文字草稿，照片可以单独添加。' 'This exceeds 500 KB. Bring back only the final text draft. Add photos separately.' %}"
+ data-offline="{% if private_album %}{% say '还没联网。请留在这页，联网后再点私藏。' 'You’re offline. Stay on this page and save privately when connected.' %}{% else %}{% say '还没联网。请留在这页，联网后再点预览。' 'You’re offline. Stay on this page and preview again when connected.' %}{% endif %}"></p>

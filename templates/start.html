@@ -39,14 +39,7 @@
 {% if branch %}<input type="hidden" name="proposal" value="{{ source.pk }}">{% endif %}
 <label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea id="raw" autocorrect="off" spellcheck="false" autocapitalize="none" name="raw" rows="3" maxlength="{{ max_bytes|stringformat:'d' }}" placeholder="{% say '不用删开头和结尾，也不用自己改格式。' 'No need to edit the formatting.' %}">{{ request.POST.raw }}</textarea></label>
 <p><label>{% say "或上传文档 · ≤ 500 KB" "Or choose its document (up to 500 KB)" %}<input type="file" name="document" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label></p>
-<p id="import-choice" hidden><label>{% say "预览哪一份？" "Which one should we preview?" %}
-<select id="import-source"><option value="">—</option>
-<option value="text">{% say "粘贴的回复" "Pasted reply" %}</option>
-<option value="file">{% say "选中的文件" "Selected file" %}</option></select></label></p>
-<p id="import-note" role="alert" hidden
- data-choice="{% say '请粘贴一份回复，或选择一个文件，二选一。' 'Paste one reply or choose one file, but not both.' %}"
- data-size="{% say '这份记录超过了 500 KB。请只带回最后的文字草稿，照片可以单独添加。' 'This exceeds 500 KB. Bring back only the final text draft. Add photos separately.' %}"
- data-offline="{% say '还没联网。请留在这页，联网后再点预览。' 'You’re offline. Stay on this page and preview again when connected.' %}"></p>
+{% include "import_source.html" %}
 <button name="import">{% say "预览 →" "Preview →" %}</button></form>
 {% if not user.is_authenticated %}<p><a href="/signup/">{% say "创建家庭相册" "Create a family album" %}</a>　<a href="/login/?next=/record/">{% say "登录" "Sign in" %}</a></p>
 {% endif %}

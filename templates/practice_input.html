@@ -3,7 +3,8 @@
 {% if reply.import_error %}<p role="alert">{{ reply.import_error }}</p>
 <button type="button" data-copy-prompt="repair-text">{% say "复制修正指令" "Copy correction request" %}</button>
 <details><summary>{% say "查看指令" "View prompt" %}</summary><textarea readonly id="repair-text">{{ reply.repair }}</textarea></details>{% endif %}
-<p><label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea name="raw" rows="3" maxlength="500000" autocomplete="off" spellcheck="false" dir="auto"></textarea></label></p>
+<p><label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea name="raw" rows="3" maxlength="500000" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" dir="auto"></textarea></label></p>
 <p><label>{% say "或上传文件" "Or upload a file" %}<input type="file" name="document" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label></p>
+{% include "import_source.html" %}
 <button name="action" value="practice">{% say "预览" "Preview" %}</button>
 </form>
