@@ -1890,6 +1890,89 @@ class PosterQR(StaticLiveServerTestCase):
 
 
 class MobilePractice(StaticLiveServerTestCase):
+    def test_gemini_spanish_reply_after_signup(self):
+        from pathlib import Path
+
+        from django.contrib.auth.models import User
+
+        from .models import Family
+
+        cache.clear()
+        home = Family.objects.create(manager=User.objects.create_user("cook"), name="TEST")
+        book = Book.objects.create(pk=17, family=home, public=True)
+        doc = dict(
+            title="拌黄瓜",
+            cook="外婆",
+            language="zh",
+            country="CN",
+            region="浙江",
+            pride="TEST",
+            steps=[],
+            ingredients=[
+                dict(name="黄瓜", amount="", unit=""),
+                dict(name="盐", amount="", unit="", original="两根手指捏一撮"),
+            ],
+        )
+        first = Page.objects.create(book=book, approved=True, number=1, doc=doc)
+        latest = Page.objects.create(
+            book=book,
+            approved=True,
+            number=2,
+            doc={**doc, "ingredients": list(reversed(doc["ingredients"]))},
+        )
+        text = (Path(__file__).parent / "fixtures/gemini-practice-es.txt").read_text()
+        with sync_playwright() as tool, tool.chromium.launch() as browser:
+            p = browser.new_page(
+                locale="es", is_mobile=True, has_touch=True, viewport={"width": 320, "height": 780}
+            )
+            p.set_default_timeout(5000)
+            p.context.grant_permissions(["clipboard-read", "clipboard-write"])
+            url = self.live_server_url + first.get_absolute_url()
+            p.goto(url)
+            p.tap("#coach")
+            expect(p.locator("#coach")).to_contain_text("Copiad")
+            coach = p.evaluate("navigator.clipboard.readText()")
+            self.assertIn(url + "?write=1#write", coach)
+            self.assertIn("Español (es)", coach)
+            p.tap("#write a[href^='/signup/']")
+            secret = secrets.token_urlsafe(24)
+            for name, value in dict(
+                username="reader", family="TEST familia", password1=secret, password2=secret
+            ).items():
+                p.fill("#id_" + name, value)
+            p.select_option("#id_country", "ES")
+            p.check("#id_authority")
+            p.tap("form:has(#id_family) button")
+            expect(p).to_have_url(url + "?write=1#write")
+            p.tap(".practice-import > summary")
+            p.tap('[data-copy-prompt="practice-prompt"]')
+            expect(p.locator('[data-copy-prompt="practice-prompt"]')).to_contain_text("Copiad")
+            self.assertIn("Español (es)", p.evaluate("navigator.clipboard.readText()"))
+            p.goto(self.live_server_url + latest.get_absolute_url() + "?write=1#write")
+            p.tap(".practice-import > summary")
+            p.fill(".practice-import textarea[name=raw]", text)
+            p.tap("[value=practice]")
+            expect(p.locator("#practice-return")).to_contain_text("Ver con la versión original")
+            self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+            p.tap("#practice-return")
+            expect(p.locator("#id_result")).to_have_value("Me quedó crujiente.")
+            expect(p.locator("#id_diff-0-confirm")).not_to_be_checked()
+            expect(p.locator("#id_diff-0-action")).to_have_value("swap")
+            expect(p.locator(".adjustment summary").first).to_contain_text("黄瓜")
+            p.check("#id_diff-0-confirm")
+            p.select_option("#id_kind", "attempt")
+            expect(p.locator("#write .optional-place")).to_contain_text("¡Me salió!")
+            expect(p.locator("#write")).to_contain_text("No incluyas direcciones")
+            p.tap("[value=note]")
+            expect(p.locator(".practice-diff").first).to_contain_text("calabacín")
+            self.assertTrue(p.url.startswith(url + "#letter-"))
+        note = Note.objects.get()
+        self.assertEqual(note.page, first)
+        self.assertEqual(note.practice["items"], json.loads(text)["items"])
+        self.assertFalse(note.share_origin)
+        first.refresh_from_db()
+        self.assertEqual(first.doc, doc)
+
     def test_import_or_manual_on_original_revision(self):
         from django.contrib.auth.models import User
 
@@ -1920,7 +2003,16 @@ class MobilePractice(StaticLiveServerTestCase):
                 unknown="未知",
             ),
         )
-        Page.objects.create(book=book, number=2, approved=True, doc={**page.doc, "title": "新版"})
+        latest = Page.objects.create(
+            book=book,
+            number=2,
+            approved=True,
+            doc={
+                **page.doc,
+                "title": "新版",
+                "ingredients": list(reversed(page.doc["ingredients"])),
+            },
+        )
         guest = Family.objects.create(manager=User.objects.create_user("other"), name="试做家庭")
         self.client.force_login(guest.manager)
         with sync_playwright() as pw:
@@ -1960,8 +2052,26 @@ class MobilePractice(StaticLiveServerTestCase):
                                 dict(action="amount", ref=4, amount="150", unit="克"),
                             ],
                         )
-                        p.fill(".practice-import textarea[name=raw]", json.dumps(payload))
+                        # A shared home link now opens a revision with the ingredients reversed.
+                        p.goto(self.live_server_url + latest.get_absolute_url() + "?write=1#write")
+                        p.click(".practice-import > summary")
+                        p.set_input_files(
+                            ".practice-import input[name=document]",
+                            dict(
+                                name="attempt.txt",
+                                mimeType="text/plain",
+                                buffer=json.dumps(payload).encode(),
+                            ),
+                        )
                         p.click("button[value=practice]")
+                        expect(p.locator("#practice-return")).to_contain_text("v1")
+                        expect(p.locator("#repair-text")).to_have_count(0)
+                        p.click("#practice-return")
+                        expect(p.locator("#dish")).to_contain_text("食材对照测试")
+                        expect(p.locator(".adjustment summary").first).to_contain_text("原料甲")
+                        expect(p.locator("#id_result")).to_have_value("模拟试做反馈")
+                        expect(p.locator("#id_kind")).to_have_value("")
+                        expect(p.locator("#id_comparable")).not_to_be_checked()
                         expect(p.locator("#id_source")).to_have_value("测试超市")
                         expect(p.locator("#id_diff-0-confirm")).not_to_be_checked()
                         p.check("#id_diff-0-confirm")

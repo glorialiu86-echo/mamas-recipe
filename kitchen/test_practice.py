@@ -97,13 +97,13 @@ class CookingNotes(TestCase):
     def test_bad_input_is_repairable(self):
         for raw in [
             "bad",
+            '{"recipe":17,"version":1,"result":"PRIVATE_NOTE"',
+            '{"result":"PRIVATE_NOTE"}',
             "{}{}",
             json.dumps(self.raw) + json.dumps(self.raw),
             *[
                 json.dumps({**self.raw, **changes})
                 for changes in [
-                    dict(version=2),
-                    dict(recipe=999),
                     dict(share_origin=True),
                     dict(comparable=True),
                     dict(kind="success"),
@@ -119,7 +119,66 @@ class CookingNotes(TestCase):
         ]:
             r = self.guest.post(self.action, dict(action="practice", raw=raw))
             self.assertContains(r, 'id="repair-text"')
+            repair = r.context["reply"].repair
+            self.assertIn("mama/recreation/1", repair)
+            self.assertNotIn("PRIVATE_NOTE", repair)
+            self.assertNotIn("原料甲", repair)
+            self.assertNotIn('"version": 1', repair)
+            self.assertNotIn('"recipe": ' + str(self.p.book_id), repair)
         self.assertFalse(Note.objects.exists())
+
+    def test_wrong_origin_is_not_a_format_error(self):
+        for change in (
+            dict(version=2),
+            dict(recipe=999),
+            dict(version=2**80),
+            dict(version=True),
+            dict(recipe=str(self.p.book_id)),
+            dict(version=None),
+        ):
+            with self.subTest(change=change):
+                raw = json.dumps({**self.raw, **change, "result": "TEST PRIVATE INPUT"})
+                response = self.guest.post(self.action, dict(action="practice", raw=raw))
+                self.assertContains(response, 'id="practice-origin"')
+                self.assertNotContains(response, 'id="repair-text"')
+                self.assertNotContains(response, 'id="practice-return"')
+                self.assertNotContains(response, "TEST PRIVATE INPUT")
+        self.assertFalse(Note.objects.exists())
+
+    def test_only_offer_a_still_public_revision_of_the_same_recipe(self):
+        from .models import Page
+
+        other = Page.objects.create(
+            book=self.p.book, number=2, doc={**self.p.doc, "title": "NONPUBLIC_TEST"}
+        )
+        payload = dict(action="practice", raw=json.dumps({**self.raw, "version": 2}))
+        unavailable = self.guest.post(self.action, payload)
+        self.assertNotContains(unavailable, "NONPUBLIC_TEST")
+        self.assertNotContains(unavailable, 'id="practice-return"')
+        other.approved = True
+        other.save()
+        response = self.guest.post(self.action, payload)
+        self.assertContains(response, 'id="practice-return"')
+        self.assertContains(response, other.get_absolute_url() + "action/#write")
+        self.assertNotContains(response, 'id="repair-text"')
+        other.approved = False
+        other.save()
+        self.assertEqual(
+            self.guest.post(other.get_absolute_url() + "action/", payload).status_code, 404
+        )
+        self.assertFalse(Note.objects.exists())
+
+    def test_reader_language_does_not_change_source_or_invent_a_location(self):
+        from .locales import LANGUAGES
+
+        for code, name in LANGUAGES[2:]:
+            response = self.guest.get(self.url, HTTP_ACCEPT_LANGUAGE=code)
+            for prompt in (response.context["teaching_prompt"], response.context["reply"].prompt):
+                self.assertIn(f"{name} ({code})", prompt.splitlines()[0])
+                self.assertIn("原料甲", prompt)
+                self.assertNotIn("private-login", prompt)
+                self.assertIn('"version": 1', prompt)
+                self.assertIn("mama/recreation/1", prompt)
 
     def test_confirm_and_version(self):
         before = self.p.doc

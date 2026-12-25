@@ -1,0 +1,1 @@
+{"format": "mama/recreation/1", "recipe": 17, "version": 1, "result": "Me quedó crujiente.", "substitutions": "En vez de pepino usé calabacín porque no había pepino.", "items": [{"action": "swap", "ref": 1, "name": "calabacín", "reason": "porque no había pepino"}]}

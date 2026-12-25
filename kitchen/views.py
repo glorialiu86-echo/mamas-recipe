@@ -991,7 +991,18 @@ def action(r, pk, v):
         if b.family == f:
             raise Http404
         try:
-            values, items = practice.parse(intake.read_input(r), p)
+            raw = intake.read_input(r)
+            values, items = practice.parse(raw, p)
+        except practice.OriginMismatch as error:
+            # A row number only means something in its original ingredient list.
+            # Never look up an unrelated book or suggest changing IDs in chat.
+            form = Reply()
+            form.origin_mismatch = True
+            if error.version:
+                original = pages(r, b).filter(number=error.version).first()
+                if original:
+                    form.original_page = original
+                    form.original_reply = raw
         except (ValueError, RecursionError) as error:
             form = Reply()
             form.import_error = t(
@@ -1003,16 +1014,7 @@ def action(r, pk, v):
                 if isinstance(error, (json.JSONDecodeError, protocol.FieldError, UnicodeError))
                 else ""
             )
-            form.repair = (
-                t(
-                    "只修正上次回复的格式，不增加任何事实。",
-                    "Correct the last response without adding facts.",
-                )
-                + " "
-                + (hint or form.import_error)
-                + "\n"
-                + practice.prompt(p)
-            )
+            form.repair = practice.correction(hint or form.import_error)
         else:
             if safety.denied([values, items], channel="practice_import"):
                 messages.error(r, safety.message())
