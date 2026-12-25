@@ -2,17 +2,19 @@
 
 2026-12-25 · 独立非商业项目。默认只在站内执行规则，审核服务调用量和费用均为零。没有国家管理员配额。
 
+[上线前安全审计、实际覆盖及服务核价](safety-audit.md)
+
 ## 给家庭的约定
 
 - 记录者不用懂厨艺。请保留「不知道」「一把」等原话，不要为了通过审核猜用量。菜谱有疑问，优先提问、纠错、记录独立复现、提交修订版。Stars、复现成功、用词专业程度、照片数量都不能证明安全或决定违规。食品安全提醒有专门的公开来信类型，迫切风险请同时举报。
 - 每个公开版本、复现、来信和单条公开记忆都能匿名举报。在同一浏览器会话用页脚「举报回执」查看最近 20 项状态。相同对象和内容的未结案举报合并，补充理由合计约 8000 字封顶。举报量不会自动下架。私信举报须主动同意披露指定单封，自动结束通信，只由受信任维护者处理。
 - 屏蔽后隐藏自己首页及来信区的对方投稿，停止双方新联系、公开来信、加星和直接分支互动。旧信保留，解除屏蔽不会自动重新开放旧通信。公开网址依然能直接访问，屏蔽不能代替撤回隐私内容。
-- 风险命中仅暂停本次分享。家庭在「社区与申诉」补充信息、撤回申请或申诉。移除内容要给出理由，不能转发举报原文或身份。通过复核后仍需本人确认分享，维护者不能替家庭发布。菜谱撤回与独立公开的记忆分开处理。已被下载、另存或被外站缓存的内容需单独处理，已签发的图片链接仍可能在 60 秒内有效。
+- 明确违反基础安全规则的内容无法保存。疑似违规的公开投稿暂缓分享。家庭在「社区与申诉」补充信息、撤回申请或申诉。移除内容要给出理由，不能转发举报原文或身份。通过复核后仍需本人确认分享，维护者不能替家庭发布。菜谱撤回与独立公开的记忆分开处理。已被下载、另存或被外站缓存的内容需单独处理，已签发的图片链接仍可能在 60 秒内有效。
 
 ## 处理路径和权限
 
 1. 导入仅接受限长 UTF-8 文本、无重复键的单份标准文档。发布再校验协议、字段、亲笔宣言、家庭授权和必需信息。草稿、未单独公开的图片和故事不会随菜谱提交复核。公开版译文的风险修改会被拒绝，保留旧版，可改正或提交修订版。
-2. 新图片验证格式、解码、长度、尺寸、常见元数据和 JPEG 结束标志。浏览器直传时应用额外读回压缩对象做检查，最终对象在桶内条件复制。对维护者明确标记的违规图片做压缩版精确摘要比对，重复上传待复核。历史照片未批量补算摘要。换编码或裁剪会改变摘要，现有规则不能理解新图语义，无法可靠识别画面中的人、文字或侵权。没有向云审核商发送内容。
+2. 新图片验证格式、解码、长度、尺寸、常见元数据和 JPEG 结束标志。浏览器直传时应用额外读回压缩对象做检查，最终对象在桶内条件复制。对维护者明确标记的违规图片做压缩版精确摘要比对，重复上传待复核。维护者明确确认禁用的原图会阻止相同文件的保存和展示。历史照片未批量补算摘要。换编码或裁剪会改变摘要，现有规则不能理解新图语义，无法可靠识别画面中的人、文字或侵权。没有向云审核商发送内容。
 3. 对拟公开内容做 Unicode 归一化，检查外链、联系方式、部分中英文推广和威胁模式、重复违规内容和短时大量发布。家庭名在注册时检查。每 IP 每分钟 60 次写入、每小时 6 次注册尝试和 8 次公开举报。每家庭 10 分钟内第 13 次起暂缓、超过 30 次发布尝试限流。相同家庭对同版重复发送相同文字和类别的留言会合并，换图时先删除旧信。私信每小时 20 封，申请每天最多 5 家。计数为单进程短期缓存，重启或淘汰会重置，扩到多进程前须共享限流。共用出口的家庭可能误触限流。
 4. 维护者在 /community/ 查看待处理项。紧急威胁、儿童风险、泄露私人地址、非自愿照片优先处理，必要时先限制可见性，按适用法规保全最少证据和报告。处理菜谱仅撤下相关版本，留言和记忆单独下架。已移除的内容不进入新的公开浏览、导出和荣誉统计。已复制到其他家庭的分支、引用和社交预览按具体权利请求另行排查。后台全书隐藏只用于紧急止损，须另行记录原因与申诉渠道。
 5. 服务端重新核对对象和内容指纹。撤回、修改后失效的材料不能按旧决定发布。案件记录包含操作者、时间和状态转换。申诉优先交其他合格维护者，人员不足时记录利益冲突并安排复查。当前技术限制是不能处理自己家庭的案件，未强制两名维护者轮换。处理现场禁止将材料复制给外部 AI。
@@ -76,7 +78,7 @@ They can withdraw later. Topic links remain readable outside those weeks.
 Maintain the multilingual ingredient rules in `kitchen/ingredients.py` with positive and negative tests.
 Apply them only to actual ingredient names, including translations, and explicit preparation actions.
 A pet is a possible intended eater in `conditions`. Titles, appearance, recipients, stories and diets
-do not establish ingredient identity. Ask the recorder to confirm ambiguous ingredients.
+do not establish ingredient identity. For ambiguous ingredients, show a contextual reminder beside the single publishing confirmation.
 Human tissue is unsupported even privately. Cat and dog meat may be kept privately where lawful
 and cannot be published. Clearing a moderation case never overrides this rule.
 After a policy change or upgrade run `python manage.py check_ingredients` before opening traffic.
