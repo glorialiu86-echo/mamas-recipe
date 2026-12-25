@@ -217,7 +217,7 @@ function prepareReader(letter=null) {
     if(sameLanguage) control("copy-recipe").querySelector("span").textContent=control("copy-recipe").dataset.translate;
     const request=sameLanguage ? "First ask which language I need. Then translate this complete family recipe from "+sourceLanguage+" into that language. " :
       "Translate this complete family recipe from "+sourceLanguage+" into "+targetLanguage+" (or another language I specify). ";
-    control("full-request").value = request+context+"Return a readable recipe, not JSON. Preserve the family's voice, all quantities, units, conditions, uncertainties, ingredient order and every step. Never fill gaps, add advice, or invent family memories. If a name has no close equivalent retain it.\n"+JSON.stringify(recipe);
+    control("full-request").value = request+context+"Return a readable recipe, not JSON. Translate original household measures alongside references. Mark estimated as approximate AI estimates, distinct from measured. Preserve the family's voice, all quantities, units, conditions, uncertainties, ingredient order and every step. Never fill gaps, add advice, or invent family memories. If a name has no close equivalent retain it.\n"+JSON.stringify(recipe);
     control("copy-recipe").hidden=false;
   }
   if (sourceLanguage === targetLanguage) return;
@@ -225,7 +225,7 @@ function prepareReader(letter=null) {
   // Never use the whole page, surrounding metadata or a family album.
   const nodes = letter ? [...letter.querySelectorAll("[data-letter-line]")] : [
     ...document.querySelectorAll("#story .dish-title"),
-    ...document.querySelectorAll("#story .pride,#recipe .ingredient>span,#steps li,#recipe p:not([translate=no])")
+    ...document.querySelectorAll("#story .pride,#recipe .ingredient>span,#recipe [data-original],#steps li,#recipe p:not([translate=no])")
   ];
   const rows = nodes.map(el => (el.querySelector(".source") || el).textContent);
   const ref = Array.from(crypto.getRandomValues(new Uint32Array(2))).join("-");
@@ -325,7 +325,7 @@ document.querySelector(".locale")?.addEventListener("change",event=>event.target
 // The plain text area remains the portable no-script editor.
 function ingredientRows(field) {
   const initial = field.value.split(/\r?\n/).filter(s=>s.trim());
-  if (initial.some(line=>line.split("|").length>3)) return;
+  if (initial.some(line=>line.split("|").length>5)) return;
   const box=document.createElement("fieldset");
   box.className="ingredients";
   const heading=document.createElement("legend");
@@ -338,9 +338,9 @@ function ingredientRows(field) {
   function sync(){
     const entries=[];
     for (const row of rows.children) {
-      const inputs=Array.from(row.querySelectorAll("input"));
+      const inputs=Array.from(row.querySelectorAll("input,select"));
       const values=inputs.map(input=>input.value.trim());
-      inputs[0].required=Boolean(values[1] || values[2]);
+      inputs[0].required=values.slice(1).some(Boolean);
       if (values.some(Boolean)) entries.push(values.join("|").replace(/\|+$/,""));
     }
     field.value=entries.join("\n");
@@ -373,6 +373,25 @@ function ingredientRows(field) {
       sync();
     };
     row.append(remove);
+    const extra=document.createElement("details");
+    const title=document.createElement("summary");
+    title.textContent=local("家庭原话与参考值","Family wording and reference");
+    const original=document.createElement("input");
+    original.placeholder=local("原话","Original words");
+    original.setAttribute("aria-label",original.placeholder);
+    original.maxLength=500;
+    original.pattern="[^|]*";
+    original.value=values[3] || "";
+    const basis=document.createElement("select");
+    basis.setAttribute("aria-label",local("参考值依据","Reference source"));
+    basis.add(new Option(local("无参考值","No reference"),""));
+    basis.add(new Option(local("实测","Measured"),"measured"));
+    basis.add(new Option(local("约 · AI 估算","≈ AI estimate"),"estimated"));
+    basis.value=values[4] || "";
+    original.oninput=basis.onchange=sync;
+    extra.open=Boolean(original.value || basis.value);
+    extra.append(title,original,basis);
+    row.append(extra);
     rows.append(row);
     return row.firstChild;
   }

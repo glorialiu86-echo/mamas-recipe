@@ -9,8 +9,8 @@ from django.core.exceptions import ValidationError
 from django.utils.html import format_html
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from . import measures, relationships
 from . import places as geography
-from . import relationships
 from .templatetags.words import say as t
 
 
@@ -178,8 +178,8 @@ fields = {
     "region": ("省 / 州 / 一级行政区", "Province, state or first-level region", 80),
     "city": ("城市 · 可选", "City · optional", 60),
     "ingredients": (
-        "每行一种食材 · 名称 | 用量 | 单位，没量过就写「未知」",
-        "One per line · ingredient | amount | unit. Write unknown if unmeasured",
+        "每行一种食材 · 名称 | 用量 | 单位 | 家庭原话 | 依据（measured 或 estimated）",
+        "One per line · ingredient | amount | unit | original words | basis (measured or estimated)",
         5000,
     ),
     "steps": ("每行一步，按顺序记下手上的动作", "Actions in order, one step per line", 10000),
@@ -307,15 +307,16 @@ class Recipe(TaggedPhoto):
         lines = self.cleaned_data["ingredients"].splitlines()
         if len(lines) > 200 or any(
             not line.split("|")[0].strip()
-            or len(line.split("|")) > 3
-            or any(len(part) > 500 for part in line.split("|"))
+            or len(line.split("|")) > len(measures.KEYS)
+            or not measures.valid(measures.parse_row(line))
+            or any(len(part.strip()) > 500 for part in line.split("|"))
             for line in lines
             if line.strip()
         ):
             raise ValidationError(
                 t(
-                    "请检查食材名，每行最多三列，最多 200 行，每列最多 500 字",
-                    "Include a name. Max 200 lines of 3 fields, 500 characters each.",
+                    "请核对食材。原话另带参考值时，请写明用量、单位及实测或估算。最多 200 行，每项 500 字",
+                    "Check name, amount, unit and measurement basis. Up to 200 rows, 500 characters per field.",
                 )
             )
         return self.cleaned_data["ingredients"]
@@ -329,9 +330,7 @@ class Recipe(TaggedPhoto):
         d = {k: self.cleaned_data[k] for k in [*fields, "no_region"]}
         self.apply_tags(d)
         d["ingredients"] = [
-            dict(zip(("name", "amount", "unit"), (parts + ["", ""])[:3]))
-            for line in d["ingredients"].splitlines()
-            if (parts := [v.strip() for v in line.split("|", 2)])[0]
+            measures.parse_row(line) for line in d["ingredients"].splitlines() if line.strip()
         ]
         d["steps"] = [s.strip() for s in d["steps"].splitlines() if s.strip()]
         return d
@@ -346,7 +345,7 @@ def initial(doc):
         **doc,
         **tag_values(doc),
         "ingredients": "\n".join(
-            " | ".join(i[k] for k in ("name", "amount", "unit")) for i in doc["ingredients"]
+            " | ".join(i.get(k, "") for k in measures.KEYS).rstrip(" |") for i in doc["ingredients"]
         ),
         "steps": "\n".join(doc["steps"]),
     }

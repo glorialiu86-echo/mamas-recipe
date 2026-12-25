@@ -121,7 +121,6 @@ li::marker {color:var(--rust);font:bold 18px var(--face)}
 /* Kitchen reading and public letters */
 #recipe[data-kitchen] .ingredient {align-items:center;cursor:pointer;min-height:48px}
 #recipe[data-kitchen] .ingredient>span {flex:1;min-width:0}
-#recipe[data-kitchen] .ingredient>strong {max-width:42%;text-align:end}
 #recipe .ingredient input {flex:none;width:22px;height:22px;margin:0}
 #recipe .ingredient:has(:checked) {color:var(--rust);background:var(--cream)}
 .method-heading,#move-step {display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between}
@@ -550,3 +549,11 @@ label[for=id_authority] a{display:inline-block;text-decoration:underline;text-un
 .story-languages{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem 1rem;margin-top:1rem;border-top:1px solid var(--line);padding-top:.4rem}
 .story-languages>*{display:inline-flex;align-items:center;min-height:42px}
 .story-languages strong{text-decoration:underline;text-underline-offset:.35rem;text-decoration-color:var(--caramel);text-decoration-thickness:3px}
+
+/* A reference and the cook's own words share a single quantity cell. */
+#recipe .ingredient>strong{max-width:64%;text-align:end;overflow-wrap:anywhere;text-wrap:balance}
+#recipe .ingredient>span{overflow-wrap:anywhere}
+#recipe .ingredient small[data-original]{display:block;font-size:11px;line-height:1.35;font-weight:400;margin-top:1px;color:#826d61}
+#recipe .ingredient .estimate{white-space:nowrap;font-size:.77rem;font-weight:600;color:var(--rust)}
+.ingredients details{grid-column:1/-1;margin:0 0 8px;font-size:.88rem}
+.ingredients details input,.ingredients details select{width:100%}

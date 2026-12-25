@@ -2,7 +2,8 @@
 <section id="recipe"{% if p.localized and not p.chosen %} class="original-only"{% endif %}{% if public %} data-kitchen{% endif %}>
 {% if d.unknown %}<h3>{% say "还要问家人的事" "Open questions" %}</h3><p>{% line p d.unknown %}</p>{% endif %}
 {% if d.ingredients %}<h2>{% say "食材" "Ingredients" %}</h2>
-<ul class="ingredient-list">{% for item in d.ingredients %}<li class="ingredient"><span id="item-{{ forloop.counter }}">{% line p item.name %}</span><strong translate="no">{{ item.amount|default:gap }} {{ item.unit }}</strong></li>{% endfor %}</ul>{% endif %}
+<ul class="ingredient-list">{% for item in d.ingredients %}<li class="ingredient"><span id="item-{{ forloop.counter }}">{% line p item.name %}</span><strong dir="auto">{% if item.amount or item.unit %}<span translate="no">{% if item.basis == 'estimated' %}{% say "约 " "≈ " %}{% endif %}{{ item.amount|default:gap }} {{ item.unit }}</span>{% if item.basis == 'estimated' %} <small class="estimate">{% say "AI 估算" "AI estimate" %}</small>{% endif %}{% if item|distinct_measure %}<small data-original>{% line p item.original %}</small>{% endif %}{% elif item.original %}<span data-original>{% line p item.original %}</span>{% else %}{{ gap }}{% endif %}</strong></li>{% endfor %}</ul>{% endif %}
+{% if measure_photos %}<div class="reel shared-reel">{% for item in measure_photos %}<a class="photo" href="{{ item.get_absolute_url }}">{% include 'keepsake.html' with compact_image=True %}</a>{% endfor %}</div>{% endif %}
 {% if d.steps %}
 <div class="method-heading" id="directions"><h2>{% say "做法" "Method" %}</h2>
 {% if public %}<button type="button" id="one-step" class="plain" aria-controls="steps" aria-pressed="false" hidden data-all="{% say '看全部步骤' 'Show all steps' %}">{% say "一步一步看" "One step at a time" %}</button>{% endif %}</div>

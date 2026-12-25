@@ -120,3 +120,10 @@ def recipe_ld(data):
     return mark_safe(
         json_script(data).replace('type="application/json"', 'type="application/ld+json"', 1)
     )
+
+
+@register.filter
+def distinct_measure(item):
+    from kitchen.measures import reference
+
+    return item.get("original") and item["original"].strip() != reference(item)

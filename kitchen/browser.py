@@ -280,6 +280,82 @@ class TwoKitchens(StaticLiveServerTestCase):
 
 
 class ChatImport(StaticLiveServerTestCase):
+    def test_measurement_cell(self):
+        cache.clear()
+        with sync_playwright() as tool:
+            browser = tool.chromium.launch()
+            errors = []
+            a = household(browser, self.live_server_url, errors, "author", "zh-CN", 375)
+            rows = [
+                dict(
+                    name="盐",
+                    amount="10",
+                    unit="g",
+                    original="约等于我妈妈捏的一撮",
+                    basis="measured",
+                ),
+                dict(name="米饭", amount="", unit="", original="奶奶平时吃饭的碗，满满一碗"),
+                dict(name="肉", amount="", unit="", original="爸爸的手掌那么大一块肉"),
+                dict(name="油", amount="", unit="", original="刚好盖住锅底"),
+                dict(name="水", amount="", unit="", original="没过第一节指关节"),
+                dict(name="测试项", amount="10", unit="g", original="示例原话", basis="estimated"),
+            ]
+            a.fill(
+                "#raw",
+                json.dumps(
+                    dict(
+                        recipe=dict(
+                            title="TEST",
+                            cook="TEST",
+                            country="CN",
+                            region="浙江",
+                            language="zh",
+                            ingredients=rows,
+                        )
+                    )
+                ),
+            )
+            a.click("button[name=import]")
+            expect(a.locator("#id_pride")).to_have_value("")
+            a.fill("#id_pride", "测试用手写宣言")
+            a.locator("form:has(#id_pride) button").last.click()
+            a.check("input[name=consent]")
+            url = a.url
+            a.click("button[value=publish]")
+            a.goto(url)
+            cells = a.locator(".ingredient strong")
+            expect(cells.first.locator("small")).to_have_text(rows[0]["original"])
+            expect(cells.first.locator("small")).to_have_css("font-size", "11px")
+            expect(cells.nth(1)).to_have_text(rows[1]["original"])
+            expect(cells.nth(1).locator("small")).to_have_count(0)
+            expect(cells.last).to_contain_text("约 10 g")
+            expect(cells.last).to_contain_text("AI 估算")
+            a.evaluate("document.fonts.ready")
+            for width in (320, 375, 430):
+                a.set_viewport_size({"width": width, "height": 840})
+                self.assertTrue(
+                    cells.evaluate_all(
+                        "cells=>cells.every(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().right<=innerWidth)"
+                    )
+                )
+            a.locator('a[href$="/edit/"]').first.click()
+            a.click('a[href="?manual=1"]')
+            expect(a.locator(".ingredients select").last).to_have_value("estimated")
+            from .measures import parse_row
+
+            self.assertEqual(
+                [
+                    parse_row(line)
+                    for line in a.locator("#id_ingredients").input_value().splitlines()
+                ],
+                rows,
+            )
+            a.locator("form:has(#id_ingredients) > button").last.click()
+            expect(a.locator("button[value=publish]")).to_be_visible()
+            self.assertEqual(a.request.get(a.url + "export/").json()["recipe"]["ingredients"], rows)
+            self.assertEqual(errors, [])
+            browser.close()
+
     def test_everyday_recipes(self):
         """Replay confirmed interview exports locally, without a model or live posts."""
         from jsonschema import validate

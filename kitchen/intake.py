@@ -9,7 +9,7 @@ from django.conf import settings
 from django.core import signing
 from jsonschema import ValidationError
 
-from . import places, protocol
+from . import measures, places, protocol
 from .forms import fields, initial
 from .templatetags.words import language_name
 from .templatetags.words import say as t
@@ -268,7 +268,8 @@ def display_fact(key, value):
         return ""
     if key == "ingredients":
         return "\n".join(
-            " · ".join(filter(None, [item.get("name"), item.get("amount"), item.get("unit")]))
+            measures.describe(item)
+            + (" · " + t("实测", "Measured") if item.get("basis") == "measured" else "")
             for item in value
         )
     if key == "highlights":
