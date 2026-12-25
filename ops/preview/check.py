@@ -1,11 +1,38 @@
 """Manual smoke test of the restricted site. Never logs the invite or creates accounts."""
 
+import base64
 from getpass import getpass
+from io import BytesIO
 from pathlib import Path
 
+import zxingcpp
+from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
 URL = "https://mamasrecipe.fans"
+
+
+def check_invitation(page):
+    """Exercise the deployed share renderer without creating a household."""
+    target = URL + "/spring/"
+    assert page.goto(target).status == 200
+    page.locator(".postcard .make-card").click()
+    preview = page.locator(".card-output img")
+    expect(preview).to_be_visible(timeout=20000)
+    raw = preview.evaluate("async img => { await img.decode(); return img.src; }")
+    prefix, payload = raw.split(",", 1)
+    assert prefix == "data:image/png;base64"
+    with Image.open(BytesIO(base64.b64decode(payload, validate=True))) as image:
+        assert image.width == 1080 and image.format == "PNG"
+        assert [tag.text for tag in zxingcpp.read_barcodes(image)] == [target]
+        # Check a smaller JPEG, as a proxy for compression during forwarding.
+        preview_jpeg = BytesIO()
+        image.convert("RGB").resize(
+            (720, round(image.height * 720 / image.width)), Image.Resampling.LANCZOS
+        ).save(preview_jpeg, "JPEG", quality=75)
+        with Image.open(preview_jpeg) as compressed:
+            assert [tag.text for tag in zxingcpp.read_barcodes(compressed)] == [target]
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
 def run():
@@ -35,7 +62,13 @@ def run():
                     raise RuntimeError("Could not fill preview invite") from None
                 page.tap("button")
                 expect(page.locator("nav")).to_be_visible(timeout=20000)
-                for asset in ("static/album.js", "static/album.css", "static/seg/worker.js"):
+                for asset in (
+                    "static/album.js",
+                    "static/album.css",
+                    "static/postcard.js",
+                    "static/posters.js",
+                    "static/seg/worker.js",
+                ):
                     response = page.request.get(f"{URL}/{asset}")
                     assert (
                         response.status == 200 and response.body() == (root / asset).read_bytes()
@@ -76,6 +109,7 @@ def run():
                 assert page.goto(URL + "/signup/").status == 200
                 expect(page.locator("#id_family")).to_be_visible()
                 assert page.goto(URL + "/admin/").status == 404
+                check_invitation(page)
                 print(engine.name, "OK")
             finally:
                 browser.close()
