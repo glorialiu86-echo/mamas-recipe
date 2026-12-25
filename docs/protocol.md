@@ -57,3 +57,5 @@ Run `python manage.py test kitchen.browser.MobileReading kitchen.browser.TwoKitc
 ## Optional highlights
 
 `recipe.highlights` holds one to three distinct short lines, at most 80 characters each. Extract a complete step, a line of cues, conditions or yield_text, or one ingredient joining nonempty name, amount and unit with single spaces. Keep qualifications and original quantities. Omit the field without evidence. Neither personal memories nor the pride statement are sources. The signed import preview starts unchecked. Only selected lines survive the save. Matching a line verifies its source in the document. The recorder must still verify it with the cook. Both sharing views use that same saved selection and read the existing cover translation cache.
+
+Family provenance uses the [controlled catalogue](provenance.md). Supply a listed country code and a matching subdivision name or code. Leave unconfirmed fields blank in drafts. Supporter permissions are separate from recipe documents.

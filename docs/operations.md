@@ -49,3 +49,5 @@ Back up the database before applying migration 0006. Stop old workers during mig
 ## Home page draws
 
 Migration 0007 starts the aggregate front placement counter at zero for all dishes. It records server placement on a fresh home GET, not actual reading, clicks or a visitor identifier. Only a random token and a list of dish IDs are needed for pagination. The order lives in the single worker’s separate bounded local cache for up to 30 minutes. A restart, expiry or eviction causes a fresh draw. Visibility is always rechecked. If moving to multiple workers, share this cache to keep pagination consistent.
+
+After migration 0019 run `python manage.py rebuild_search` to refresh [place aliases](provenance.md). Existing letters default to no consent for public geographic totals.

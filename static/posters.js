@@ -1,4 +1,4 @@
-// One deterministic print layout for both voices. No model runs on a poster page.
+// Two print layouts share only authorized images and drawing primitives. No model runs on a poster page.
 (() => {
   const $ = id=>document.getElementById(id);
   const root=$("actions"), data=root.dataset, status=$("message"), button=$("save");
@@ -12,10 +12,14 @@
     dest.searchParams.set("lang",this.value);
     location.assign(dest);
   };
-  async function verify(){
+  async function verify(refresh=false){
     const response=await fetch(check,{cache:"no-store",redirect:"error"});
     if(!response.ok) throw Error();
     const latest=await response.json();
+    if(refresh && info.kind==="cook"){
+      info.awards=latest.content.awards;
+      info.reach=latest.content.reach;
+    }
     if(JSON.stringify(latest.content)!==JSON.stringify(info)) throw Error();
     return latest.qr;
   }
@@ -71,7 +75,7 @@
     });
   }
   async function render(){
-    const qr=await verify();
+    const qr=await verify(true);
     const [photo,mask,logo,star,code]=await Promise.all([picture(info.photo),picture(info.mask).catch(()=>null),picture(data.logo),picture(data.star),picture(qr)]);
     const canvas=document.createElement("canvas"), c=canvas.getContext("2d");
     const css=getComputedStyle(document.documentElement);
@@ -113,7 +117,7 @@
     // every word of the recorder’s quote at the same display size.
     const cook=info.kind==="cook";
     const voiceSize=cook?88:62;
-    y=quoteTop+(photo?(cook?-21:-38):48);
+    y=quoteTop+(photo?(cook?-27:-38):48);
     if(cook){
       text(info.prefix,voiceSize,token("hair"),890,95);
     }else{
@@ -127,7 +131,7 @@
     if(info.show_role) { text(info.role,40,flare,896,92,700);y+=8; }
     // Balance short quotes within their existing line count. Never change the words.
     const quoteStart=rows.length, baseline=y;
-    const quote=width=>text(info.quote,voiceSize,paper,width,97,cook?900:750);
+    const quote=width=>text(info.quote,voiceSize,cook?ink:paper,width,97,cook?900:750);
     quote(886);
     const count=rows.length-quoteStart;
     if(count>1 && count<=4 && !/[\r\n]/.test(info.quote)){
@@ -143,8 +147,8 @@
       if(pause && c.measureText(pause).width>=ideal*.65){
         const saved=rows.splice(quoteStart), end=y;
         y=baseline;
-        text(pause,voiceSize,paper,886,97,cook?900:750);
-        text(info.quote.slice(pause.length),voiceSize,paper,width,97,cook?900:750);
+        text(pause,voiceSize,cook?ink:paper,886,97,cook?900:750);
+        text(info.quote.slice(pause.length),voiceSize,cook?ink:paper,width,97,cook?900:750);
         if(rows.length-quoteStart!==count){
           rows.length=quoteStart;rows.push(...saved);y=end;
         }
@@ -154,21 +158,95 @@
     const quoteEnd=y+50;
     const panelEnd=rows.length;
     const bullets=[];
-    y=quoteEnd+40;
-    if(cook){text(info.title,58,rust,896,92,800);y+=18;}
-    for(const line of info.highlights){
-      bullets.push(y+26);
-      text(line,cook?41:43,cook?token("faint"):ink,848,132,600);
-      y+=15;
+    let foot,qrY,logoY,height;
+    if(cook){
+      // The quote leads straight to the invitation when there are no honors.
+      y=quoteEnd;
+      if(info.awards.length){
+        const band=y;
+        let end=y;
+        const span=920/info.awards.length;
+        info.awards.forEach(({count,unit,label},i)=>{
+          const center=80+span*(i+.5);
+          const digits=new Intl.NumberFormat(/^[a-z]{2,3}$/.test(info.lang)?info.lang:"en").format(count);
+          const east=["zh","ja","ko"].includes(info.lang);
+          const numberFace=font(82), unitFace=font(east?46:39,800);
+          c.font=unitFace;
+          const unitWidth=c.measureText(unit).width, gap=east?8:14;
+          c.font=numberFace;
+          const numberWidth=Math.min(c.measureText(digits).width,span-32-gap-unitWidth);
+          const left=center-(numberWidth+gap+unitWidth)/2;
+          rows.push({line:digits,face:numberFace,left,width:numberWidth,color:rust,top:band+78});
+          rows.push({line:unit,face:unitFace,left:left+numberWidth+gap,width:unitWidth+1,color:rust,top:band+(east?68:73)});
+          y=band+92;
+          const start=rows.length;
+          text(label,39,ink,span-30,center,700);
+          for(let k=start;k<rows.length;k++) rows[k].center=true;
+          end=Math.max(end,y);
+        });
+        y=end+44;
+      }
+      if(info.reach){
+        const first=rows.length;
+        text(info.reach.heading,41,ink,890,540,700);
+        y+=9;
+        // Keep a multi-word place together whenever it fits.
+        c.font=font(58);
+        let line="";
+        for(const [index,place] of info.reach.names.entries()){
+          const name=place+(info.reach.more && index===info.reach.names.length-1?"…":"");
+          const candidate=line?line+" · "+name:name;
+          if(line && c.measureText(candidate).width>890){
+            text(line,58,rust,890,540);line=name;
+          }else line=candidate;
+        }
+        text(line,58,rust,890,540);
+        for(let k=first;k<rows.length;k++) rows[k].center=true;
+        y+=37;
+      }
+      foot=y;
+      y+=27;
+      const max=code?645:895;
+      if(info.lang==="zh" && info.invite.endsWith("给我建的全球后援会！")){
+        const tail="给我建的全球后援会！";
+        text(info.invite.slice(0,-tail.length),48,ink,max,89,850);
+        text(tail,48,ink,max,89,850);
+      }else{
+        // Balance short translated calls to action without shrinking the type.
+        const start=rows.length, top=y;
+        const wrap=w=>{rows.length=start;y=top;text(info.invite,46,ink,w,89,800);};
+        wrap(max);
+        const lines=rows.length-start;
+        if(lines>1){
+          const width=Math.ceil(c.measureText(info.invite).width/lines);
+          let chosen=max;
+          for(let trial=width;trial<max;trial+=16){
+            wrap(trial);
+            if(rows.length-start===lines){chosen=trial;break;}
+          }
+          wrap(chosen);
+          for(let k=start;k<rows.length;k++) rows[k].width=max;
+        }
+      }
+      logoY=y+25;
+      height=Math.max(logoY+90,foot+(code?265:0));
+      qrY=foot+(height-foot)/2-112;
+    }else{
+      y=quoteEnd+40;
+      for(const line of info.highlights){
+        bullets.push(y+26);
+        text(line,43,ink,848,132,600);
+        y+=15;
+      }
+      if(info.machine_highlights || (info.show_role && info.translated)) text(data.auto,29,rust,895,88,600);
+      if(info.honors) {y+=8;text(info.honors,34,rust,895,88,650);}
+      foot=y+4;qrY=foot+4;logoY=foot+43;
+      const signature=[info.family,info.location].filter(Boolean).join("  ·  ");
+      rows.push({line:signature,face:font(32,550),left:92,width:code?650:895,color:token("faint"),top:foot+172});
+      height=foot+251;
     }
-    if(info.machine_highlights || (info.show_role && info.translated)) text(data.auto,29,rust,895,88,600);
-    if(info.honors) {y+=8;text(info.honors,34,rust,895,88,650);}
-    const foot=y+4;
-    const qrY=foot+4;
-    const signature=[info.family,info.location].filter(Boolean).join("  ·  ");
-    rows.push({line:signature,face:font(cook?30:32,550),left:92,width:code?650:895,color:token("faint"),top:foot+172});
     canvas.width=1080;
-    canvas.height=Math.ceil(foot+251);
+    canvas.height=cook?Math.ceil(height/3)*3:Math.ceil(height);
     function box(x,top,width,height,r,fill,stroke){
       c.beginPath();
       if(c.roundRect) c.roundRect(x,top,width,height,r);else c.rect(x,top,width,height);
@@ -176,18 +254,35 @@
       if(stroke){c.lineWidth=8;c.strokeStyle=ink;c.stroke();}
     }
     box(0,0,1080,canvas.height,0,paper);
-    box(0,0,1080,scene+66,0,token("hair"));
-    c.fillStyle="rgba(65,35,28,.21)";
-    for(let i=0;i<1080;i+=17)for(let j=0;j<scene+40;j+=17){
-      c.beginPath();c.arc(i+(j%2)*8,j,2.6,0,Math.PI*2);c.fill();
+    if(cook){
+      if(photo){
+        c.save();c.beginPath();c.rect(0,0,1080,quoteTop);c.clip();
+        c.translate(540,scene+h*.48);
+        c.fillStyle=cream;c.fillRect(-1500,-1500,3000,3000);
+        for(let i=0;i<34;i++){
+          c.rotate(Math.PI/17);
+          c.beginPath();c.moveTo(0,0);c.lineTo(1500,-58);c.lineTo(1500,58);
+          c.fillStyle="#f8d5ab";c.fill();
+        }
+        c.restore();
+        box(44,scene-4,992,h-rise,40,ink,true);
+      }
+      box(88,foot,904,4,2,"#eab789");
+      c.drawImage(logo,86,logoY,184,44);
+    }else{
+      box(0,0,1080,scene+66,0,token("hair"));
+      c.fillStyle="rgba(65,35,28,.21)";
+      for(let i=0;i<1080;i+=17)for(let j=0;j<scene+40;j+=17){
+        c.beginPath();c.arc(i+(j%2)*8,j,2.6,0,Math.PI*2);c.fill();
+      }
+      c.drawImage(logo,86,logoY,310,75);
+      box(44,scene-4,992,quoteEnd-scene+4,40,ink,true);
     }
-    c.drawImage(logo,86,foot+43,cook?268:310,cook?65:75);
     function stick(x,top,size,angle){
       c.save();c.translate(x,top);c.rotate(angle);
       c.drawImage(star,-size/2,-size/2,size,size);c.restore();
     }
 
-    box(44,scene-4,992,quoteEnd-scene+4,40,ink,true);
     if(photo){
       c.save();c.beginPath();
       if(c.roundRect)c.roundRect(48,scene,984,h-rise,[36,36,0,0]);else c.rect(48,scene,984,h-rise);
@@ -205,10 +300,11 @@
         c.restore();c.restore();
       }
       const shadow=c.createLinearGradient(0,quoteTop-Math.min(h*.075,55),0,quoteTop);
-      shadow.addColorStop(0,"rgba(65,35,28,0)");shadow.addColorStop(1,ink);
-      box(48,quoteTop-Math.min(h*.075,55),984,Math.min(h*.075,55),0,shadow);
+      shadow.addColorStop(0,"rgba(65,35,28,0)");shadow.addColorStop(1,cook?paper:ink);
+      box(cook?0:48,quoteTop-Math.min(h*.075,55),cook?1080:984,Math.min(h*.075,55),0,shadow);
     }
     if(photo) stick(84,scene-11,87,-.24);
+    if(cook && photo){stick(987,scene-16,100,.2);stick(916,scene-54,52,-.28);}
     for(const cy of bullets){
       c.beginPath();c.arc(102,cy,8,0,Math.PI*2);c.fillStyle=token("hair");c.fill();
     }
@@ -224,7 +320,7 @@
       }else if(i<panelEnd){
         c.textAlign="center";c.fillText(row.line,540,row.top,row.width);
       }else{
-        c.textAlign="left";c.fillText(row.line,row.left,row.top,row.width);
+        c.textAlign=row.center?"center":"left";c.fillText(row.line,row.left,row.top,row.width);
       }
       c.restore();
     }
@@ -233,14 +329,14 @@
       const n=Math.max(1,Math.floor(252/modules))*modules;
       c.imageSmoothingEnabled=true;
       c.imageSmoothingQuality="high";
-      c.drawImage(code,Math.round(891-n/2),Math.round(qrY+112-n/2),n,n);
+      c.drawImage(code,Math.round(891-n/2),cook?Math.round((qrY+112-n/2)/3)*3:Math.round(qrY+112-n/2),n,n);
     }
     await verify();
     return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(),"image/png"));
   }
   let blobURL;
   button.onclick=async ()=>{
-    button.disabled=true;status.textContent="…";
+    button.disabled=true;$("output").hidden=true;$("send-image").hidden=true;status.textContent="…";
     try {
       let timer;
       const deadline=new Promise((_,reject)=>{timer=setTimeout(reject,25000);});

@@ -3,7 +3,7 @@
   <div hidden>
     <span class="card-heading">{% if kind == 'spring' %}{% say "春节回家，采访一下妈妈" "Interview Mum this Lunar New Year" %}{% elif kind == 'family' %}{{ album.name }}{% else %}{{ d.cook }} · {{ d.title }}{% endif %}</span>
     <span class="card-quote">{% if kind == 'spring' %}{% say "妈，我没玩手机，我在采访您！" "Mum, you’re my cover story!" %}{% elif kind == 'family' %}{% say "快来看看，我家大厨有多厉害！" "Meet the cooks I get to call family." %}{% else %}{{ d.pride }}{% endif %}</span>
-    <span class="card-by">{% if kind == 'recipe' %}{{ b.family.name }} · {{ d.country|country }} {{ d.region }} · v{{ p.number }}{% elif kind == 'family' %}{% say "我家的拿手菜，欢迎来尝。" "From our family to yours." %}{% else %}{% say "今天我负责举话筒，您负责当明星。" "I’ll hold the microphone. You’re the star." %}{% endif %}</span>
+    <span class="card-by">{% if kind == 'recipe' %}{{ b.family.name }} · {% location d.country d.region %} · v{{ p.number }}{% elif kind == 'family' %}{% say "我家的拿手菜，欢迎来尝。" "From our family to yours." %}{% else %}{% say "今天我负责举话筒，您负责当明星。" "I’ll hold the microphone. You’re the star." %}{% endif %}</span>
     <span class="card-stats">{% if stars %}★ {{ stars }} Star{{ stars|pluralize }}　{% endif %}{% if success %}{{ success }} {% say "次成功复现" "successful recreations" %}{% if places %} · {{ places|length }} {% say "个国家或地区" "countries or territories" %}{% endif %}{% endif %}</span>
     <span class="card-invite">{% if kind == 'spring' %}{% say "今年咱俩各回各家，看看谁先把妈妈逗笑！" "Let’s each interview our family. Who gets the first laugh?" %}{% else %}{% say "免费读家乡的故事，试做后，给大厨捎句话吧。" "Enjoy the story for free. Try it and write back to the cook." %}{% endif %}</span>
   </div>

@@ -4,9 +4,7 @@ import re
 import unicodedata
 from functools import lru_cache
 
-from django.utils.translation import override
-from django_countries import countries
-
+from . import places
 from .locales import LANGUAGES
 from .relationships import ROWS
 
@@ -127,11 +125,10 @@ REGIONS = groups("""
 
 @lru_cache(maxsize=1)
 def country_names():
-    names = {code: {code.lower()} for code, _ in countries}
+    names = {code: {code.lower()} for code in places.COUNTRIES}
     for lang, _ in LANGUAGES:
-        with override(lang):
-            for code, label in countries:
-                names[code].add(normalize(str(label)))
+        for code, label in places.labels(lang[:2]).items():
+            names[code].add(normalize(label))
     for code, extra in {
         "CN": "中国|中國|china|prc|中国大陆|mainland china",
         "US": "usa|u s a|united states|美国|美國|美利坚|america",

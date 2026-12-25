@@ -10,9 +10,8 @@ from django.shortcuts import redirect, render
 from django.utils.translation import get_language
 from django.views.decorators.http import require_http_methods, require_safe
 
-from . import community, relationships, translations
+from . import community, places, relationships, translations
 from .models import Page, Tribute
-from .templatetags.words import country
 from .templatetags.words import say as t
 
 # First-person speech tags, including agreement in each locale.
@@ -69,12 +68,74 @@ def caption(card, code):
     return tag(card.relation, custom, code)
 
 
+# Strip only the known local speech suffix. The user's custom name stays intact.
+INVITES = {
+    "zh": ("说：", "快来看看{}给我建的全球后援会！"),
+    "en": (" says: ", "Come see the global fan club {} started for me!"),
+    "es": (" dice: ", "¡Mira el club mundial de fans que me creó {}!"),
+    "it": (" dice: ", "Guarda il fan club mondiale che mi ha creato {}!"),
+    "fr": (" dit : ", "Découvre le fan-club mondial que {} a créé pour moi !"),
+    "ja": ("が言うには、", "{}が作ってくれた世界のファンクラブを見に来てね！"),
+    "pt": (" diz: ", "Venha ver o fã-clube mundial que {} criou para mim!"),
+    "de": (" sagt: ", "Schau, {} hat mir einen weltweiten Fanclub gegründet!"),
+    "ko": (" 말했어요. ", "{} 만들어 준 제 글로벌 팬클럽을 구경해 보세요!"),
+}
+
+
+def invitation(card, code):
+    suffix, frame = INVITES.get(code, INVITES["en"])
+    name = caption(card, code).removesuffix(suffix)
+    if code == "ko" and card.relation == "custom":
+        name += (
+            "이" if 0xAC00 <= ord(name[-1]) <= 0xD7A3 and (ord(name[-1]) - 0xAC00) % 28 else "가"
+        )
+    if code in ("en", "es", "it", "fr", "pt", "de") and card.relation != "custom":
+        name = name[:1].lower() + name[1:]
+    return frame.format(name)
+
+
+# Count companions belong on the number baseline. A second phrase completes
+# the thought. Inflect the noun and verb together where the language needs it.
+AWARDS = {
+    "zh": (("个", "家庭为我点赞"), ("次", "在别家成功复现")),
+    "en": (("family|families", "liked my dish"), ("time|times", "others made it")),
+    "es": (
+        ("familia|familias", "me dio un me gusta|me dieron un me gusta"),
+        ("vez|veces", "hicieron mi plato"),
+    ),
+    "it": (
+        ("famiglia|famiglie", "mi ha dato un like|mi hanno dato un like"),
+        ("volta|volte", "hanno rifatto il piatto"),
+    ),
+    "fr": (
+        ("famille|familles", "a aimé mon plat|ont aimé mon plat"),
+        ("fois", "mon plat a été refait"),
+    ),
+    "ja": (("組", "家族からのいいね！"), ("回", "ほかの家で再現！")),
+    "pt": (
+        ("família|famílias", "curtiu meu prato|curtiram meu prato"),
+        ("vez|vezes", "refizeram meu prato"),
+    ),
+    "de": (("Familie|Familien", "mag mein Gericht|mögen mein Gericht"), ("Mal", "nachgekocht")),
+    "ko": (("가구", "좋아요를 눌렀어요"), ("번", "따라 만들어 봤어요")),
+}
+
+
+def awards(stats, lang):
+    result = []
+    for n, (unit, line) in zip((stats["stars"], stats["success"]), AWARDS.get(lang, AWARDS["en"])):
+        if n:
+            index = 0 if n == 1 else -1
+            result.append(dict(count=n, unit=unit.split("|")[index], label=line.split("|")[index]))
+    return result
+
+
 def context(card, code=None):
     from .views import milestones
 
     page = card.page
     stats = milestones(page.book.family, page)
-    places = list(filter(None, map(country, stats["places"])))
+    coverage = places.reach(stats["places"], code or relationships.language())
     prefix = caption(card, code or relationships.language())
     return dict(
         card=card,
@@ -83,9 +144,12 @@ def context(card, code=None):
         photo=card.shared_photo,
         prefix=prefix,
         headline=prefix + page.doc["pride"],
+        invite=invitation(card, code or relationships.language()),
+        awards=awards(stats, code or relationships.language()),
         likes=stats["stars"],
         made=stats["success"],
-        places=places,
+        places=coverage["names"] if coverage else [],
+        reach=coverage,
     )
 
 

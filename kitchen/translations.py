@@ -21,7 +21,10 @@ def preferred(request):
 
 
 def origin(doc):
-    return {"country": doc.get("country", ""), "region": doc.get("region", "")}
+    from . import places
+
+    code, area = places.canonical(doc.get("country", ""), doc.get("region", ""))
+    return {"country": code, "region": area}
 
 
 def lines(doc):

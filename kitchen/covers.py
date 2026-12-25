@@ -12,7 +12,7 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.http import require_safe
 
-from . import catalog, community, places, relationships, short_provider, translations
+from . import catalog, community, relationships, short_provider, translations
 from .models import CoverTranslation, CoverUsage, Page
 
 # One conservative reservation: <8192 input and <=640 output at ¥0.15/1.5 per million.
@@ -85,7 +85,6 @@ def prepare(cards, r):
         page.credit_role = d.get("relation") or d.get("cook")
         page.role = relationships.label(page.credit_role, page.target)
         if translations.primary(d.get("language", "")) != page.target:
-            page.area = places.region(d.get("country"), d.get("region"), page.target)
             if page.target in LANGS:
                 requests[page.pk] = keys(page)
     cached = CoverTranslation.objects.in_bulk({k for pair in requests.values() for k in pair if k})

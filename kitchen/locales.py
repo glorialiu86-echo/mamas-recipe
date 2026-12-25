@@ -212,6 +212,14 @@ View recipe|Ver receta|Vedi ricetta|Voir la recette|レシピを見る|Ver recei
 
 READING.update(
     labels("""
+Like from|Me gusta desde|Mi piace da|J’aime depuis|いいねの地域|Curtida de|Gefällt mir aus|응원 지역
+Withdraw from public totals|Retirar de los totales públicos|Ritira dai totali pubblici|Retirer des statistiques publiques|公開集計から外す|Retirar dos totais públicos|Aus öffentlicher Statistik entfernen|공개 집계에서 제외
+Include this place in public fan club and poster totals|Incluir este lugar en las estadísticas públicas del club y del cartel|Includi il luogo nei dati pubblici del fan club e del poster|Inclure ce lieu dans les statistiques publiques du fan-club et de l’affiche|ファンクラブとポスターの公開集計にこの地域を含める|Incluir este local nas estatísticas públicas do fã-clube e do cartaz|Diesen Ort in öffentliche Fanclub- und Posterstatistiken aufnehmen|팬클럽 및 포스터 공개 통계에 이 지역 포함
+For a successful recreation, include the country or region in public fan club and poster totals|Si sale bien, incluir el país o región en los totales públicos del club y del cartel|Se riesce, includi il Paese o la regione nelle statistiche pubbliche del fan club e del poster|En cas de réussite, inclure le pays ou la région dans les statistiques publiques du fan-club et de l’affiche|再現できた場合、国・地域をファンクラブとポスターの公開集計に含める|Se conseguir, incluir país ou região nas estatísticas públicas do fã-clube e do cartaz|Bei Erfolg Land oder Region in öffentliche Fanclub- und Posterstatistiken aufnehmen|성공 시 팬클럽 및 포스터 공개 통계에 국가 또는 지역 포함
+Families from|Familias de|Famiglie di|Familles de|家族のルーツ|Famílias de|Familien aus|가족의 뿌리
+Family roots|Raíces familiares|Radici familiari|Racines familiales|家族のルーツ|Raízes da família|Familienwurzeln|가족의 뿌리
+Recipes from families in these places|Recetas de familias de estos lugares|Ricette delle famiglie di queste zone|Recettes de familles de ces régions|この地域の家庭から届いたレシピ|Receitas de famílias dessas regiões|Rezepte von Familien aus diesen Regionen|이 지역 가족들의 레시피
+About family roots|Sobre las raíces familiares|Le radici familiari|Les racines familiales|ルーツについて|Sobre as raízes familiares|Über Familienwurzeln|가족의 뿌리란
 Recipe highlights|Lo especial|Punti forti|Les petits plus|こだわり|Destaques|Besonderheiten|요리 포인트
 The trick!|¡El truco!|Il trucco!|Le truc !|ここがコツ！|O truque!|Der Trick!|비법!
 Poster language|Idioma del cartel|Lingua del poster|Langue de l’affiche|ポスターの言語|Idioma do cartaz|Postersprache|포스터 언어

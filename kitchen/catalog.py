@@ -4,7 +4,7 @@ from django.db import models, transaction
 from django.db.models.signals import post_save
 from django.dispatch import receiver
 
-from . import translations
+from . import places, translations
 from .models import Book, Family, Page, SearchTag
 from .vocabulary import credit_role, normalize
 
@@ -17,12 +17,15 @@ def tokens(value):
 
 def entries(page):
     d = page.doc
+    code = d.get("country", "")
+    found = places.resolve(code, d.get("region", ""))
+    unit = places.units(found[:2]).get(found)
     names = [item["name"] for item in d.get("ingredients", [])]
     fields = {
         "title": [d.get("title")],
         "ingredient": names.copy(),
-        "country": [d.get("country")],
-        "region": [d.get("region")],
+        "country": [places.canonical(code, "")[0]],
+        "region": places.variants(unit) if unit else [],
         "family": [page.book.family.name],
         "cook": [d.get("cook")],
         "relation": [d.get("relation") or credit_role(d.get("cook"))],

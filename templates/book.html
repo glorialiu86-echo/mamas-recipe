@@ -11,7 +11,7 @@
 {% if show_photo %}</a>{% endif %}
 <div class="story-meta">
 <h1><span class="dish-title">{% if d.title %}{% line p d.title %}{% else %}{% say "未命名" "An unnamed family dish" %}{% endif %}</span>{% if d.cook %} <span>· {{ d.cook }}</span>{% endif %}</h1>
-<small>{{ d.country|country }} {{ d.region }} {{ d.city }}{% if d.language %}　{{ d.language|language_name }}{% endif %}</small>
+<small>{% if d.country %}{% say "家庭传承地" "Family roots" %} · <span translate="no">{% location d.country d.region %}{% if d.city %} · <bdi translate="no">{{ d.city }}</bdi>{% endif %}</span>{% endif %}{% if d.language %}　{{ d.language|language_name }}{% endif %}</small>
 {% if not public %}<small>{{ d.relation }} {{ d.festivals|join:" · " }}</small>{% elif d.relation or d.festivals %}<div class="tag-links">{% if d.relation %}<a href="/search/?relation={{ d.relation|urlencode }}">#{{ d.relation }}</a>{% endif %}{% for name in d.festivals %}<a href="/search/?festival={{ name|urlencode }}">#{{ name }}</a>{% endfor %}</div>{% endif %}
 {% for source in p.credits %}<div class="credit">{% say "手艺传自" "Adapted from" %} · <a href="{{ source.url }}">{{ source.family }} / {{ source.cook }} v{{ source.version }}</a></div>{% endfor %}
 {% if public %}<div class="story-actions">
@@ -22,6 +22,7 @@
 <a href="/fork/{{ p.id }}/">{% include "icon.html" with name="fork" only %}{% say "我家版" "Make my version" %}</a>
 <a class="quick-share" href="#postcard" title="{% say '分享' 'Share' %}" aria-label="{% say '分享' 'Share' %}">{% include "icon.html" with name="share" only %}</a>
 </div><small class="share-result" role="status"></small>
+{% include "support_choice.html" %}
 {% else %}<strong>{% say "私藏 · 只有管理员可见" "Private · manager only" %}</strong>{% endif %}
 </div></section>
 {% if public %}{% include 'reader.html' %}{% endif %}
@@ -71,12 +72,17 @@
 {% if public %}
 {% if not owner and not blocked %}{% include 'invite.html' %}{% endif %}
 <h2 id="letters">{% say "来信" "Letters from other kitchens" %} · v{{ p.number }}</h2>
-{% for note in notes %}<div class="paper" id="letter-{{ note.pk }}"><small>#{{ note.id }}　{% if note.kind == "success" %}{% say "我做出来了" "I made it" %}{% elif note.kind == "attempt" %}{% say "尝试记录" "Attempt" %}{% elif note.kind == "safety" %}{% say "食品安全提醒" "Safety concern" %}{% else %}{% say "提问或纠错" "Clarification" %}{% endif %}　{{ note.country|country }} {{ note.region }} {{ note.city }}</small><h3>{{ note.family }}</h3>
+{% for note in notes %}<div class="paper" id="letter-{{ note.pk }}"><small>#{{ note.id }}　{% if note.kind == "success" %}{% say "我做出来了" "I made it" %}{% elif note.kind == "attempt" %}{% say "尝试记录" "Attempt" %}{% elif note.kind == "safety" %}{% say "食品安全提醒" "Safety concern" %}{% else %}{% say "提问或纠错" "Clarification" %}{% endif %}　{% location note.country note.region %}{% if note.city %} · <bdi translate="no">{{ note.city }}</bdi>{% endif %}</small><h3>{{ note.family }}</h3>
 {% if note.kind == "success" or note.kind == "attempt" %}<a class="permalink" href="{{ note.get_absolute_url }}">{% if note.thanked_at %}{% say "收到了这家人的感谢" "The family sent their thanks" %}{% elif owner %}{% say "读信，给他们回个谢谢" "Read and thank them" %}{% else %}{% say "打开复现记录" "Open recreation" %}{% endif %} ↗</a>{% endif %}
 {% if note.picture_id %}<img loading="lazy" decoding="async" src="{{ p.get_absolute_url }}picture/{{ note.id }}/?thumb=1" alt="{{ note.family }}">{% endif %}
 {% include "letter_body.html" %}
 {% include "report.html" with kind="note" target=note.pk %}
 {% include "block.html" with other=note.family %}
+{% if user.family == note.family and note.kind == "success" and note.country %}
+<form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}<input type="hidden" name="id" value="{{ note.id }}">
+{% if note.share_origin %}<button name="action" class="plain" value="forget_note_place">{% say "撤回统计授权" "Withdraw from public totals" %}</button>
+{% else %}<label><input type="checkbox" required name="aggregate" value="yes"> {% say "同意将此地计入后援会和海报的公开统计" "Include this place in public fan club and poster totals" %}</label> <button class="plain" name="action" value="share_note_place">{% say "确认" "Confirm" %}</button>{% endif %}
+</form>{% endif %}
 {% if user.family == note.family %}<form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}<input type="hidden" name="id" value="{{ note.id }}"><button name="action" value="remove">{% say "删除来信" "Delete letter" %}</button></form>{% endif %}</div>
 {% empty %}<p>{% say "试着做过？给大厨捎句话，讲讲这道菜在你家上桌的那一刻。" "Tried it? Tell the family how it went." %}</p>{% endfor %}
 {% include "report.html" with kind="page" target=p.pk %}

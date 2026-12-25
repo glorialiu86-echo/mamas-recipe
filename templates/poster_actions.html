@@ -1,4 +1,4 @@
-{% load words static %}{% qr_link poster_info.path as qr %}
+{% load words static %}{% qr_link poster_info.qr_path as qr %}
 {% if not poster_info.highlights and poster_info.machine_highlights %}<small>{% say "机翻" "Machine translated" %}</small>{% endif %}
 {% if poster_info.highlights %}<aside class="poster-picks" translate="no"><strong>{% say "看这招！" "The trick!" %}</strong>{% if poster_info.machine_highlights %}<small> · {% say '机翻' 'Machine translated' %}</small>{% endif %}
 {% for fact in poster_info.highlights %}<div dir="auto">{{ fact }}</div>{% endfor %}</aside>{% endif %}

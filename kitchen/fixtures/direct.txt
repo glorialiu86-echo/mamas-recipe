@@ -1,1 +1,1 @@
-{"format":"mama/1","recipe":{"title":"测试菜","cook":"测试家庭","language":"zh","country":"CN","region":"测试省","ingredients":[{"name":"样本","amount":"少许","unit":""}],"steps":["待示范"],"cues":"未知","conditions":"未知"}}
+{"format":"mama/1","recipe":{"title":"测试菜","cook":"测试家庭","language":"zh","country":"CN","region":"浙江","ingredients":[{"name":"样本","amount":"少许","unit":""}],"steps":["待示范"],"cues":"未知","conditions":"未知"}}

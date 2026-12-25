@@ -25,7 +25,7 @@ class ReturnToKitchen(TestCase):
         self.assertEqual(
             self.client.post(self.action, dict(reply, kind="success")).status_code, 400
         )
-        self.guest.post(self.action, dict(reply, kind="success", country="ES"))
+        self.guest.post(self.action, dict(reply, kind="success", country="ES", share_origin="on"))
         self.assertEqual(milestones(self.home)["success"], 1)
         self.assertEqual(list(milestones(self.home)["places"]), ["ES"])
 
@@ -80,3 +80,41 @@ class ReturnToKitchen(TestCase):
             "/r/1/v/1/?write=1#write",
             fetch_redirect_response=False,
         )
+
+    def test_consent_union_and_withdrawal(self):
+        def post(action, **kw):
+            return self.guest.post(self.action, dict(action=action, **kw)).status_code
+
+        def check(codes):
+            self.assertEqual(milestones(self.home, self.p)["places"], codes)
+            response = self.anon.get(self.home.get_absolute_url())
+            self.assertEqual(response.context["places"], codes)
+            self.assertContains(response, 'class="support-reach"', count=int(bool(codes)))
+
+        n = Note.objects.create(
+            page=self.p, family=self.other.family, result="TEST", kind="success", country="FR"
+        )
+        check([])
+        self.assertEqual(post("support_place", support_country="CN", aggregate="yes"), 404)
+        self.assertEqual(post("star"), 302)
+        self.assertContains(self.guest.get(self.url), 'name="support_country"')
+        self.assertEqual(post("support_place", support_country="CN"), 400)
+        self.assertEqual(post("support_place", support_country="TW", aggregate="yes"), 400)
+        check([])
+        self.assertEqual(post("support_place", support_country="FR", aggregate="yes"), 302)
+        check(["FR"])
+        self.assertEqual(post("share_note_place", id=n.pk, aggregate="yes"), 302)
+        check(["FR"])
+        self.assertEqual(post("forget_place"), 302)
+        check(["FR"])
+        self.assertEqual(post("support_place", support_country="CN", aggregate="yes"), 302)
+        check(["CN", "FR"])
+        self.assertEqual(post("forget_note_place", id=n.pk), 302)
+        check(["CN"])
+        self.assertEqual(post("unstar"), 302)
+        self.assertEqual(post("star"), 302)
+        check([])
+        self.assertEqual(post("share_note_place", id=n.pk, aggregate="yes"), 302)
+        n.hidden = True
+        n.save(update_fields=["hidden"])
+        check([])

@@ -36,7 +36,7 @@ class Journey(TestCase):
             cook="TEST 家人",
             language="zh",
             country="CN",
-            region="测试省",
+            region="浙江省",
             ingredients="TEST | 少许 | 未知",
             steps="待家人示范",
             cues="未知",
@@ -166,7 +166,7 @@ class Journey(TestCase):
             result="TEST result",
             changes="TEST changes",
             country="FR",
-            region="TEST",
+            region="Île-de-France",
         )
         self.guest.post(self.url + "action/", letter)
         self.assertFalse(Note.objects.exists())
@@ -205,7 +205,7 @@ class Journey(TestCase):
         self.assertNotContains(start, 'id="id_ingredients"')
         self.assertContains(self.guest.get(url + "?manual=1"), 'id="id_ingredients"')
         self.assertIn("少许", start.context["prompt"])
-        for text in ["ORIGINAL PRIDE", "PRIVATE STORY", "ORIGINAL COOK", "测试省"]:
+        for text in ["ORIGINAL PRIDE", "PRIVATE STORY", "ORIGINAL COOK", "浙江省"]:
             self.assertNotContains(start, text)
         raw = json.dumps(
             {
@@ -214,7 +214,7 @@ class Journey(TestCase):
                     "title": "VERSION ONE",
                     "cook": "OTHER COOK",
                     "country": "IT",
-                    "region": "OTHER REGION",
+                    "region": "Toscana",
                     "language": "it",
                     "pride": "AI PRIDE",
                 }
@@ -321,7 +321,7 @@ class Journey(TestCase):
         ]:
             self.assertEqual(self.client.post("/record/", {**self.form, **bad}).status_code, 200)
         self.assertEqual(Page.objects.count(), 0)
-        self.save(region="", no_region="on", steps="", ingredients="")
+        self.save(country="MC", region="", no_region="on", steps="", ingredients="")
         self.client.post(self.url + "action/", dict(action="publish", consent="on"))
         self.assertFalse(Book.objects.get().public)
         self.assertEqual(
@@ -487,7 +487,7 @@ class Journey(TestCase):
                 "cook": "奶奶",
                 "language": "zh",
                 "country": "CN",
-                "region": "测试省",
+                "region": "浙江省",
                 "ingredients": [{"name": "待确认", "amount": "少许"}],
                 "steps": ["待示范"],
                 "conditions": "未知",

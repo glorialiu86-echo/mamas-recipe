@@ -443,3 +443,7 @@ nav .login-link {white-space:nowrap}
 .picks {border:0;padding:0;margin:1.2em 0;min-width:0}
 .picks legend {font-weight:900}
 .picks label {display:block;margin-top:.55em;overflow-wrap:anywhere}
+
+.support-reach {margin:1.25rem auto;text-align:center;color:var(--ink);line-height:1.45;overflow-wrap:anywhere}
+.support-reach p {margin:0 0 .25em;font-size:1em}
+.support-reach strong {display:block;color:var(--rust);font-size:clamp(1.35rem,5.4vw,2rem);text-wrap:balance}

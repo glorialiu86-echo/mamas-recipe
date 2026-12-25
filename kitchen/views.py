@@ -21,9 +21,20 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST
 from jsonschema import ValidationError
 
-from . import community, covers, discovery, intake, mail, media, memories, protocol, translations
+from . import (
+    community,
+    covers,
+    discovery,
+    intake,
+    mail,
+    media,
+    memories,
+    places,
+    protocol,
+    translations,
+)
 from .forms import Recipe, Reply, Review, Signup, initial, tag_values, warm_print
-from .models import Book, Family, Note, Page, Tribute
+from .models import Book, Family, Note, Page, SupportOrigin, Tribute
 from .relationships import celebration
 from .templatetags.words import say as t
 
@@ -93,6 +104,18 @@ def milestones(family, page=None):
     if page:
         reports = reports.filter(page=page)
         books = books.filter(pk=page.book_id)
+    liked = SupportOrigin.objects.filter(book__in=books, book__stars=F("family")).exclude(
+        family=family
+    )
+    codes = set(liked.values_list("country", flat=True).distinct())
+    codes.update(
+        reports.filter(share_origin=True)
+        .exclude(country="")
+        .order_by()
+        .values_list("country", flat=True)
+        .distinct()
+    )
+    shared_codes = sorted({places.canonical(c, "")[0] for c in codes} - {""})
     return dict(
         stars=books.annotate(
             total_stars=Count("stars", distinct=True, filter=~Q(stars=family))
@@ -100,10 +123,8 @@ def milestones(family, page=None):
         or 0,
         success=reports.count(),
         latest_success=reports.select_related("page").order_by("-id").first(),
-        places=reports.exclude(country="")
-        .order_by("country")
-        .values_list("country", flat=True)
-        .distinct(),
+        places=shared_codes,
+        reach=places.reach(shared_codes),
     )
 
 
@@ -277,7 +298,7 @@ def detail(r, pk, v=None, reply=None):
         dict(
             p=p,
             b=b,
-            d=p.doc,
+            d=places.projected(p.doc),
             owner=owner,
             public=public,
             show_photo=show_photo,
@@ -300,6 +321,12 @@ def detail(r, pk, v=None, reply=None):
             blocked=community.blocked(me(r), b.family),
             **(milestones(b.family, p) if public else {}),
             starred=b.stars.filter(pk=me(r).pk).exists() if me(r) else False,
+            support_place=SupportOrigin.objects.filter(family=me(r), book=b)
+            .values_list("country", flat=True)
+            .first()
+            if me(r)
+            else None,
+            support_choices=places.choices if me(r) and not owner else [],
             proposals=Book.objects.select_related("proposal", "family")
             .filter(
                 parent__book=b,
@@ -733,6 +760,7 @@ def action(r, pk, v):
                     p.doc["pride"] = pride
                     p.translations = {}
                 try:
+                    places.apply(p.doc)
                     protocol.parse(json.dumps({"format": "mama/1", "recipe": p.doc}))
                 except (ValueError, ValidationError):
                     return HttpResponse(
@@ -763,11 +791,39 @@ def action(r, pk, v):
         else:
             Note.objects.filter(pk=item.pk).update(thanked_at=None)
         return redirect(item)
+    if a in ("support_place", "forget_place"):
+        if a == "forget_place":
+            SupportOrigin.objects.filter(book=b, family=f).delete()
+        else:
+            if (
+                b.family == f
+                or community.blocked(f, b.family)
+                or not b.stars.filter(pk=f.pk).exists()
+            ):
+                raise Http404
+            code = r.POST.get("support_country", "")
+            if code not in places.COUNTRIES or r.POST.get("aggregate") != "yes":
+                return HttpResponse(status=400)
+            SupportOrigin.objects.update_or_create(book=b, family=f, defaults={"country": code})
+        return redirect(p.get_absolute_url() + "#star")
+    if a in ("share_note_place", "forget_note_place"):
+        if not r.POST.get("id", "").isdecimal():
+            raise Http404
+        note = get(Note, page=p, family=f, kind="success", pk=r.POST["id"], hidden=False)
+        consent = a == "share_note_place"
+        if consent and (
+            not note.country or community.blocked(f, b.family) or r.POST.get("aggregate") != "yes"
+        ):
+            return HttpResponse(status=400)
+        note.share_origin = consent
+        note.save(update_fields=["share_origin"])
+        return redirect(p.get_absolute_url() + f"#letter-{note.pk}")
     if a == "star" and b.family != f:
         b.stars.add(f)
         return redirect(p.get_absolute_url() + "#star")
     elif a == "unstar":
         b.stars.remove(f)
+        SupportOrigin.objects.filter(book=b, family=f).delete()
     elif a == "propose" and b.family == f and b.parent_id:
         if community.blocked(f, b.parent.book.family):
             raise Http404
@@ -799,6 +855,9 @@ def action(r, pk, v):
                 note = Note.objects.create(
                     page=p,
                     family=f,
+                    share_origin=bool(
+                        d["share_origin"] and d["country"] and d["kind"] == "success"
+                    ),
                     picture=save_photo(f, d["image"]) if d["image"] else None,
                     **{k: d[k] for k in ("kind", "changes", "result", "country", "region", "city")},
                 )
@@ -865,7 +924,7 @@ def export(r, pk, v):
     public = p.approved and p.book.public and not p.book.hidden
     data = dict(
         format="mama/1",
-        recipe=p.doc,
+        recipe=places.projected(p.doc),
         version=p.number,
         source=credit(r, p),
         translations=[
@@ -876,10 +935,9 @@ def export(r, pk, v):
         responses=[
             dict(
                 family=n.family.name,
-                **{
-                    k: getattr(n, k)
-                    for k in ("kind", "changes", "result", "country", "region", "city")
-                },
+                **{k: getattr(n, k) for k in ("kind", "changes", "result", "city")},
+                country=places.canonical(n.country, n.region)[0],
+                region=places.canonical(n.country, n.region)[1],
             )
             for n in letters(p).exclude(family_id__in=community.ignored(me(r)))
         ]

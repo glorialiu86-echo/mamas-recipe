@@ -215,3 +215,14 @@ class Community(TestCase):
             )
         self.assertEqual(Report.objects.get().reason, "burst")
         self.assertEqual(Note.objects.filter(hidden=True).count(), 1)
+
+    def test_disagreement_alone_does_not_hide_a_recipe(self):
+        self.save()
+        self.publish()
+        path = f"/community/report/page/{self.p.pk}/"
+        self.anon.post(path, {"reason": "Our family makes the same thing elsewhere."})
+        self.assertEqual(self.anon.get(self.url).status_code, 200)
+        self.anon.post(path, {"hostility": "1", "reason": "Please look at this personal attack."})
+        self.assertIn("歧视或攻击", Report.objects.get().reason)
+        self.assertEqual(self.anon.get(self.url).status_code, 200)
+        self.assertNotContains(self.volunteer.get("/community/"), "personal attack.")

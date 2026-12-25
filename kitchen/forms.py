@@ -6,9 +6,9 @@ from django import forms
 from django.conf import settings
 from django.contrib.auth.forms import UserCreationForm
 from django.core.exceptions import ValidationError
-from django_countries import countries
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from . import places as geography
 from . import relationships
 from .templatetags.words import say as t
 
@@ -42,7 +42,20 @@ class Signup(UserCreationForm):
 
 
 def places():
-    return [("", "—"), *countries]
+    return [("", "—"), *geography.choices()]
+
+
+def validate_area(form, data):
+    try:
+        geography.apply(data)
+    except ValueError:
+        form.add_error(
+            "region",
+            t(
+                "请从所选国家或地区的一级区划中选择。",
+                "Choose a listed first-level region for this country or area.",
+            ),
+        )
 
 
 def photo(file):
@@ -125,7 +138,7 @@ fields = {
     ),
     "story": ("家庭故事 · 可选，单独私藏", "Family story · optional, saved privately", 2000),
     "language": ("原话的语言代码，如 zh、en、fr", "Original language code, e.g. zh, en, fr", 35),
-    "country": ("手艺来自哪个国家或地区？", "Country or territory of origin", 2),
+    "country": ("传承这道菜的家庭来自哪里？", "Where is the family tradition from?", 2),
     "region": ("省 / 州 / 一级行政区", "Province, state or first-level region", 80),
     "city": ("城市 · 可选", "City · optional", 60),
     "ingredients": (
@@ -243,6 +256,7 @@ class Recipe(TaggedPhoto):
 
     def clean(self):
         data = super().clean()
+        validate_area(self, data)
         if bool(data.get("region")) == bool(data.get("no_region")):
             self.add_error(
                 "region",
@@ -308,6 +322,7 @@ class Reply(PhotoForm):
         required=False, max_length=2000, widget=forms.Textarea(attrs={"rows": 2})
     )
     result = forms.CharField(max_length=3000, widget=forms.Textarea(attrs={"rows": 3}))
+    share_origin = forms.BooleanField(required=False)
     country = forms.ChoiceField(choices=places, required=False)
     region = forms.CharField(max_length=80, required=False)
     city = forms.CharField(max_length=60, required=False)
@@ -352,6 +367,7 @@ class Reply(PhotoForm):
 
     def clean(self):
         d = super().clean()
+        validate_area(self, d)
         if (d.get("region") or d.get("city")) and not d.get("country"):
             self.add_error("country", t("请选择国家或地区", "Choose a country or territory"))
         return d

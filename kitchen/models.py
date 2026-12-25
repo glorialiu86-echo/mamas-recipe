@@ -58,6 +58,19 @@ class Portrait(models.Model):
     flagged = models.BooleanField(default=False)
 
 
+class SupportOrigin(models.Model):
+    """An opt-in place for a current like. Not an identity or a home address."""
+
+    book = models.ForeignKey(Book, on_delete=models.CASCADE)
+    family = models.ForeignKey(Family, on_delete=models.CASCADE)
+    country = models.CharField(max_length=2)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["book", "family"], name="one_origin_per_like")
+        ]
+
+
 class Page(models.Model):
     submission = models.UUIDField(null=True, unique=True, editable=False)
     submitted_values = models.CharField(max_length=64, blank=True, editable=False)
@@ -93,6 +106,7 @@ class Note(models.Model):
     page = models.ForeignKey(Page, on_delete=models.CASCADE, related_name="notes")
     family = models.ForeignKey(Family, on_delete=models.PROTECT)
     kind = models.CharField(max_length=15)
+    share_origin = models.BooleanField(default=False)
     country = models.CharField(max_length=2, blank=True)
     region = models.CharField(max_length=80, blank=True)
     city = models.CharField(max_length=60, blank=True)

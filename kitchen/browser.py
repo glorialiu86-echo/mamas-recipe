@@ -72,7 +72,7 @@ class TwoKitchens(StaticLiveServerTestCase):
                 story="",
                 language="zh",
                 country="CN",
-                region="测试省",
+                region="浙江",
                 no_region=False,
                 city="",
                 ingredients=[
@@ -243,7 +243,7 @@ class TwoKitchens(StaticLiveServerTestCase):
         expect(english).to_be_checked()
         expect(english).to_be_disabled()
         self.assertIn("into en.", a.input_value("#notes"))
-        self.assertIn("测试省", a.input_value("#notes"))
+        self.assertIn("浙江", a.input_value("#notes"))
         self.assertIn("CN", a.input_value("#notes"))
         a.check(".target-picker input[value=it]")
         self.assertIn("into en, it.", a.input_value("#notes"))
@@ -686,7 +686,8 @@ class MobileTribute(StaticLiveServerTestCase):
                     p.goto(url + "?utm_source=test")
                     expect(p.locator("h1")).to_have_text("我女儿说：" + words)
                     expect(p.locator("#wechat")).to_be_visible()
-                    expect(p.locator("#places")).to_contain_text("法国")
+                    expect(p.locator("#places,#by,.dish,.poster-picks")).to_have_count(0)
+                    expect(p.locator(".recipe")).to_have_text("快来看看我女儿给我建的全球后援会！")
                     expect(p.locator("#likes strong")).to_have_text("1")
                     expect(p.locator("#made strong")).to_have_text("1")
                     expect(p.locator("body")).not_to_contain_text("not in the poster")
@@ -798,7 +799,7 @@ class MobileReading(StaticLiveServerTestCase):
                         cook="NO_CREDIT",
                         language="en",
                         country="US",
-                        region="NO_REGION",
+                        region="Wisconsin",
                         ingredients=["NO_MATERIAL"],
                         steps=["Test 1"],
                         cues="Unknown",
@@ -939,7 +940,7 @@ class MobileReading(StaticLiveServerTestCase):
                 title="测试",
                 cook="NO_NAME",
                 country="CN",
-                region="NO_LOCATION",
+                region="山东",
                 language="zh",
                 pride="原话",
                 ingredients=[dict(name="样本", amount="NO_AMOUNT", unit="NO_UNIT")],
@@ -975,14 +976,14 @@ class MobileReading(StaticLiveServerTestCase):
                 p.click("#reader-tools>summary")
                 prompt = p.input_value("#reader-prompt")
                 self.assertIn("from zh to es.", prompt)
-                self.assertIn("NO_LOCATION", prompt)
+                self.assertIn("山东", prompt)
                 self.assertNotIn("NO_AMOUNT", prompt)
                 full = p.input_value("#full-request")
                 for wanted in [
                     "NO_AMOUNT",
                     "NO_YIELD",
                     "NO_UNIT",
-                    "NO_LOCATION",
+                    "山东",
                     "CN",
                     "原话",
                     "−12°C",
@@ -1275,7 +1276,7 @@ class AcrossTables(StaticLiveServerTestCase):
                 title="家庭测试",
                 cook="家人",
                 country="CN",
-                region="测试",
+                region="浙江",
                 language="zh",
                 pride="手写测试",
                 ingredients=[dict(name="物品甲", amount="未知", unit="")],
@@ -1374,7 +1375,7 @@ class MobileAdaptation(StaticLiveServerTestCase):
                         title="测试小碗",
                         cook="测试大厨",
                         country="CN",
-                        region="测试省",
+                        region="浙江",
                         language="zh",
                         ingredients=[dict(name="测试材料", amount="一点儿", unit="")],
                         steps=["演示动作"],
@@ -1526,7 +1527,7 @@ class PosterQR(StaticLiveServerTestCase):
         from django.test import Client
 
         from . import media
-        from .models import Family, Tribute
+        from .models import Family, Note, Tribute
         from .test_discovery import BASE
 
         family = Family.objects.create(
@@ -1536,7 +1537,7 @@ class PosterQR(StaticLiveServerTestCase):
         photo = book.memories.create(
             public=True, kind="photo", portrait=media.fallback(family, sample_image().read(), None)
         )
-        quote = "她说：再来一碗！"
+        quote = "我老师做的饺子天下第一！"
         page = book.pages.create(
             number=1,
             approved=True,
@@ -1569,6 +1570,28 @@ class PosterQR(StaticLiveServerTestCase):
                 photo_response = client.get(info["photo"], secure=True)
                 routes[site + info["photo"]] = ("image/jpeg", photo_response.content)
 
+            # Save fresh public projections as a real second household reacts, then
+            # switch the responses without reloading the open family page.
+            other = Family.objects.create(
+                manager=User.objects.create_user("tester"), name="Visitor"
+            )
+            art = page.get_absolute_url() + "thanks/?lang=en&art=1"
+            versions = [routes[site + art][1]]
+            book.stars.add(other)
+            versions.append(client.get(art, secure=True).content)
+            Note.objects.create(
+                page=page,
+                family=other,
+                kind="success",
+                result="TEST",
+                country="FR",
+                share_origin=True,
+            )
+            versions.append(client.get(art, secure=True).content)
+            book.stars.remove(other)
+            versions.append(client.get(art, secure=True).content)
+            self.assertEqual(client.get(family.get_absolute_url(), secure=True).status_code, 200)
+
         def local(route):
             addr = route.request.url
             if addr in routes:
@@ -1582,6 +1605,7 @@ class PosterQR(StaticLiveServerTestCase):
 
         with sync_playwright() as pw:
             for engine in (pw.chromium, pw.webkit):
+                routes[site + art] = ("application/json", versions[0])
                 browser = engine.launch()
                 try:
                     p = browser.new_page(
@@ -1596,8 +1620,10 @@ class PosterQR(StaticLiveServerTestCase):
                         p.goto(url)
                         info = json.loads(p.locator("#poster-info").text_content())
                         self.assertEqual(info["quote"], quote)
-                        self.assertEqual(info["role"], "Teacher")
-                        self.assertEqual(info["highlights"], ["抖开", "包起", "捏紧"])
+                        expected = site + family.get_absolute_url() if mode == "thanks" else url
+                        if mode == "card":
+                            self.assertEqual(info["role"], "Teacher")
+                            self.assertEqual(info["highlights"], ["抖开", "包起", "捏紧"])
                         self.assertEqual(
                             info["prefix"], "My student says: " if mode == "thanks" else ""
                         )
@@ -1616,18 +1642,20 @@ class PosterQR(StaticLiveServerTestCase):
                         if mode == "thanks":
                             self.assertEqual(max(sizes.values()), sizes[quote])
                             self.assertEqual(sizes[quote], sizes[info["prefix"]])
-                            self.assertGreater(sizes[quote], sizes[info["title"]])
+                            self.assertNotIn("TEST", sizes)
+                            self.assertNotIn("抖开", sizes)
+                            self.assertEqual(info["awards"], [])
                         else:
                             self.assertEqual(max(sizes.values()), sizes[info["title"]])
                             self.assertGreater(sizes[info["title"]], sizes[quote])
-                        self.assertGreater(sizes[quote], sizes["抖开"])
-                        self.assertEqual(len({sizes[line] for line in info["highlights"]}), 1)
+                            self.assertGreater(sizes[quote], sizes["抖开"])
+                            self.assertEqual(len({sizes[line] for line in info["highlights"]}), 1)
                         with p.expect_download() as dl:
                             p.tap("#download")
                         with Image.open(io.BytesIO(dl.value.path().read_bytes())) as image:
                             self.assertEqual(image.width, 1080)
                             tags = zxingcpp.read_barcodes(image)
-                            self.assertEqual([tag.text for tag in tags], [url])
+                            self.assertEqual([tag.text for tag in tags], [expected])
                             rgb = image.convert("RGB")
                             corner = tags[0].position.top_left
                             paper = rgb.getpixel((10, rgb.height - 10))
@@ -1639,10 +1667,29 @@ class PosterQR(StaticLiveServerTestCase):
                             )
                             with Image.open(compressed) as shared:
                                 self.assertEqual(
-                                    [tag.text for tag in zxingcpp.read_barcodes(shared)], [url]
+                                    [tag.text for tag in zxingcpp.read_barcodes(shared)], [expected]
                                 )
                         self.assertTrue(
                             p.evaluate("document.documentElement.scrollWidth<=innerWidth")
                         )
+                        if mode == "thanks":
+                            initial = p.locator("#poster").evaluate("im=>im.naturalHeight")
+                            for version in [1, 2, 3, 0]:
+                                routes[site + art] = ("application/json", versions[version])
+                                p.evaluate("window.typeSizes={}")
+                                p.tap("#save")
+                                expect(p.locator("#save")).to_be_enabled(timeout=8000)
+                                expect(p.locator("#poster")).to_be_visible()
+                                lines = p.evaluate("window.typeSizes")
+                                height = p.locator("#poster").evaluate(
+                                    "async im=>{await im.decode();return im.naturalHeight}"
+                                )
+                                self.assertEqual("family" in lines, version in (1, 2))
+                                self.assertEqual("time" in lines, version in (2, 3))
+                                self.assertEqual("France" in lines, version in (2, 3))
+                                if version:
+                                    self.assertGreater(height, initial)
+                                else:
+                                    self.assertEqual(height, initial)
                 finally:
                     browser.close()

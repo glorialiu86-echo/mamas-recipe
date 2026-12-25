@@ -5,7 +5,7 @@ from django.utils.translation import override
 
 from . import covers, places, relationships, translations, tribute
 from .models import CoverTranslation, Tribute
-from .templatetags.words import country, qr_link, say
+from .templatetags.words import qr_link, say
 
 
 def language(request, page):
@@ -26,7 +26,27 @@ def info(request, page, card=None):
     if request.GET.get("lang") in (*relationships.LANGS, "original"):
         suffix = "?lang=" + request.GET["lang"]
         path += suffix
-    selected = card or Tribute.objects.filter(page=page, enabled=True).first()
+    stats = milestones(page.book.family, page)
+    if card:
+        item = card.shared_photo
+        photo = f"{item.get_absolute_url()}image/?shared=1&rev={item.revision}" if item else ""
+        portrait = item.portrait if item else None
+        return dict(
+            kind="cook",
+            path=path,
+            suffix=suffix,
+            lang=lang,
+            source=source,
+            qr_path=page.book.family.get_absolute_url(),
+            photo=photo,
+            mask=photo + "&mask=1" if portrait and "mask" in portrait.sizes else "",
+            prefix=tribute.caption(card, lang),
+            quote=doc["pride"],
+            invite=tribute.invitation(card, lang),
+            reach=places.reach(stats["places"], lang),
+            awards=tribute.awards(stats, lang),
+        )
+    selected = Tribute.objects.filter(page=page, enabled=True).first()
     raw = doc.get("relation") or doc["cook"]
     role = raw
     machine = False
@@ -47,9 +67,7 @@ def info(request, page, card=None):
         names.update(k for k, v in relationships.LOOKUP.items() if v == row)
         names.add({"爸爸": "爸", "妈妈": "妈"}.get(row[0], ""))
     show_role = bool(
-        not card
-        and doc.get("relation")
-        and not any(name and name in doc["pride"].casefold() for name in names)
+        doc.get("relation") and not any(name and name in doc["pride"].casefold() for name in names)
     )
     highlights = doc.get("highlights", [])
     translated = False
@@ -67,20 +85,11 @@ def info(request, page, card=None):
                 translated = True
     photo = ""
     portrait = None
-    if card:
-        item = card.shared_photo
-        if item:
-            photo = f"{item.get_absolute_url()}image/?shared=1&rev={item.revision}"
-            portrait = item.portrait
-    elif public_cover(page):
+    if public_cover(page):
         photo = page.get_absolute_url() + "picture/?shared=1"
         portrait = page.portrait
-    stats = milestones(page.book.family, page)
     with override("zh-hans" if lang == "zh" else lang):
-        area = doc.get("region")
-        if lang != source:
-            area = places.region(doc.get("country"), area, lang) or area
-        location = " · ".join(filter(None, [country(doc.get("country")), area]))
+        location = places.location(doc.get("country"), doc.get("region"), lang)
         likes = say("个家庭点赞", "family likes")
         made = say("次成功复现", "successful recreations")
         honors = "   ·   ".join(
@@ -88,6 +97,7 @@ def info(request, page, card=None):
         )
     return dict(
         path=path,
+        qr_path=path,
         suffix=suffix,
         lang=lang,
         source=source,
@@ -102,12 +112,12 @@ def info(request, page, card=None):
         show_role=show_role,
         role=role,
         translated=machine,
-        prefix=tribute.caption(card, lang) if card else "",
+        prefix="",
         honors=honors,
-        kind="cook" if card else "recorder",
+        kind="recorder",
     )
 
 
 def response(request, page, card=None):
     result = info(request, page, card)
-    return JsonResponse(dict(content=result, qr=qr_link({"request": request}, result["path"])))
+    return JsonResponse(dict(content=result, qr=qr_link({"request": request}, result["qr_path"])))
