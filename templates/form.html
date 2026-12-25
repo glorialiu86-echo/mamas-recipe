@@ -1,0 +1,6 @@
+{% extends 'base.html' %}{% load words %}
+{% block main %}<div class="paper narrow">
+<h1>{{ heading|default:"" }}{% if not heading %}{% say "欢迎回家" "Welcome home" %}{% endif %}</h1>
+<form method="post">{% csrf_token %}{{ form.as_p }}
+<button>{% if heading %}{% say "创建相册" "Create album" %}{% else %}{% say "登录" "Sign in" %}{% endif %}</button></form>
+{% if not heading %}<a href="/signup/">{% say "第一次来？建一本家庭相册" "First visit? Create a family album" %}</a>{% endif %}</div>{% endblock %}

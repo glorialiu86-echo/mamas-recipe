@@ -1,0 +1,13 @@
+{% extends 'base.html' %}{% load words %}{% block main %}
+<article class="paper narrow"><small>FROM OUR FAMILY TO YOURS</small>
+<h1>{% say "手艺可以在我身上失传。" "I may never master it." %}</h1>
+<p>{% say "但它可以在世界上另一个家庭的厨房里复活。会做菜的人可以是爸爸、奶奶，也可以是任何一位家人。你只要愿意听、愿意记，就能帮他们留下这本书。" "But the dish can come alive in another family’s kitchen. Dad, Grandma, anyone in the family can be the cook. All you need to do is listen and record." %}</p>
+<h2 id="guide">{% say "站在灶台旁，问这几句" "Questions by the stove" %}</h2>
+{% include 'guide.html' %}
+<a class="btn" href="/record/">{% say "开始记录" "Start recording" %}</a>
+<h2>{% say "所有人都应该尊重别人的妈妈。" "Respect every family." %}</h2>
+<p>{% say "点 Star 表达感谢。口味不同，另存一版。欢迎如实分享结果、技术纠错、澄清和安全提醒。禁止羞辱、冒名和未经同意的资料。用配方页的举报入口申请处理、撤回或申诉，维护者可隐藏内容或限制违规账号。" "Give a Star to say thanks. Fork for different tastes. Honest results, corrections and safety concerns are welcome. No insults, impersonation or unapproved material. Use the recipe report form for review, withdrawal or appeal. Moderators can hide content or restrict accounts." %}</p>
+<h2 id="terms">Family Share / 1</h2>
+<p>{% say "仅在本人及权利人同意后发布。公开配方文字可由他人非商业复制、翻译、改编和再分享，须保留家庭、贡献者、原版链接与版本，注明改动并沿用同一许可。照片与来信仅授权本站展示（来信文字随版本导出），另行使用请征求同意。私稿不授权分享。" "Publish only with permission. Public recipe text may be copied, translated, adapted and shared noncommercially with family, cook, source link and version credited. Mark changes and keep these terms. Photos and letters are for display here (letter text included in exports). Seek permission for further use. Private drafts grant no rights." %}</p>
+<p>{% say "管理员可将菜谱整本转私有，来信作者可删除自己的来信。撤回无法收回既有副本、分支或其来源署名。不要填写门牌、联系方式或敏感信息。家庭名随公开贡献显示，登录名不公开。原图私存，展示图去除元数据。本站使用登录和语言 Cookie，不售卖数据、不收费、不代理 AI。" "Managers can withdraw books. Authors can delete letters. Existing copies, forks and credits cannot be recalled. Omit addresses, contact details and sensitive data. Family names accompany contributions. Logins and originals stay private, display photos strip metadata. We use session and language cookies. No data sales, subscriptions or AI proxy." %}</p>
+</article>{% endblock %}

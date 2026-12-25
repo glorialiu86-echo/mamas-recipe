@@ -1,0 +1,61 @@
+{% extends 'base.html' %}{% load words %}
+{% block title %}{{ d.title }} · {{ b.family }}{% endblock %}
+{% block main %}
+<div class="row"><a href="{{ b.family.get_absolute_url }}">← {{ b.family }}</a>
+{% for version in versions %}<a href="{{ version.get_absolute_url }}">v{{ version.number }}{% if not version.approved or not b.public %} · {% say "私藏" "private" %}{% endif %}</a>{% endfor %}
+{% if owner %}<a href="/r/{{ b.id }}/edit/">{% say "编辑最新版" "Edit latest" %}</a>{% endif %}</div>
+<section class="hero compact"><div>
+<small>{{ d.country|country }}　{{ d.region }} {{ d.city }}　 /　 v{{ p.number }} · {{ d.language }}</small>
+<h1>{{ d.title }}</h1><h3>{% say "手艺来自" "By" %} {{ d.cook }} · {{ b.family }}</h3>
+<p>{{ d.story|linebreaksbr }}</p>
+{% if b.parent %}<p>Fork · <a href="{{ b.parent.get_absolute_url }}">{{ b.parent.book.family }} / {{ b.parent.doc.cook }} v{{ b.parent.number }}</a></p>{% endif %}
+{% if p.merged %}<p>PR · <a href="{{ p.merged.get_absolute_url }}">{{ p.merged.book.family }} / {{ p.merged.doc.cook }} v{{ p.merged.number }}</a></p>{% endif %}
+{% if public %}<div class="row">
+{% if not owner %}<form action="{{ p.get_absolute_url }}action/" method="post">{% csrf_token %}<button name="action" value="{% if starred %}unstar{% else %}star{% endif %}">{% if starred %}★{% else %}☆{% endif %} Star · {{ b.stars.count }}</button></form>{% else %}★ {{ b.stars.count }} Stars{% endif %}
+<button class="plain share">{% say "分享 ↗" "Share ↗" %}</button><a href="/fork/{{ p.id }}/">Fork</a></div>
+{% else %}<strong>{% say "私藏 · 只有管理员可见" "Private · manager only" %}</strong>{% endif %}
+</div>{% if p.photo %}<figure class="print"><img src="{{ p.get_absolute_url }}picture/" alt="{{ d.cook }} · {{ d.title }}"><em>{{ d.cook }}　/　{{ p.created|date:"Y.m.d" }}</em></figure>{% endif %}</section>
+<article class="paper narrow">
+<div class="row"><button class="plain" id="original">{% say "原文" "Original" %} · {{ d.language }}</button>
+<button class="plain" id="copy">{% say "复制原文" "Copy original" %}</button>
+<a href="{{ p.get_absolute_url }}export/">↓ JSON</a>
+{% if owner and p.photo %}<a href="{{ p.get_absolute_url }}original/">{% say "下载原图" "Original photo" %}</a>{% endif %}</div>
+<p id="translation" data-source="{{ d.language }}" data-public="{{ public|yesno:'yes,no' }}">{% say "原文为准。设备不支持本地翻译时可复制原文。" "The original is authoritative. Copy it if on-device translation is unavailable." %}</p>
+{% say "未确认" "Unconfirmed" as gap %}
+<section id="recipe">
+<h2>{% say "食材" "Ingredients" %}</h2>
+{% for item in d.ingredients %}<div class="ingredient"><span>{{ item.name }}</span><strong translate="no">{{ item.amount|default:gap }} {{ item.unit }}</strong></div>{% empty %}{{ gap }}{% endfor %}
+<h2>{% say "做法" "Method" %}</h2><ol>{% for step in d.steps %}<li>{{ step }}</li>{% empty %}{{ gap }}{% endfor %}</ol>
+<h3>{% say "怎么判断" "What to look for" %}</h3><p>{{ d.cues|default:gap|linebreaksbr }}</p>
+<h3>{% say "火候与条件" "Cooking conditions" %}</h3><p>{{ d.conditions|default:gap|linebreaksbr }}</p>
+<h3>{% say "产量" "Yield" %}</h3><p translate="no">{{ d.yield_text|default:gap }}</p>
+<h3>{% say "替代材料" "Substitutions" %}</h3><p>{{ d.substitutes|default:gap|linebreaksbr }}</p>
+<h3>{% say "保存" "Storage" %}</h3><p>{{ d.storage|default:gap|linebreaksbr }}</p>
+<h3>{% say "还要问家人的事" "Open questions" %}</h3><p>{{ d.unknown|default:gap|linebreaksbr }}</p></section>
+{{ d|json_script:"doc" }}
+<p class="notice">{% say "这是家庭经验，未经食品安全验证。请核对过敏原及当地食品安全指引，关键条件不明时先向家人确认。" "Unverified family knowledge. Check allergens and local food safety guidance. Clarify uncertain conditions before cooking." %}</p>
+{% if public %}<a href="/about/#terms">Family Share / 1</a>{% endif %}</article>
+<div class="narrow">
+{% if owner %}
+{% if current and not public and not b.hidden %}<form method="post" action="{{ p.get_absolute_url }}action/" class="paper">{% csrf_token %}
+<h2>{% say "一起核对，再翻开这一页" "Read it back together" %}</h2>
+<label><input type="checkbox" required name="consent">{% say "家人确认了内容、署名与地域，同意公开此版及先前已发布版本，并按以下许可分享文字。" "Our cooks reviewed text, credit and location and approve sharing this and earlier published versions under these terms." %}</label> <a href="/about/#terms">Family Share / 1</a>
+{% if p.photo %}<p><label><input type="checkbox" required name="photo_ok">{% say "摄影者和所有出镜人同意公开展示" "Photographer and everyone pictured consent to public display" %}</label></p>{% endif %}
+<p><button name="action" value="publish">{% say "公开给其他家庭" "Publish for other families" %}</button></p></form>{% endif %}
+{% if b.public %}<form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}
+<button class="plain" name="action" value="withdraw">{% say "撤回所有公开版本" "Withdraw all versions" %}</button>
+{% if public and b.parent %}<button name="action" value="propose">{% say "向原家庭提出改进" "Propose changes upstream" %}</button>{% endif %}</form>{% endif %}
+{% for branch in proposals %}<p>PR · <a href="{{ branch.get_absolute_url }}">{{ branch.family }}</a>　<a href="/r/{{ b.id }}/merge/{{ branch.id }}/">{% say "审阅并载入为私稿" "Review as draft" %}</a></p>{% endfor %}
+{% endif %}
+{% if public %}
+<h2>{% say "从别家的厨房寄来" "Letters from other kitchens" %} · v{{ p.number }}</h2>
+{% for note in notes %}<div class="paper"><small>#{{ note.id }}　{{ note.kind }}　{{ note.country|country }} {{ note.region }} {{ note.city }}</small><h3>{{ note.family }}</h3>
+{% if note.photo %}<img src="{{ p.get_absolute_url }}picture/{{ note.id }}/" alt="{{ note.family }}">{% endif %}
+<p>{{ note.changes|linebreaksbr }}</p><p>{{ note.result|linebreaksbr }}</p>
+{% if user.family == note.family %}<form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}<input type="hidden" name="id" value="{{ note.id }}"><button name="action" value="remove">{% say "删除来信" "Delete letter" %}</button></form>{% endif %}</div>
+{% empty %}<p>{% say "试着做过？告诉家人，哪一步让你想起了他们。" "Tried it? Tell the family how it went." %}</p>{% endfor %}
+{% if user.is_authenticated %}<details {% if reply.errors %}open{% endif %}><summary>{% say "写下复现记录、提问或安全提醒" "Record an attempt, ask or flag safety concerns" %}</summary>
+<form method="post" enctype="multipart/form-data" action="{{ p.get_absolute_url }}action/">{% csrf_token %}{{ reply.as_p }}<button name="action" value="note">{% say "公开来信" "Send public letter" %}</button></form></details>
+{% else %}<a href="/login/?next={{ p.get_absolute_url }}">{% say "登录后写下复现记录 →" "Sign in to record your attempt →" %}</a>{% endif %}
+<details><summary>{% say "举报或申请撤回" "Report or request withdrawal" %}</summary><form method="post" action="/r/{{ b.id }}/report/">{% csrf_token %}<textarea name="reason" required maxlength="2000" aria-label="Report"></textarea><button>{% say "交给维护者" "Submit privately" %}</button></form></details>
+{% endif %}</div>{% endblock %}

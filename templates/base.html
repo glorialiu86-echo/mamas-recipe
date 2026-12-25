@@ -1,0 +1,12 @@
+{% load words static %}<!doctype html>
+<html lang="{{ request.LANGUAGE_CODE }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Mama’s Recipe{% endblock %}</title>
+<link rel="stylesheet" href="{% static 'album.css' %}"><script defer src="{% static 'album.js' %}"></script></head>
+<body><header><nav><a class="logo" href="/"><span>♡</span> Mama’s Recipe</a>
+<a href="/about/">{% say "缘起" "Our story" %}</a>
+{% if user.is_authenticated %}<a href="/mine/">{% say "我家相册" "Our album" %}</a><form method="post" action="/logout/">{% csrf_token %}<button class="plain">{% say "退出" "Sign out" %}</button></form>
+{% else %}<a href="/login/">{% say "登录" "Sign in" %}</a>{% endif %}
+<form method="post" action="/language/">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="plain" name="language" value="{% say 'en' 'zh-hans' %}">{% say "EN" "中文" %}</button></form>
+<a class="btn" href="{% if user.is_authenticated %}/record/{% else %}/signup/{% endif %}">{% say "＋ 记录一道菜" "＋ Record a dish" %}</a></nav></header>
+<main>{% for message in messages %}<p class="notice" role="status">{{ message }}</p>{% endfor %}{% block main %}{% endblock %}</main>
+<footer><em>From our family to yours.</em><a href="/about/">{% say "约定与隐私" "Privacy & terms" %}</a><a href="/schema.json">mama/1</a><a href="https://github.com/glorialiu86-echo/mamas-recipe">GitHub ↗</a></footer></body></html>

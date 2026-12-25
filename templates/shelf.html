@@ -1,0 +1,25 @@
+{% extends 'base.html' %}{% load words static %}
+{% block main %}
+{% if album %}
+<section class="honor"><small>FAMILY ALBUM · {{ album.id|stringformat:"04d" }}</small><h1>{{ album }}</h1>
+<p>★ {{ stars }} Stars　 ·　 {{ success }} {% say "次成功复现" "successful recreations" %}　 ·　 {{ places|length }} {% say "个国家或地区" "countries or territories" %}</p>
+{% for c in places %}{{ c|country }}　{% endfor %}
+<button type="button" class="plain share">{% say "分享家庭荣誉卡 ↗" "Share family card ↗" %}</button></section>
+<div class="row"><a href="?">{% say "全部" "Everyone" %}</a>{% for cook in cooks %}<a href="?cook={{ cook|urlencode }}">{{ cook }}</a>{% endfor %}</div>
+{% else %}
+<section class="hero"><div><small>THE FAMILY COOKBOOK　 /　 VOL. 01</small>
+<h1>{% say "把家里的味道，" "A family recipe," %}<br><i>{% say "传到另一张餐桌。" "a table far away." %}</i></h1>
+<p>{% say "我没有学会妈妈的拿手菜。可只要把她的手艺记下来，也许有一天，世界另一头的一家人会把它端上桌。" "I never learned to cook like Mum. But if I write down what she does, a family halfway around the world might bring her dish to their table." %}</p>
+<a class="btn" href="{% if user.is_authenticated %}/record/{% else %}/signup/{% endif %}">{% say "从问家人第一句话开始" "Start with one question" %}　→</a>
+<a class="under" href="/about/#guide">{% say "采集小抄" "Interview guide" %}</a></div>
+{% with p=cards.0 %}<div class="print heroart">{% if p.photo %}<a href="{{ p.get_absolute_url }}"><img src="{{ p.get_absolute_url }}picture/" alt="{{ p.doc.cook }}"><em>{{ p.doc.cook }} · {{ p.doc.title }}</em></a>{% else %}<img src="{% static 'kitchen.svg' %}" alt=""><em>From our family to yours. ♡</em>{% endif %}</div>{% endwith %}</section>
+{% endif %}
+<div class="sectionhead"><h2>{% if album %}{% say "我家的拿手菜" "Family specialties" %}{% else %}{% say "翻开家庭相册" "From the albums" %}{% endif %}</h2><span>✳</span></div>
+<div class="grid">{% for p in cards %}<a class="print" href="{{ p.get_absolute_url }}">
+{% if p.photo %}<img loading="lazy" src="{{ p.get_absolute_url }}picture/" alt="{{ p.doc.cook }}">{% else %}<div class="blank">{{ p.doc.title|first }}</div>{% endif %}
+<small>{{ p.doc.country|country }} · {{ p.doc.region }}　{% if not p.approved or not p.book.public %}{% say "私藏" "Private" %}{% endif %}</small>
+<h3>{{ p.doc.title }}</h3>{{ p.book.family }} · {{ p.doc.cook }}　☆ {{ p.book.stars.count }}</a>
+{% empty %}<div class="empty"><h3>{% say "这里，留给第一张合照。" "A space for the first family photo." %}</h3>
+<p>{% say "不用摆盘。拍下家人把菜端上桌的那一刻，就很好。" "No styling needed. Catch the moment someone brings the dish to the table." %}</p>
+<a href="/record/">{% say "先私藏一页 →" "Save a private page →" %}</a></div>{% endfor %}</div>
+{% endblock %}
