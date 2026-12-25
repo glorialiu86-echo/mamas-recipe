@@ -2,6 +2,21 @@
 
 在手机上打开 `/start/`，复制[中文](../static/interview-zh.txt)或[英文](../static/interview.txt)指令，贴进新对话。先问家人愿不愿意。随时点「整理菜谱」，把[中文](../static/export-zh.txt)或[英文](../static/export.txt)指令贴回原对话。回到网页，粘贴整段回复或选一个文字文件，点「预览」。格式有误时，复制修正指令贴回原对话，再导入新回复。真实采访时请先考虑外部聊天服务的数据处理方式，避免发送无关的私人资料。
 
+## 家庭计量与补充导入（2026-12-25）
+
+在 ChatGPT 临时聊天和 Gemini 未登录普通对话中分别粘贴中文采访指令。两者第一问均征求记录和分享资料的同意。提供同一份虚构笔记，明确不收录玩笑或故事，要求收工。将整理指令贴回各自对话。之后再说明另有清水、给出刻度和已确认的估算依据，要求整份更新。所有数值均为测试设定，不是烹饪建议。
+
+| 对话 | 首稿 | 补充稿 |
+| --- | --- | --- |
+| ChatGPT | [原文](../kitchen/fixtures/chatgpt-measures.txt)保留花碗、秤和三项原话 | [更新](../kitchen/fixtures/chatgpt-measures-update.txt)保留原料顺序，清水标明估算 |
+| Gemini | [原文](../kitchen/fixtures/gemini-measures.txt)保留实测和原话，额外追问芝麻准确重量 | [更新](../kitchen/fixtures/gemini-measures-update.txt)按补充说明移除追问，清水标明估算 |
+
+按网页可见的完整回复转录，未修改字段，四份均直接通过本地访客预览。实测的熟玉米粒显示 18 g 和「抓一小把」，芝麻只有「撒一点」。补充后清水显示「约 90 mL」「AI 估算」及原话。ChatGPT 显示已复制时，自动化剪贴板仍读到上一次的口述，因此不把本次试用当作系统剪贴板或真机切换应用的验证。
+
+针对多余追问，指令改为认可非数值用量。在新的 Gemini 对话中使用同一份首稿笔记，[第二次](../kitchen/fixtures/gemini-measures-recheck.txt)没有追问重量，但工具中漏掉了秤。补充逐项核对实际工具、禁止根据数字反推工具的指令。[第三次](../kitchen/fixtures/gemini-measures-tools.txt)保留花碗和秤，也没有再问重量。两次均在本地直接导入。最后一轮指令只在 Gemini 复测，不能保证模型每次表现一致，仍要由家人核对。
+
+离线重放用 `python manage.py test kitchen.test_guest.GuestPreview.test_household_measure_replies kitchen.tests.Journey.test_interview_measurement_revisions`。六份回复都走访客预览，首稿与补充稿还在一次性测试数据库中验证手写宣言、分版保存、公开读取和历史导出。测试资料未作为真实投稿发布。
+
 ## 两段指令试用
 
 [ChatGPT 临时聊天样本](../kitchen/fixtures/chatgpt-split-draft.txt)来自新版中文指令的虚构采访。第一轮只问家人是否同意记录和分享。告诉它奶奶指着无标签瓶子说“来一点儿”，没看见她倒，也不认识工具。它请我问奶奶瓶中物，没有猜调料。未补充答案，直接把整理指令贴回同一对话。可见回复全文原样导入访客预览，只有“回家小碗”、奶奶和三个待确认问题。内置浏览器测试中，聊天页显示已复制，但自动化读取剪贴板仍是上一次的指令，这次使用了可见正文。此试验没有验证跨应用系统剪贴板。
