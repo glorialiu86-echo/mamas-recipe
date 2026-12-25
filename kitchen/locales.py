@@ -596,6 +596,7 @@ Now|Ahora|Ora|Maintenant|今回|Agora|Jetzt|현재
 Cook’s credit|Nombre de quien cocina|Chi cucina|Nom en cuisine|料理した人|Quem cozinha|Wer kocht|요리한 분
 Festivals or topics|Fiestas o temas|Feste o temi|Fêtes ou thèmes|行事・テーマ|Festas ou temas|Feste oder Themen|명절·주제
 Original language|Idioma original|Lingua originale|Langue d’origine|元の言語|Idioma original|Originalsprache|원래 언어
+Fill in missing details · optional|Completar datos · opcional|Completa i dati mancanti · facoltativo|Compléter les informations · facultatif|足りない情報を追加・任意|Completar dados · opcional|Fehlende Angaben ergänzen · optional|빠진 정보 추가 · 선택 사항
 Add family roots · optional|Añadir raíces familiares · opcional|Aggiungi le origini familiari · facoltativo|Ajouter les origines familiales · facultatif|家族に伝わった地域を追加・任意|Adicionar raízes familiares · opcional|Familiäre Wurzeln ergänzen · optional|가족에게 전해진 지역 추가 · 선택
 Family provenance|Raíces familiares|Radici familiari|Origines familiales|家族に伝わった地域|Raízes da família|Familiäre Wurzeln|가족에게 전해진 지역
 No first-level region|Sin provincia o estado|Nessuna regione applicabile|Sans région applicable|該当する州・省なし|Sem estado ou província|Keine passende Region|해당 시·도 없음

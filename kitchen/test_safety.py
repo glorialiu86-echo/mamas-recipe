@@ -59,6 +59,19 @@ class SafetyFlows(TestCase):
         self.assertFalse(Page.objects.exists())
         self.assertFalse(Report.objects.exists())
 
+    def test_added_identity_is_checked(self, _):
+        preview = self.client.post(
+            "/record/", {"import": "", "raw": json.dumps({"recipe": {"ingredients": ["TEST"]}})}
+        )
+        for field in ("missing_title", "missing_cook"):
+            response = self.client.post(
+                "/record/",
+                {"preview": preview.context["token"], field: DENY},
+                HTTP_X_ALBUM_SAVE="preview",
+            )
+            self.assertEqual(response.status_code, 400)
+        self.assertFalse(Page.objects.exists())
+
     def test_story_and_update(self, _):
         self.save()
         path = self.p.book.get_absolute_url() + "memories/"

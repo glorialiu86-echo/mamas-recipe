@@ -3389,6 +3389,66 @@ class MobileGuestPublication(StaticLiveServerTestCase):
             self.assertEqual(page.doc["country"], "CN")
             self.assertTrue(page.approved)
 
+    def test_missing_credit_in_a_different_language(self):
+        from pathlib import Path
+
+        # Simulate an early export by omitting the identity from an actual reply.
+        data = json.loads((Path(__file__).parent / "fixtures/gemini-ja-zh.txt").read_text())
+        known = {key: data["recipe"].pop(key) for key in ("title", "cook", "language")}
+        data["recipe"].update(country="CN", region="浙江")
+        with sync_playwright() as tool:
+            for engine, locale in ((tool.webkit, "ja"), (tool.chromium, "es")):
+                cache.clear()
+                with self.subTest(locale=locale), engine.launch() as browser:
+                    p = browser.new_page(
+                        locale=locale,
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport={"width": 320, "height": 780},
+                    )
+                    p.set_default_timeout(5000)
+                    p.goto(self.live_server_url + "/start/")
+                    p.fill("#raw", json.dumps(data, ensure_ascii=False))
+                    p.tap("button[name=import]")
+                    p.tap("details:has(button[value=signup]) summary")
+                    password = secrets.token_urlsafe(24)
+                    for key, value in dict(
+                        family="TEST",
+                        username="recorder-" + locale,
+                        password1=password,
+                        password2=password,
+                    ).items():
+                        p.fill("#id_" + key, value)
+                    p.select_option("#id_country", "US")
+                    p.check("#id_authority")
+                    p.tap("button[value=signup]")
+                    expect(p.locator("#complete-identity")).to_be_visible()
+                    expect(p.locator("#save [name=country]")).to_have_count(0)
+                    expect(p.locator("#id_pride")).to_have_value("")
+                    expect(p.locator("#id_missing_language")).to_be_hidden()
+                    p.tap("#complete-identity summary")
+                    for key in known:
+                        expect(p.locator("#id_missing_" + key)).to_have_value("")
+                    p.fill("#id_missing_title", known["title"])
+                    p.fill("#id_missing_cook", known["cook"])
+                    p.select_option("#id_missing_language", label="中文")
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    p.fill("#id_pride", "TEST!")
+                    p.tap("#save > button")
+                    expect(p.locator("#release")).to_be_visible()
+                    guest = browser.new_page(locale="zh-CN")
+                    self.assertEqual(guest.request.get(p.url).status, 404)
+                    p.check("#release [name=consent]")
+                    p.tap("#release [value=publish]")
+                    p.tap(".party-close")
+                    expect(p.locator("[value=withdraw]")).to_be_visible()
+                    guest.goto(p.url)
+                    for value in (known["title"], known["cook"], "两根手指捏一撮", "TEST!"):
+                        expect(guest.locator("main")).to_contain_text(value)
+        self.assertEqual(Page.objects.filter(approved=True).count(), 2)
+        for page in Page.objects.all():
+            self.assertEqual({key: page.doc[key] for key in known}, known)
+
     def test_continue_private_draft_and_publish(self):
         from pathlib import Path
 

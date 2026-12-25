@@ -48,6 +48,77 @@ class Retry(TestCase):
         self.client.post(update, dict(preview=preview.context["token"]))
         self.assertFalse(Page.objects.get(number=2).doc["country"])
 
+    def test_fill_only_missing_identity_and_preserve_retry(self):
+        self.raw = json.dumps(
+            {
+                "recipe": {
+                    "title": "原菜名",
+                    "ingredients": ["TEST"],
+                    "country": "CN",
+                    "region": "浙江",
+                }
+            }
+        )
+        preview = self.client.post("/record/", {"import": "", "raw": self.raw})
+        self.assertNotContains(preview, 'name="missing_title"')
+        self.assertContains(preview, 'name="missing_cook"')
+        self.assertContains(preview, 'name="missing_language"')
+        self.assertFalse(preview.context["form"]["missing_language"].value())
+        data = dict(
+            preview=preview.context["token"],
+            missing_cook="外婆",
+            missing_title="改名",
+            missing_language="zh",
+        )
+        headers = {"HTTP_X_ALBUM_SAVE": "preview"}
+        for invalid in [dict(missing_cook="x" * 81), dict(missing_language="unknown-code")]:
+            self.assertEqual(
+                self.client.post("/record/", {**data, **invalid}, **headers).status_code, 400
+            )
+        self.assertFalse(Page.objects.exists())
+        saved = self.client.post("/record/", data, **headers).json()["saved"]
+        self.assertEqual(self.client.post("/record/", data, **headers).json()["saved"], saved)
+        for key in ("missing_cook", "missing_language"):
+            self.assertEqual(
+                self.client.post("/record/", {**data, key: "en"}, **headers).status_code, 409
+            )
+        page = Page.objects.get()
+        self.assertEqual(
+            [page.doc[k] for k in ("title", "cook", "language", "pride")],
+            ["原菜名", "外婆", "zh", ""],
+        )
+        self.assertFalse(page.approved)
+        update = page.book.get_absolute_url() + "edit/"
+        preview = self.client.post(update, {"import": "", "raw": self.raw})
+        self.assertFalse(preview.context["form"]["missing_language"].value())
+        self.assertFalse(preview.context["form"]["missing_cook"].value())
+        self.client.post(update, dict(preview=preview.context["token"]))
+        self.assertFalse(Page.objects.get(number=2).doc["cook"])
+        self.assertFalse(Page.objects.get(number=2).doc["language"])
+
+    def test_complete_reply_has_no_extra_inputs(self):
+        self.raw = json.dumps(
+            {
+                "recipe": {
+                    "title": "TEST",
+                    "cook": "TEST",
+                    "country": "CN",
+                    "region": "浙江",
+                    "language": "zh",
+                    "ingredients": ["TEST"],
+                }
+            }
+        )
+        preview = self.client.post("/record/", {"import": "", "raw": self.raw})
+        self.assertNotContains(preview, 'name="missing_')
+        self.assertNotContains(preview, 'id="complete-identity"')
+        self.client.post(
+            "/record/",
+            dict(preview=preview.context["token"], missing_cook="OTHER", missing_language="en"),
+        )
+        page = Page.objects.get()
+        self.assertEqual((page.doc["cook"], page.doc["language"]), ("TEST", "zh"))
+
     def test_skip_or_add_only_country(self):
         self.raw = json.dumps(dict(recipe=dict(title="TEST")))
         for fill in ({}, {"country": "US"}, {"country": "SG", "no_region": "on"}):

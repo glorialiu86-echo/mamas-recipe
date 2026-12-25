@@ -557,7 +557,7 @@ def review_document(r, context, doc, base):
     compare = context["prev"] or context["parent"]
     if not context["form"].is_bound:
         context["form"].initial.update(tag_values(doc))
-        context["form"].offer_origin(doc)
+        context["form"].offer_missing(doc)
     if context["branch"]:
         base = [base, context["source"].pk]
     return render(
@@ -577,8 +577,17 @@ def review_document(r, context, doc, base):
     )
 
 
+def added_identity(data):
+    return {
+        key: data["missing_" + key]
+        for key in ("title", "cook", "language")
+        if data.get("missing_" + key)
+    }
+
+
 def save_fingerprint(r, submission, data):
     # A retry must match all choices, including the recorder's own words.
+    additions = added_identity(data)
     return salted_hmac(
         "private-save",
         json.dumps(
@@ -592,6 +601,8 @@ def save_fingerprint(r, submission, data):
                 data["festivals"],
                 data["alignment"] or Book.Alignment.GOOD,
                 *r.POST.getlist("confirmed_highlights"),
+                # Preserve receipts for earlier clients and skipped fields.
+                *([additions] if additions else []),
                 *(
                     [data["country"], data["region"], data["no_region"]]
                     if data.get("country")
@@ -752,11 +763,16 @@ def edit(r, pk=None, fork=None, proposal=None):
             doc.update({key: d[key] for key in ("country", "region", "no_region")})
         doc["pride"] = d["pride"]
         form.apply_tags(doc)
-        if safety.denied([d["pride"], doc.get("relation"), doc.get("festivals")], channel="review"):
+        additions = added_identity(d)
+        if safety.denied(
+            [d["pride"], doc.get("relation"), doc.get("festivals"), *additions.values()],
+            channel="review",
+        ):
             if asynchronous:
                 return JsonResponse({"error": safety.message()}, status=400)
             form.add_error(None, safety.message())
             return review_document(r, {**context, "form": form}, doc, base)
+        doc.update(additions)
         submitted_values = save_fingerprint(r, submission, d)
     else:
         form = Recipe(r.POST, r.FILES, initial=data) if r.method == "POST" else Recipe(initial=data)
