@@ -82,6 +82,12 @@ class SameOriginJourney(StaticLiveServerTestCase):
                     owner.check("[name=consent]")
                     owner.click("[value=publish]")
                     expect(owner.locator(".party-close")).to_be_visible()
+                    expect(owner.locator(".party .share")).to_be_hidden(timeout=1200)
+                    options = owner.locator("#party-options a")
+                    for i, suffix in enumerate(("card/", "thanks/setup/")):
+                        expect(options.nth(i)).to_be_visible()
+                        self.assertEqual(options.nth(i).evaluate("a=>a.href"), link + suffix)
+                        self.assertEqual(owner.request.get(link + suffix).status, 200)
                     self.assertEqual(visitor.goto(link).status, 200)
                     self.assertEqual(visitor.request.get(link + "picture/?shared=1").status, 200)
                     expect(visitor.locator(".full-photo img")).to_be_visible()
