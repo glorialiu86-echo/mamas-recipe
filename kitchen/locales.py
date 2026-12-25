@@ -231,3 +231,40 @@ Save HD image ↓|Guardar imagen HD ↓|Salva immagine HD ↓|Enregistrer l’im
 family likes|familias a las que les gusta|famiglie a cui piace|familles qui aiment|家族がいいね|famílias curtiram|Familien gefällt das|가족의 좋아요
 """)
 )
+
+READING.update(
+    labels("""
+Organize with your AI|Organiza con tu IA|Organizza con la tua IA|Avec votre IA|自分のAIで整理|Organize com sua IA|Mit deiner KI ordnen|내 AI로 정리
+Copy prompt and recipe|Copiar instrucciones y receta|Copia istruzioni e ricetta|Copier la consigne et la recette|指示とレシピをコピー|Copiar instruções e receita|Anleitung und Rezept kopieren|지시문과 레시피 복사
+View prompt|Ver instrucciones|Vedi istruzioni|Voir la consigne|指示を見る|Ver instruções|Anleitung ansehen|지시문 보기
+Preview|Vista previa|Anteprima|Aperçu|プレビュー|Prévia|Vorschau|미리보기
+Or upload a file|O sube un archivo|Oppure carica un file|Ou importer un fichier|またはファイルを選択|Ou envie um arquivo|Oder Datei hochladen|또는 파일 업로드
+Review before publishing|Revisa antes de publicar|Controlla prima di pubblicare|Vérifier avant publication|公開前に確認|Revise antes de publicar|Vor Veröffentlichung prüfen|게시 전 확인
+Edit or add details|Editar o añadir detalles|Modifica o integra|Modifier ou compléter|編集・追記|Editar ou complementar|Bearbeiten oder ergänzen|수정 또는 추가
+Kitchen notes · optional|Notas · opcional|Note · facoltative|Notes · facultatif|調理メモ・任意|Notas · opcional|Küchennotizen · optional|조리 메모 · 선택
+Where I found ingredients|Dónde compré los ingredientes|Dove ho trovato gli ingredienti|Où j’ai trouvé les ingrédients|材料の入手先|Onde encontrei os ingredientes|Woher ich die Zutaten habe|재료 구입처
+Substitutions|Sustituciones|Sostituzioni|Substitutions|代用した材料|Substituições|Ersatzzutaten|대체 재료
+How it turned out|Resultado|Risultato|Résultat|仕上がり|Resultado|Ergebnis|실제 결과
+What went wrong|Dificultades|Difficoltà|Difficultés|困ったこと|Dificuldades|Schwierigkeiten|어려웠던 점
+Compare with original|Comparar con el original|Confronta con l’originale|Comparer à l’original|元のレシピと比較|Comparar com o original|Mit dem Original vergleichen|원본과 비교
+Original yield|Cantidad original|Resa originale|Quantité initiale|元の分量|Rendimento original|Originalmenge|원래 분량
+Actual yield|Cantidad final|Resa effettiva|Quantité obtenue|実際の分量|Rendimento real|Tatsächliche Menge|실제 분량
+Both yields use the same portion size|Las raciones tienen el mismo tamaño|Le porzioni hanno le stesse dimensioni|Les portions ont la même taille|一人分の量は同じです|As porções são do mesmo tamanho|Beide haben gleich große Portionen|1인분 기준이 같아요
+Change|Cambio|Modifica|Modification|変更|Alteração|Änderung|변경
+Amount|Cantidad|Quantità|Quantité|分量|Quantidade|Menge|분량
+Replacement|Sustitución|Sostituzione|Remplacement|代用|Substituição|Ersetzt|대체
+Removed|Quitado|Rimosso|Retiré|使わなかった材料|Removido|Weggelassen|제외
+Added|Añadido|Aggiunto|Ajouté|追加|Adicionado|Hinzugefügt|추가
+Actual|Usado|Usato|Utilisé|実際|Usado|Verwendet|실제
+Actual ingredient|Ingrediente usado|Ingrediente usato|Ingrédient utilisé|使った材料|Ingrediente usado|Verwendete Zutat|사용 재료
+Actual amount|Cantidad usada|Quantità usata|Quantité utilisée|使った量|Quantidade usada|Verwendete Menge|사용량
+Unit|Unidad|Unità|Unité|単位|Unidade|Einheit|단위
+Reason|Motivo|Motivo|Raison|変更理由|Motivo|Grund|변경 이유
+I confirm I replaced or removed this ingredient|Confirmo que sustituí u omití este ingrediente|Confermo di aver sostituito o omesso questo ingrediente|Je confirme avoir remplacé ou retiré cet ingrédient|実際に代用または省略しました|Confirmo que substituí ou retirei este ingrediente|Ich habe diese Zutat ersetzt oder weggelassen|실제로 대체하거나 제외했어요
+Clear row|Borrar fila|Cancella riga|Vider la ligne|行をクリア|Limpar linha|Zeile leeren|행 지우기
+Another change|Otro cambio|Altra modifica|Autre modification|変更を追加|Outra alteração|Weitere Änderung|변경 추가
+More per portion|Más por ración|In più per porzione|En plus par portion|一人分の増加|A mais por porção|Mehr pro Portion|1인분당 증가
+Less per portion|Menos por ración|In meno per porzione|En moins par portion|一人分の減少|A menos por porção|Weniger pro Portion|1인분당 감소
+Same proportion|Misma proporción|Stessa proporzione|Même proportion|同じ割合|Mesma proporção|Gleiches Verhältnis|같은 비율
+""")
+)

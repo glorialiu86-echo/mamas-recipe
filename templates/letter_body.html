@@ -3,5 +3,6 @@
 <p dir="auto" data-letter-line>{{ note.result }}</p>
 {% if note.changes %}<h3>{% say "做法差异" "What changed" %}</h3><p dir="auto" data-letter-line>{{ note.changes }}</p>{% endif %}
 
+{% if note.practice %}{% kitchen_notes note %}{% endif %}
 </div>
 {% if forloop.first or standalone %}<template id="letter-controls">{% include "reader.html" with letter=True %}</template>{% endif %}

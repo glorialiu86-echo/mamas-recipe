@@ -322,6 +322,12 @@ class Reply(PhotoForm):
         required=False, max_length=2000, widget=forms.Textarea(attrs={"rows": 2})
     )
     result = forms.CharField(max_length=3000, widget=forms.Textarea(attrs={"rows": 3}))
+    source = forms.CharField(max_length=1000, required=False)
+    substitutions = forms.CharField(max_length=1000, required=False)
+    effect = forms.CharField(max_length=1000, required=False)
+    problems = forms.CharField(max_length=1000, required=False)
+    actual_yield = forms.CharField(max_length=80, required=False)
+    comparable = forms.BooleanField(required=False)
     share_origin = forms.BooleanField(required=False)
     country = forms.ChoiceField(choices=places, required=False)
     region = forms.CharField(max_length=80, required=False)
@@ -330,6 +336,10 @@ class Reply(PhotoForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        from .practice import LABELS
+
+        for key, labels in LABELS.items():
+            self.fields[key].label = t(*labels)
         self.fields["kind"].choices = [
             ("", t("选一种来信", "Choose a letter type")),
             ("success", t("我做出来了", "I made it")),

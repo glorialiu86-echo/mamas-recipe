@@ -1,0 +1,16 @@
+{% load words %}
+{% for label,value in fields %}<h3>{{ label }}</h3><p dir="auto" data-letter-line>{{ value }}</p>{% endfor %}
+{% if after or rows %}
+<section class="practice-diff">
+<h3>{% say "对照原版" "Compare with original" %}</h3>
+{% if after %}<p>{% if before %}{% say "原版份量" "Original yield" %} <bdi>{{ before }}</bdi> · {% endif %}{% say "实际份量" "Actual yield" %} <bdi>{{ after }}</bdi></p>{% endif %}
+{% for row in rows %}
+<div class="diff-change">
+<strong><span aria-hidden="true">{{ row.symbol }}</span> {{ row.label }} {{ row.delta }}</strong>
+{% if row.before %}<div><small>{% say "原版" "Original" %}</small><bdi>{{ row.before }}</bdi></div>{% endif %}
+{% if row.after %}<div><small>{% say "实际" "Actual" %}</small><bdi>{{ row.after }}</bdi></div>{% endif %}
+{% if row.reason %}<p dir="auto" data-letter-line>{{ row.reason }}</p>{% endif %}
+</div>
+{% endfor %}
+</section>
+{% endif %}

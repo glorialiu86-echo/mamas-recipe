@@ -1,0 +1,15 @@
+{% load words %}
+<fieldset class="adjustment">
+<details open {% if row.initial and not row.errors %}data-imported{% endif %}><summary hidden></summary>
+{{ row.non_field_errors }}
+<label>{{ row.action.errors }}{% say "变化" "Change" %}{{ row.action }}</label>
+<label data-original>{{ row.ref.errors }}{% say "原版" "Original" %}{{ row.ref }}</label>
+<label data-actual>{{ row.name.errors }}{% say "实际食材" "Actual ingredient" %}{{ row.name }}</label>
+<div data-amount>
+<label>{{ row.amount.errors }}{% say "实际用量" "Actual amount" %}{{ row.amount }}</label>
+<label>{{ row.unit.errors }}{% say "单位" "Unit" %}{{ row.unit }}</label></div>
+<label data-reason>{{ row.reason.errors }}{% say "调整说明" "Reason" %}{{ row.reason }}</label>
+</details>
+<label data-confirm>{{ row.confirm.errors }}{{ row.confirm }} {% say "我确认实际替换或移除了这项原料" "I confirm I replaced or removed this ingredient" %}</label>
+<button type="button" class="plain" data-clear hidden>{% say "清空此项" "Clear row" %}</button>
+</fieldset>

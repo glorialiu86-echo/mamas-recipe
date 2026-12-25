@@ -35,6 +35,23 @@ credit = record(
 reply = record(
     {k: string(3000) for k in ["family", "kind", "changes", "result", "country", "region", "city"]}
 )
+# Optional, independently authored response. Ingredient references are one-based
+# positions in this exact version, never inferred by ingredient name.
+practice_item = record(
+    {
+        "action": {"enum": ["amount", "swap", "remove", "add"]},
+        "ref": {"type": "integer", "minimum": 1, "maximum": 200},
+        **{k: string(120) for k in ("name", "amount", "unit")},
+        "reason": string(400),
+    },
+    ["action"],
+)
+practice_fields = {
+    **{k: string(1000) for k in ("source", "substitutions", "effect", "problems")},
+    "actual_yield": string(80),
+    "items": {"type": "array", "items": practice_item, "maxItems": 30},
+}
+reply["properties"]["practice"] = record({**practice_fields, "comparable": {"type": "boolean"}}, [])
 schema = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     **record(

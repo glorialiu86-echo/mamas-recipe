@@ -59,3 +59,16 @@ Run `python manage.py test kitchen.browser.MobileReading kitchen.browser.TwoKitc
 `recipe.highlights` holds one to three distinct short lines, at most 80 characters each. Extract a complete step, a line of cues, conditions or yield_text, or one ingredient joining nonempty name, amount and unit with single spaces. Keep qualifications and original quantities. Omit the field without evidence. Neither personal memories nor the pride statement are sources. The signed import preview starts unchecked. Only selected lines survive the save. Matching a line verifies its source in the document. The recorder must still verify it with the cook. Both sharing views use that same saved selection and read the existing cover translation cache.
 
 Family provenance uses the [controlled catalogue](provenance.md). Supply a listed country code and a matching subdivision name or code. Leave unconfirmed fields blank in drafts. Supporter permissions are separate from recipe documents.
+
+## Optional recreation records
+
+A cook can attach a photo and a short public letter to one published revision. The cook can also copy an independent prompt from that revision, then paste a reply or upload UTF-8 text up to 500 KB. Only the original cooking instructions and revision identifiers go into the prompt. The site does not contact an AI service.
+
+The import envelope contains `format` equal to `mama/recreation/1`, integer `recipe` (book ID), integer `version` and a nonblank `result` (up to 3000 characters). Optional strings are `source`, `substitutions`, `effect` and `problems` (1000 each), `changes` (method, 2000) and `actual_yield` (80, including unit). Optional `items` contains up to 30 partial edits. See [response fields](schema.json).
+
+- `action` is `amount`, `swap`, `remove` or `add`. Use the one-based ingredient position `ref` in the original revision once at most. Additions omit it.
+- Keep actual `name`, `amount` and `unit` separate (strings, 120 each). For an amount change provide the amount. Additions and replacements require the actual name. For removals omit all three. A row may include a `reason` of up to 400 characters.
+- A preview never publishes. The cook picks the outcome, checks any swaps or removals individually and decides whether to supply a location. Approval, identity, calculated differences, photos and location are never imported from the assistant. Unmentioned ingredients carry no claim.
+- Only a cook can confirm equivalent portion sizes. For compatible positive amounts and yields, per-portion change is 100 × ((actual amount / original amount) / (actual yield / original yield) − 1). The server uses exact ratios for direction, then rounds for display. Supported examples include mass in mg/g/kg, volume in ml/l and matching count units. Unknown units, approximate ranges, ambiguous cup sizes or missing confirmation leave the values as written. No density or conversion between mass and volume is assumed.
+
+Public exports retain authorship and optional fields under `responses[].practice`, alongside the existing response text and public locality. The original `recipe` is unchanged. The separate consent for geographic aggregation is never exported. Filtering, reports, withdrawal and visibility follow the associated letter and its recipe revision.

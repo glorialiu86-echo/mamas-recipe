@@ -1698,3 +1698,113 @@ class PosterQR(StaticLiveServerTestCase):
                                     self.assertEqual(height, initial)
                 finally:
                     browser.close()
+
+
+class MobilePractice(StaticLiveServerTestCase):
+    def test_import_or_manual_on_original_revision(self):
+        from django.contrib.auth.models import User
+
+        from .models import Family
+
+        cache.clear()
+        home = Family.objects.create(manager=User.objects.create_user("home"), name="测试家庭")
+        book = Book.objects.create(family=home, public=True)
+        page = Page.objects.create(
+            book=book,
+            number=1,
+            approved=True,
+            doc=dict(
+                title="食材对照测试",
+                cook="测试家人",
+                pride="测试用亲笔宣言",
+                country="CN",
+                region="浙江",
+                language="zh",
+                ingredients=[
+                    dict(name=name, amount="100", unit="g")
+                    for name in ["原料甲", "原料乙", "原料丙", "原料丁"]
+                ],
+                steps=["测试步骤"],
+                yield_text="2份",
+                conditions="测试",
+                cues="测试",
+                unknown="未知",
+            ),
+        )
+        Page.objects.create(book=book, number=2, approved=True, doc={**page.doc, "title": "新版"})
+        guest = Family.objects.create(manager=User.objects.create_user("other"), name="试做家庭")
+        self.client.force_login(guest.manager)
+        with sync_playwright() as pw:
+            for engine, width in [(pw.webkit, 320), (pw.chromium, 390)]:
+                browser = engine.launch()
+                try:
+                    p = browser.new_page(
+                        is_mobile=True, locale="zh-CN", viewport=dict(width=width, height=800)
+                    )
+                    p.set_default_timeout(5000)
+                    p.context.add_cookies(
+                        [
+                            dict(
+                                name="sessionid",
+                                value=self.client.cookies["sessionid"].value,
+                                url=self.live_server_url,
+                            )
+                        ]
+                    )
+                    p.goto(self.live_server_url + page.get_absolute_url() + "?write=1#write")
+                    expect(p.locator("#id_result")).to_be_visible()
+                    expect(p.locator("#id_source")).not_to_be_visible()
+                    if width == 320:
+                        p.click(".practice-import > summary")
+                        self.assertIn("mama/recreation/1", p.input_value("#practice-prompt"))
+                        payload = dict(
+                            format="mama/recreation/1",
+                            recipe=book.pk,
+                            version=1,
+                            result="模拟试做反馈",
+                            source="测试超市",
+                            actual_yield="4份",
+                            items=[
+                                dict(action="swap", ref=1, name="替代原料", reason="原料缺货"),
+                                dict(action="amount", ref=2, amount="250", unit="克"),
+                                dict(action="remove", ref=3),
+                                dict(action="amount", ref=4, amount="150", unit="克"),
+                            ],
+                        )
+                        p.fill(".practice-import textarea[name=raw]", json.dumps(payload))
+                        p.click("button[value=practice]")
+                        expect(p.locator("#id_source")).to_have_value("测试超市")
+                        expect(p.locator("#id_diff-0-confirm")).not_to_be_checked()
+                        p.check("#id_diff-0-confirm")
+                        p.check("#id_diff-2-confirm")
+                        p.check("#id_comparable")
+                    else:
+                        p.fill("#id_result", "直接填写")
+                        p.click(".practice > summary")
+                        p.click("#diff-editor > summary")
+                        p.select_option("#id_diff-0-action", "remove")
+                        p.select_option("#id_diff-0-ref", "1")
+                        p.check("#id_diff-0-confirm")
+                        p.select_option("#id_diff-0-ref", "2")
+                        expect(p.locator("#id_diff-0-confirm")).not_to_be_checked()
+                        p.check("#id_diff-0-confirm")
+                    p.click("#diff-add")
+                    i = 4 if width == 320 else 1
+                    p.select_option(f"#id_diff-{i}-action", "add")
+                    p.fill(f"#id_diff-{i}-name", "新增原料")
+                    p.select_option("#id_kind", "attempt")
+                    p.check("#id_consent")
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    p.click("button[value=note]")
+                    letter = p.locator("[id^=letter-]").filter(has_text="试做家庭").first
+                    expect(letter).to_be_visible()
+                    letter.locator(".permalink").click()
+                    expect(p.locator(".practice-diff")).to_contain_text("新增原料")
+                    if width == 320:
+                        expect(p.locator(".practice-diff")).to_contain_text("替代原料")
+                        expect(p.locator(".practice-diff")).to_contain_text("25%")
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                finally:
+                    browser.close()
+        self.assertEqual(page.notes.count(), 2)
+        self.assertFalse(book.latest.notes.exists())

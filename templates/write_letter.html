@@ -2,15 +2,48 @@
 <div class="narrow" id="write">
 {% if blocked %}<p>{% say "联系已关闭" "Contact closed" %}</p>
 {% elif user.is_authenticated %}
-<details {% if reply.errors or request.GET.write == "1" %}open{% endif %}>
+<details {% if reply.preview or reply.import_error or reply.errors or request.GET.write == "1" %}open{% endif %}>
 <summary>{% if owner %}{% say "补充说明或安全提醒" "Add a clarification or safety note" %}{% else %}{% say "试过这道菜？给家人捎句话" "Tried it? Write to the family" %}{% endif %}</summary>
 <p>{{ b.family }} · {{ d.title }} · v{{ p.number }}</p>
+{% if not owner %}
+<details class="practice-import" {% if reply.import_error %}open{% endif %}>
+<summary>✦ {% say "用自己的 AI 整理" "Organize with your AI" %}</summary>
+<button type="button" data-copy-prompt="practice-prompt">{% say "复制指令和原菜谱" "Copy prompt and recipe" %}</button>
+<details><summary>{% say "查看指令" "View prompt" %}</summary><textarea readonly id="practice-prompt" rows="5">{{ reply.prompt }}</textarea></details>
+<form method="post" enctype="multipart/form-data" action="{{ p.get_absolute_url }}action/#write">{% csrf_token %}
+{% if reply.import_error %}<p role="alert">{{ reply.import_error }}</p>
+<button type="button" data-copy-prompt="repair-text">{% say "复制修正指令" "Copy correction request" %}</button>
+<details><summary>{% say "查看指令" "View prompt" %}</summary><textarea readonly id="repair-text">{{ reply.repair }}</textarea></details>{% endif %}
+<label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea name="raw" rows="3" maxlength="500000" spellcheck="false"></textarea></label>
+<label>{% say "或上传文件" "Or upload a file" %}<input type="file" name="document" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label>
+<button name="action" value="practice">{% say "预览" "Preview" %}</button>
+</form></details>{% endif %}
+{% if reply.preview %}<h3>{% say "核对后再发布" "Review before publishing" %}</h3>{% endif %}
 <form method="post" enctype="multipart/form-data" action="{{ p.get_absolute_url }}action/#write">{% csrf_token %}
 {{ reply.non_field_errors }}
 <p>{{ reply.kind.errors }}{{ reply.kind.label_tag }}{{ reply.kind }}</p>
 <p>{{ reply.result.errors }}{{ reply.result.label_tag }}{{ reply.result }}</p>
+{% if not owner %}<details class="practice" {% if reply.preview or reply.is_bound %}open{% endif %}><summary>{% say "实践细节 · 可选" "Kitchen notes · optional" %}</summary>
+{% if reply.preview %}{% for label,value in reply.preview_fields %}<p class="practice-preview"><strong>{{ label }}</strong> · <bdi>{{ value }}</bdi></p>{% endfor %}
+<details id="practice-text"><summary>{% say "修改或补充" "Edit or add details" %}</summary>{% endif %}
+<p>{{ reply.source.errors }}{{ reply.source.label_tag }}{{ reply.source }}</p>
+<p>{{ reply.substitutions.errors }}{{ reply.substitutions.label_tag }}{{ reply.substitutions }}</p>
+{% endif %}
 <p>{{ reply.changes.errors }}{{ reply.changes.label_tag }}{{ reply.changes }}</p>
 {% if not owner %}
+<p>{{ reply.effect.errors }}{{ reply.effect.label_tag }}{{ reply.effect }}</p>
+<p>{{ reply.problems.errors }}{{ reply.problems.label_tag }}{{ reply.problems }}</p>
+{% if reply.preview %}</details>{% endif %}
+<details id="diff-editor" {% if reply.diffs.initial or reply.is_bound %}open{% endif %}>
+<summary>↔ {% say "对照原版" "Compare with original" %}</summary>
+{% if d.yield_text %}<small>{% say "原版份量" "Original yield" %} · {{ d.yield_text }}</small>{% endif %}
+<p>{{ reply.actual_yield.errors }}{{ reply.actual_yield.label_tag }}{{ reply.actual_yield }}</p>
+{% if d.yield_text %}<label>{{ reply.comparable }} {% say "两边按同样大小计份" "Both yields use the same portion size" %}</label>{% endif %}
+{{ reply.diffs.management_form }}{{ reply.diffs.non_form_errors }}
+<div id="diff-rows">{% for row in reply.diffs %}{% include "adjustment.html" %}{% endfor %}</div>
+<template id="diff-template">{% include "adjustment.html" with row=reply.diffs.empty_form %}</template>
+<button id="diff-add" type="button" class="plain" hidden>＋ {% say "再记一项" "Another change" %}</button>
+</details></details>
 <details class="optional-place" {% if reply.country.errors or reply.region.errors or reply.city.errors or reply.country.value %}open{% endif %}>
 <summary>{% say "复现地 · 自愿公开" "Where you tried it · optional" %}</summary>
 <p>{{ reply.country.errors }}<label for="{{ reply.country.id_for_label }}">{% say "国家或地区" "Country or territory" %}</label>{{ reply.country }}</p>
@@ -18,7 +51,7 @@
 <p>{{ reply.city.errors }}{{ reply.city.label_tag }}{{ reply.city }}</p>
 <label>{{ reply.share_origin }} {% say "做成后，同意将国家或地区计入后援会和海报的公开统计" "For a successful recreation, include the country or region in public fan club and poster totals" %}</label></details>{% endif %}
 <p>{{ reply.image.errors }}{{ reply.image.label_tag }}{{ reply.image }}</p>
-<p>{{ reply.permission.errors }}{{ reply.permission }} {{ reply.permission.label_tag }}</p>
+<p id="note-permission">{{ reply.permission.errors }}{{ reply.permission }} {{ reply.permission.label_tag }}</p>
 <p>{{ reply.consent.errors }}{{ reply.consent }} {{ reply.consent.label_tag }}</p>
 <button name="action" value="note">{% say "公开来信" "Send public letter" %}</button>
 </form></details>

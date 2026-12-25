@@ -123,12 +123,17 @@ def distinct(pairs):
     return obj
 
 
-def unpack(raw):
+def one_object(raw):
     # One unambiguous document. Never repair malformed model output by guessing.
     start = raw.index("{")
     obj, end = json.JSONDecoder(object_pairs_hook=distinct).raw_decode(raw, start)
     if "{" in raw[end:] or "}" in raw[end:] or not isinstance(obj, dict):
         raise protocol.FieldError("Return only one document")
+    return obj
+
+
+def unpack(raw):
+    obj = one_object(raw)
     if obj.get("format", "mama/1") != "mama/1":
         raise protocol.FieldError("format must be mama/1")
     doc = obj.get("recipe")

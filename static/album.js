@@ -626,3 +626,81 @@ for(const form of document.querySelectorAll('form')){
   source.addEventListener("change",()=>load(true));
   load(false);
 }
+
+// A sparse list: unmentioned rows are unknown. Only the person cooking may
+// confirm a removal or replacement, even after importing an assistant reply.
+if (byId("diff-editor")) {
+  const texts=byId("practice-text");
+  if(texts) texts.oninput=()=>{
+    document.querySelectorAll(".practice-preview").forEach(el=>el.remove());
+  };
+  const count=byId("id_diff-TOTAL_FORMS"), add=byId("diff-add"), rows=byId("diff-rows");
+  const setup=row=>{
+    const action=row.querySelector('[name$="-action"]'), confirm=row.querySelector('[name$="-confirm"]');
+    const clear=row.querySelector("[data-clear]");
+    const editor=row.querySelector("details"), brief=row.querySelector("summary");
+    const field=key=>row.querySelector('[name$="-'+key+'"]');
+    const describe=()=>{
+      const mode=action.value;
+      const before=field("ref").selectedOptions[0]?.textContent;
+      const after=["name","amount","unit"].map(field).filter(el=>!el.disabled).map(el=>el.value).filter(Boolean).join(" ");
+      const icon={swap:"↔",remove:"−",add:"+",amount:"→"}[mode];
+      brief.textContent=[mode!=="add" && before,icon,after].filter(Boolean).join(" ")+(field("reason").value?" · "+field("reason").value:"");
+      brief.hidden=!mode;
+    };
+    const update=()=>{
+      const mode=action.value;
+      for(const [field,show] of Object.entries({
+        original:mode && mode!=="add",actual:["swap","add"].includes(mode),
+        amount:mode && mode!=="remove",reason:mode,confirm:["swap","remove"].includes(mode)
+      })){
+        const box=row.querySelector("[data-"+field+"]");
+        box.hidden=!show;
+        for(const input of box.querySelectorAll("input,select")) input.disabled=!show;
+      }
+      confirm.required=!confirm.disabled;
+      clear.hidden=!mode;
+      describe();
+    };
+    row.oninput=e=>{
+      if(e.target!==confirm) {
+        confirm.checked=false;
+        describe();
+      }
+    };
+    action.onchange=update;
+    clear.onclick=()=>{
+      for(const el of row.querySelectorAll("input,select")) {
+        if(el.type==="checkbox") el.checked=false; else el.value="";
+      }
+      update();
+      editor.open=true;
+      action.focus();
+    };
+    update();
+    if(editor.hasAttribute("data-imported")) editor.open=false;
+    editor.ontoggle=()=>{if(!editor.open && brief.hidden) editor.open=true;};
+  };
+  for(const row of rows.children) setup(row);
+  add.hidden=Number(count.value)>=30;
+  add.onclick=()=>{
+    if(Number(count.value)>=30) return;
+    const fragment=byId("diff-template").content.cloneNode(true);
+    for(const el of fragment.querySelectorAll("[id],[name]")){
+      el.id=el.id.replace("__prefix__",count.value);
+      el.name=el.name.replace("__prefix__",count.value);
+    }
+    rows.append(fragment);
+    count.value=String(Number(count.value)+1);
+    add.hidden=Number(count.value)>=30;
+    setup(rows.lastElementChild);
+    rows.lastElementChild.querySelector("select").focus();
+  };
+}
+
+if(byId("note-permission")){
+  const image=byId("id_image"), permission=byId("note-permission");
+  const update=()=>{permission.hidden=!image.files.length && !permission.querySelector(".errorlist");};
+  image.addEventListener("change",()=>{byId("id_permission").checked=false;update();});
+  update();
+}

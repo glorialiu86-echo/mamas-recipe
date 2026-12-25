@@ -93,3 +93,19 @@ def language_name(code):
         return get_language_info(code.lower())["name_local"]
     except KeyError:
         return code
+
+
+@register.inclusion_tag("practice.html")
+def kitchen_notes(note):
+    from kitchen import practice
+
+    return {
+        "fields": [
+            (say(*label), note.practice[k])
+            for k, label in practice.LABELS.items()
+            if note.practice.get(k) and k != "actual_yield"
+        ],
+        "before": note.page.doc.get("yield_text", ""),
+        "after": note.practice.get("actual_yield", ""),
+        "rows": practice.compare(note.page.doc, note.practice),
+    }
