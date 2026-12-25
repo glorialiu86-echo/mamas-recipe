@@ -1,6 +1,7 @@
 """Manual smoke test of the restricted site. Never logs the invite or creates accounts."""
 
 from getpass import getpass
+from pathlib import Path
 
 from playwright.sync_api import expect, sync_playwright
 
@@ -8,6 +9,7 @@ URL = "https://mamasrecipe.fans"
 
 
 def run():
+    root = Path(__file__).resolve().parents[2]
     code = getpass("Preview invite: ")
     with sync_playwright() as tool:
         for engine in (tool.chromium, tool.webkit):
@@ -19,15 +21,56 @@ def run():
                     locale="zh-CN",
                     viewport={"width": 390, "height": 844},
                 )
+                page.set_default_timeout(20000)
                 assert page.goto(URL + "/signup/").status == 403
                 expect(page.locator("#id_family")).to_have_count(0)
                 assert page.goto(URL + "/").status == 200
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
-                page.fill("[name=invite]", code)
+                assert page.url == URL + "/"
+                assert page.locator("form").get_attribute("action") in (None, "", "/")
+                try:
+                    page.fill("[name=invite]", code)
+                except Exception:
+                    raise RuntimeError("Could not fill preview invite") from None
                 page.tap("button")
                 expect(page.locator("nav")).to_be_visible(timeout=20000)
+                for asset in ("static/album.js", "static/album.css", "static/seg/worker.js"):
+                    response = page.request.get(f"{URL}/{asset}")
+                    assert (
+                        response.status == 200 and response.body() == (root / asset).read_bytes()
+                    ), asset
+                for suffix in ("person.onnx", "ort-wasm-simd-threaded.wasm"):
+                    asset = "static/seg/" + suffix
+                    response = page.request.head(f"{URL}/{asset}")
+                    assert response.status == 200
+                    if (
+                        "content-length" in response.headers
+                        and "content-encoding" not in response.headers
+                    ):
+                        assert (
+                            int(response.headers["content-length"]) == (root / asset).stat().st_size
+                        )
+                    if suffix.endswith(".wasm"):
+                        assert response.headers["content-type"].startswith("application/wasm")
+                assert page.goto(URL + "/terms/").status == 200
+                expect(page.locator("#photos")).to_be_visible()
                 assert page.goto(URL + "/start/").status == 200
                 expect(page.locator("#raw")).to_be_visible()
+                fixtures = root / "kitchen" / "fixtures"
+                if engine.name == "chromium":
+                    page.fill("#raw", (fixtures / "chatgpt-split-draft.txt").read_text())
+                    title = "回家小碗"
+                else:
+                    page.set_input_files("input[name=document]", fixtures / "gemini-draft.txt")
+                    title = "厨房记忆"
+                page.click("button[name=import]")
+                expect(page.locator("h1")).to_have_text(title)
+                page.click('nav a[href="#keep"]')
+                page.click("details:has(button[value=signup]) summary")
+                expect(page.locator("#id_authority")).not_to_be_checked()
+                page.select_option("#id_country", "CN")
+                expect(page.locator("datalist option")).to_have_count(34)
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 assert page.goto(URL + "/signup/").status == 200
                 expect(page.locator("#id_family")).to_be_visible()
                 assert page.goto(URL + "/admin/").status == 404
