@@ -305,3 +305,22 @@ if (typeof Intl.Segmenter === "function") {
     }
   }
 }
+
+const photos = document.querySelector('input[name="photos"]');
+if (photos) photos.onchange = () => {
+  const grid = document.querySelector(".picks");
+  grid.querySelectorAll("img").forEach(img => URL.revokeObjectURL(img.src));
+  grid.replaceChildren();
+  const files = Array.from(photos.files);
+  if (files.length > 10 || files.reduce((n,f)=>n+f.size,0)>10000000) {
+    photos.value = "";
+    grid.textContent = local("请分批选择，每次最多 10 张，合计 10 MB。","Choose up to 10 photos and 10 MB per batch.");
+    return;
+  }
+  for (const file of files) {
+    const img = new Image();
+    img.alt = file.name;
+    img.src = URL.createObjectURL(file);
+    grid.append(img);
+  }
+};

@@ -5,7 +5,7 @@ from django.urls import path
 from django.views.generic import TemplateView
 from django.views.i18n import set_language
 
-from kitchen import mail, protocol
+from kitchen import mail, memories, protocol
 from kitchen import views as k
 
 item = "r/<int:pk>/v/<int:v>/"
@@ -19,6 +19,10 @@ urlpatterns = [
     path("inbox/", mail.inbox, name="inbox"),
     path("inbox/<int:pk>/", mail.correspondence, name="correspondence"),
     path(item + "request/", mail.invite, name="invite"),
+    path("r/<int:pk>/memories/", memories.album, name="memories"),
+    path("memory/<int:pk>/", memories.show, name="memory"),
+    path("memory/<int:pk>/image/", memories.image),
+    path("memory/<int:pk>/change/", memories.change),
     path("mine/", k.mine, name="mine"),
     path("family/<int:pk>/", k.shelf, name="family"),
     path("family/<int:pk>/honors/", k.honor),

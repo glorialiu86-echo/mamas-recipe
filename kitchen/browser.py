@@ -121,7 +121,7 @@ class TwoKitchens(StaticLiveServerTestCase):
                 self.assertNotIn(b"test-only-BYOK", req.post_data_buffer or b"")
                 self.assertNotIn(b"test-only-notes", req.post_data_buffer or b"")
         pride = "这句话是我自己写下来的。"
-        expect(a.locator("#id_pride")).to_have_attribute("required", "")
+        expect(a.locator("#id_pride")).not_to_have_attribute("required", "")
         a.fill("#id_pride", pride)
         expect(a.locator("#id_ingredients")).to_have_count(0)
         expect(a.locator("body")).to_contain_text("第二种")
@@ -138,10 +138,32 @@ class TwoKitchens(StaticLiveServerTestCase):
         url = a.url
         self.assertEqual(b.request.get(url).status, 404)
         a.check("input[name=consent]")
-        a.check("input[name=photo_ok]")
         a.click("button[value=publish]")
         expect(a.locator("button[value=withdraw]")).to_be_visible()
         self.assertEqual(b.goto(url).status, 200)
+        expect(b.locator(".full-photo")).to_have_count(0)
+        a.click('a[href$="/memories/"]')
+        a.click("button[value=preview]")
+        expect(a.locator(".keepsake img")).to_be_visible()
+        a.check("input[name=consent]")
+        a.click("button[value=publish]")
+        a.locator("details summary").first.click()
+        a.fill('textarea[name="text"]', "PRIVATE TABLE TALK")
+        a.set_input_files(
+            'input[name="photos"]',
+            [
+                {"name": name, "mimeType": "image/jpeg", "buffer": sample_image().read()}
+                for name in ["a.jpg", "b.jpg"]
+            ],
+        )
+        expect(a.locator(".picks img")).to_have_count(2)
+        a.check("input[name=permission]")
+        a.locator('form:has(input[name="photos"]) button').click()
+        expect(a.locator(".reel article")).to_have_count(4)
+        a.goto(url)
+        b.reload()
+        expect(b.locator(".full-photo img")).to_be_visible()
+        expect(b.locator("body")).not_to_contain_text("PRIVATE TABLE TALK")
         b.click("button[value=star]")
         expect(b.locator("button[value=unstar]")).to_be_visible()
         b.locator("details:has(#id_result)").evaluate("(el)=>el.open=true")
@@ -286,8 +308,9 @@ class ChatImport(StaticLiveServerTestCase):
             p.locator('a[href$="/edit/"]').first.click()
             p.set_input_files("input[name=document]", fixtures / "qwen-draft.txt")
             p.click("button[name=import]")
-            expect(p.locator("#id_pride")).to_have_value("测试用手写宣言")
+            expect(p.locator("#id_pride")).to_have_value("")
             p.locator("form:has(#id_pride) button").last.click()
+            p.click('a[href$="/memories/"]')
             expect(p.locator(".memory")).to_contain_text("来一点儿")
             browser.close()
         self.assertEqual(Page.objects.count(), 2)

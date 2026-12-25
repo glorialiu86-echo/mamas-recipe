@@ -76,8 +76,18 @@ def unpack(raw):
         **doc,
     }
     if not any(
-        normalized[k]
-        for k in ("title", "cook", "story", "ingredients", "steps", "unknown", "cues", "conditions")
+        normalized.get(k)
+        for k in (
+            "title",
+            "cook",
+            "story",
+            "memories",
+            "ingredients",
+            "steps",
+            "unknown",
+            "cues",
+            "conditions",
+        )
     ):
         raise ValueError
     if normalized["country"]:

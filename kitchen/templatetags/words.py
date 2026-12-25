@@ -73,3 +73,10 @@ def qr_link(context, path):
     buffer = io.BytesIO()
     qrcode.make(target, box_size=6, border=4).save(buffer, format="PNG")
     return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
+
+
+@register.filter
+def memory_label(kind):
+    from kitchen.memories import labels
+
+    return labels().get(kind, say("家里的照片", "Family photo"))

@@ -7,14 +7,14 @@ from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Case, Count, OuterRef, Q, Subquery, Sum, Value, When
+from django.db.models import Case, Count, F, OuterRef, Q, Subquery, Sum, Value, When
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404 as get
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from jsonschema import ValidationError
 
-from . import intake, mail, translations
+from . import intake, mail, memories, translations
 from .forms import Recipe, Reply, Review, Signup, initial, warm_print
 from .models import Book, Family, Note, Page, Portrait, Report
 from .templatetags.words import say as t
@@ -149,7 +149,7 @@ def shelf(r, pk=None):
     shelf_pages = (
         Page.objects.filter(id__in=page_ids)
         .select_related("book__family")
-        .annotate(star_count=Count("book__stars"))
+        .annotate(star_count=Count("book__stars"), shared_cover=F("portrait__memory__public"))
         .order_by("-id")
     )
     cooks = []
@@ -160,7 +160,7 @@ def shelf(r, pk=None):
             shelf_pages = shelf_pages.filter(doc__cook=r.GET["cook"])
     else:
         shelf_pages = shelf_pages.order_by(
-            Case(When(portrait__isnull=True, then=Value(1)), default=Value(0)), "-id"
+            Case(When(shared_cover=True, then=Value(0)), default=Value(1)), "-id"
         )
     cards = Paginator(shelf_pages, 18).get_page(r.GET.get("page"))
     for page in cards:
@@ -189,6 +189,10 @@ def detail(r, pk, v=None, reply=None):
     owner = b.family == me(r)
     public = b.public and p.approved and not b.hidden
     translations.prepare(p, r)
+    shared = b.memories.filter(public=True) if public else b.memories.none()
+    show_photo = p.photo and (
+        (owner and not public) or shared.filter(portrait_id=p.portrait_id).exists()
+    )
     reply = reply or Reply()
     if owner:
         reply.fields["kind"].choices = reply.fields["kind"].choices[2:]
@@ -201,6 +205,11 @@ def detail(r, pk, v=None, reply=None):
             d=p.doc,
             owner=owner,
             public=public,
+            show_photo=show_photo,
+            memories=shared.exclude(portrait_id=p.portrait_id) if p.photo else shared,
+            has_private_cover=owner
+            and p.photo
+            and not b.memories.filter(portrait_id=p.portrait_id, public=True).exists(),
             correspondence=mail.between(me(r), b.family).first()
             if public and not owner and me(r)
             else None,
@@ -248,7 +257,8 @@ def edit(r, pk=None, fork=None, proposal=None):
     if parent:
         data.update(cook="", story="", pride="")
     if branch:
-        data.update(cook=prev.doc["cook"], story=prev.doc["story"], pride=prev.doc.get("pride", ""))
+        data.update(cook=prev.doc["cook"])
+    data.update(pride="", story="")
     data.update(base=prev.number if prev else 0, warm=prev.warm if prev else True)
     context = dict(b=b, source=source, branch=branch, parent=parent, prev=prev, prompt=interview(r))
     base = data["base"]
@@ -287,6 +297,7 @@ def edit(r, pk=None, fork=None, proposal=None):
                     **context,
                     "form": form,
                     "doc": doc,
+                    "entries": memories.extract(doc.copy()),
                     "gaps": intake.missing(doc),
                     "token": intake.seal(r, doc, base),
                 },
@@ -318,6 +329,8 @@ def edit(r, pk=None, fork=None, proposal=None):
             portrait_id = Portrait.objects.create(
                 standard=standard, original=original, warm=warm_print(standard)
             ).pk
+            b.memories.create(kind="photo", portrait_id=portrait_id)
+        memories.attach(b, memories.extract(doc))
         credits = list(prev.credits) if prev else []
         if parent or branch:
             for entry in [credit(r, source), *source.credits]:
@@ -357,24 +370,28 @@ def action(r, pk, v):
                     state="closed"
                 )
             return redirect(b)
-        if a == "publish" and not b.hidden and b.latest == p:
+        if a == "publish" and not b.hidden and b.latest == p and not p.approved:
+            pride = p.doc.get("pride", "").strip() or r.POST.get("pride", "").strip()
             if not (
                 r.POST.get("consent")
-                and (not p.photo or r.POST.get("photo_ok"))
-                and p.doc.get("pride")
+                and 0 < len(pride) <= 180
+                and "\x00" not in pride
                 and not intake.missing(p.doc)
             ):
                 messages.error(
                     r,
                     t(
-                        "请补齐食材、步骤、判断和条件（不清楚写未知），并核对授权。",
-                        "Include ingredients, steps, cues and conditions (unknown is OK), and confirm permissions.",
+                        "请亲手写下骄傲宣言，补齐食材、步骤、判断和条件，并核对授权。",
+                        "Write your own pride line, include ingredients, steps, cues and conditions, and confirm permission.",
                     ),
                 )
                 return redirect(p)
             with transaction.atomic():
+                if not p.doc.get("pride"):
+                    p.doc["pride"] = pride
+                    p.translations = {}
                 p.approved = True
-                p.save(update_fields=["approved"])
+                p.save(update_fields=["approved", "doc", "translations"])
                 b.public = True
                 b.save(update_fields=["public"])
             return redirect(p)
@@ -433,6 +450,11 @@ def picture(r, pk, v, n=None, original=False):
             raise Http404
         data = get(letters(p), pk=n).photo
     else:
+        if (
+            p.book.family != me(r)
+            and not p.book.memories.filter(portrait_id=p.portrait_id, public=True).exists()
+        ):
+            raise Http404
         column = "warm" if p.warm else "standard"
         data = Portrait.objects.filter(pk=p.portrait_id).values_list(column, flat=True).first()
     if not data:
@@ -460,7 +482,7 @@ def export(r, pk, v):
         translations=[
             {"language": lang, "lines": values} for lang, values in p.translations.items()
         ],
-        license="family-share/1" if p.approved else "private",
+        license="family-share/1" if public else "private",
         credits=p.credits,
         responses=[
             dict(

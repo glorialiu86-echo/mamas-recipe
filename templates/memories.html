@@ -1,0 +1,38 @@
+{% extends 'base.html' %}{% load words %}
+{% block main %}
+<article class="narrow keepsakes">
+<a href="{{ b.get_absolute_url }}">← {{ latest.doc.title }}</a>
+<h1>{% say "家里的这一页" "Our family memories" %}</h1>
+<p>{% say "想起什么，就留下一点。这里的文字和照片默认只有你能看见。每一条都能单独公开，和配方分开决定。" "Keep a moment as it comes back to you. Each note and photo starts private. You choose what to share separately from the recipe." %}</p>
+<details {% if request.method == 'POST' or not items %}open{% endif %}><summary>{% say "＋ 写几句，或放几张照片" "＋ Add a note or photos" %}</summary>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+<label><select name="kind" aria-label="{% say '想记下的事' 'A moment to remember' %}">{% for key,value in choices.items %}<option value="{{ key }}" {% if request.POST.kind == key or not request.POST.kind and key == 'story' %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
+<textarea dir="auto" name="text" maxlength="4000" rows="4" placeholder="{% say '哪怕只记得饭桌上的一句话……' 'Even one thing someone said at dinner…' %}">{{ request.POST.text }}</textarea></label>
+<label>{% say "选照片 · 一次最多 10 张，合计 10 MB" "Choose up to 10 photos, 10 MB total" %}<input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp"></label>
+<div class="reel picks"></div>
+<p><label><input type="checkbox" name="permission"> {% say "如有照片，我已获得保存许可。" "I have permission to save any photos." %}</label></p>
+<button>{% say "放进私人相册" "Save privately" %}</button>
+</form>
+</details>
+<details {% if 'import' in request.POST %}open{% endif %}><summary>{% say "从采访里只带回故事" "Bring back just the memories" %}</summary>
+<p>{% say "把采访指令交给自己的聊天 AI，告诉它这次想聊回忆。也可以口述，请它按原意整理，核对后再带回来。只收录记忆，配方和宣言都不变。" "Use the interview prompts with your AI. Ask to focus on memories. Dictate a story and check any edits before bringing it back. Your recipe and pride line stay unchanged." %}</p>
+<a href="/start/#interview-copy" target="_blank" rel="noopener">{% say "取采访指令" "Get interview prompts" %} ↗</a>
+<form method="post" enctype="multipart/form-data">{% csrf_token %}
+<label>{% say "粘贴完整回复" "Paste the full reply" %}<textarea name="raw" rows="4" maxlength="500000" autocapitalize="none" spellcheck="false">{{ request.POST.raw }}</textarea></label>
+<label>{% say "或者选择文档" "Or choose a document" %}<input type="file" name="document" accept=".json,.md,.txt,text/plain,application/json,text/markdown"></label>
+<button name="import">{% say "只把记忆放进私人相册" "Save only memories privately" %}</button>
+</form></details>
+<div class="reel">
+{% for item in items %}<article>
+{% if item.portrait_id and item.portrait_id == latest.portrait_id %}<small>{% say "本版封面" "Current cover" %}</small>{% endif %}
+{% include 'keepsake.html' %}
+<form method="post" action="{{ item.get_absolute_url }}change/">{% csrf_token %}
+{% if item.public %}<a href="{{ item.get_absolute_url }}">{% say "已公开 ↗" "Public ↗" %}</a>　<button class="plain" name="action" value="hide">{% say "收回私藏" "Make private" %}</button>
+{% else %}{% say "私藏" "Private" %}　<button class="plain" name="action" value="preview">{% say "预览再公开" "Preview before sharing" %}</button>{% endif %}
+{% if not item.portrait_id %}<details><summary>{% say "改几句" "Edit note" %}</summary>
+<textarea required maxlength="4000" name="text" rows="5" aria-label="{{ item.kind|memory_label }}">{{ item.text }}</textarea>
+<button name="action" value="edit">{% say "保存并转为私藏" "Save privately" %}</button></details>{% endif %}
+</form>
+</article>{% endfor %}
+</div></article>
+{% endblock %}

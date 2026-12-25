@@ -6,18 +6,25 @@
 {% for version in versions %}<a href="{{ version.get_absolute_url }}">v{{ version.number }}{% if not version.approved or not b.public %} · {% say "私藏" "private" %}{% endif %}</a>{% endfor %}
 {% if owner %}<a href="/r/{{ b.id }}/edit/">{% say "补充整份记录" "Update from a document" %}</a>{% endif %}</div>
 <section class="family-story" id="story">
-{% if p.photo %}<a class="full-photo" href="{{ p.get_absolute_url }}picture/"><img fetchpriority="high" src="{{ p.get_absolute_url }}picture/" alt="{{ d.cook }} · {{ d.title }}"></a>{% endif %}
+{% if show_photo %}<a class="full-photo" href="{{ p.get_absolute_url }}picture/"><img fetchpriority="high" src="{{ p.get_absolute_url }}picture/" alt="{{ d.cook }} · {{ d.title }}"></a>{% endif %}
 <div>
 <small>{{ d.country|country }}　{{ d.region }} {{ d.city }}　 /　 v{{ p.number }} · {{ d.language }}</small>
 <h1>{% if d.title %}{% line p d.title %}{% else %}{% say "还没取名的家常菜" "An unnamed family dish" %}{% endif %}</h1><h3>{% if d.cook %}{% say "手艺来自" "By" %} {{ d.cook }} · {% endif %}{{ b.family }}</h3>
 {% if d.pride %}<blockquote class="pride">{% line p d.pride %}</blockquote>{% endif %}
-{% if d.story %}<p class="memory">{% line p d.story %}</p>{% endif %}
+
 {% for source in p.credits %}<div class="credit">{% say "手艺传自" "Adapted from" %} · <a href="{{ source.url }}">{{ source.family }} / {{ source.cook }} v{{ source.version }}</a></div>{% endfor %}
 {% if public %}<div class="row">
 {% if not owner %}<form action="{{ p.get_absolute_url }}action/" method="post">{% csrf_token %}<button name="action" value="{% if starred %}unstar{% else %}star{% endif %}">{% if starred %}★{% else %}☆{% endif %} Star · {{ b.stars.count }}</button></form>{% else %}★ {{ b.stars.count }} Stars{% endif %}
 <a class="method-link" href="#recipe">{% say "看看做法" "See the method" %} ↓</a><a href="#postcard">{% say "分享这道菜 ↗" "Share this dish ↗" %}</a><a href="/fork/{{ p.id }}/">{% say "记我家版" "Fork" %}</a></div>
 {% else %}<strong>{% say "私藏 · 只有管理员可见" "Private · manager only" %}</strong>{% endif %}
 </div></section>
+{% if owner or memories %}
+<section class="keepsakes narrow">
+{% if memories %}<h2>{% say "我家的这一页" "In our family album" %}</h2>
+<div class="reel shared-reel">{% for item in memories %}<a class="{% if item.portrait_id %}photo{% else %}entry{% endif %}" href="{{ item.get_absolute_url }}">{% include 'keepsake.html' %}</a>{% endfor %}</div>{% endif %}
+{% if owner %}<a class="permalink" href="{% url 'memories' b.pk %}">{% say "翻开家庭记忆 · 写几句，放照片" "Family memories · write or add photos" %} →</a>
+{% if has_private_cover %}<small>{% say "这张封面照仍是私藏。想展示它，请到相册里单独确认。" "Your cover is private. Preview and share it separately in the album." %}</small>{% endif %}{% endif %}
+</section>{% endif %}
 <article class="paper narrow">
 {% include 'method.html' %}
 <div class="row"><button class="plain" id="original">{% say "原文" "Original" %} · {{ d.language }}</button>
@@ -44,10 +51,11 @@
 {% elif current and not public and not b.hidden %}<form method="post" action="{{ p.get_absolute_url }}action/" class="paper">{% csrf_token %}
 <h2>{% say "一起核对，再翻开这一页" "Read it back together" %}</h2>
 <label><input type="checkbox" required name="consent">{% say "家人确认了内容、署名与地域，同意公开此版，并按以下许可分享文字。" "Our cooks reviewed text, credit and location and approve sharing this version under these terms." %}</label> <a href="/about/#terms">Family Share / 1</a>
-{% if p.photo %}<p><label><input type="checkbox" required name="photo_ok">{% say "摄影者和所有出镜人同意公开展示" "Photographer and everyone pictured consent to public display" %}</label></p>{% endif %}
+{% if not d.pride %}<label>{% say "这道菜最让我骄傲的地方 · 请亲手写一句，怎么夸都行" "What makes you proud? Write your own line, as bold as you like." %}<textarea name="pride" rows="2" required maxlength="180"></textarea></label>{% endif %}
+<p>{% say "只发布配方和亲笔宣言。每张照片和每段记忆由你在相册里单独决定。" "This publishes the recipe and your own words of pride. Choose visibility for each photo and memory in the album." %}</p>
 <p><button name="action" value="publish">{% say "公开给其他家庭" "Publish for other families" %}</button></p></form>{% endif %}
 {% if b.public %}<form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}
-<button class="plain" name="action" value="withdraw">{% say "撤回所有公开版本" "Withdraw all versions" %}</button>
+<button class="plain" name="action" value="withdraw">{% say "撤回所有配方版本（不改变单独公开的记忆）" "Withdraw recipes only · shared memories stay visible" %}</button>
 {% if public and b.parent %}<button name="action" value="propose">{% say "向原家庭提出改进" "Propose changes upstream" %}</button>{% endif %}</form>{% endif %}
 {% for branch in proposals %}<p>PR · <a href="{{ branch.get_absolute_url }}">{{ branch.family }}</a>　<a href="/r/{{ b.id }}/merge/{{ branch.id }}/">{% say "审阅并载入为私稿" "Review as draft" %}</a></p>{% endfor %}
 {% endif %}

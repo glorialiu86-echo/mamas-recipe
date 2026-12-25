@@ -23,8 +23,7 @@
         "pride": {
           "type": "string",
           "maxLength": 180,
-          "minLength": 1,
-          "pattern": "\\S"
+          "minLength": 0
         },
         "story": {
           "type": "string",
@@ -300,5 +299,28 @@
   "required": [
     "format",
     "recipe"
-  ]
+  ],
+  "if": {
+    "not": {
+      "properties": {
+        "license": {
+          "const": "private"
+        }
+      },
+      "required": [
+        "license"
+      ]
+    }
+  },
+  "then": {
+    "properties": {
+      "recipe": {
+        "properties": {
+          "pride": {
+            "pattern": "\\S"
+          }
+        }
+      }
+    }
+  }
 }

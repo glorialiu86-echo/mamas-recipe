@@ -8,6 +8,10 @@
 
 A noncommercial, self-hostable family cookbook. Each household keeps an album. Each dish credits the person who makes it. The recorder writes one line about what makes them proud. Ask before recording and again before sharing. Keep the cook’s words, even when measurements are unknown.
 
+## Family memories
+
+每份菜谱都能单独存放回忆和多张照片。可以只讲一件小事，或继续用自己的 AI 整理口述。每条默认私藏，预览后逐条公开。单独分享的链接不随配方撤回。骄傲宣言由记录者亲自写，私稿可留空，公开前必填。详见[家庭记忆协议](docs/protocol.md#optional-memories)。
+
 ## Mobile web
 
 Open [the mobile web checklist](docs/mobile-web.md) for public links, preview checks and device coverage. Public reading works without an account, app or installation. The first release targets the web. Native clients and PWA installation are outside the launch path.

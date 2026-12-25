@@ -51,9 +51,7 @@ class Journey(TestCase):
         self.url = self.p.get_absolute_url()
 
     def publish(self):
-        self.client.post(
-            self.url + "action/", dict(action="publish", consent="yes", photo_ok="yes")
-        )
+        self.client.post(self.url + "action/", dict(action="publish", consent="yes"))
         self.p.refresh_from_db()
         self.assertTrue(self.p.approved)
 
@@ -117,10 +115,13 @@ class Journey(TestCase):
             ).status_code,
             404,
         )
-        for data in ({}, {"consent": "on"}):
+        for data in ({},):
             self.client.post(self.url + "action/", {"action": "publish", **data})
             self.assertFalse(Book.objects.get().public)
         self.publish()
+        self.assertEqual(self.anon.get(self.url + "picture/").status_code, 404)
+        self.share_memory(self.p.book.memories.get())
+        self.assertEqual(self.anon.get(self.url + "picture/").status_code, 200)
         self.assertNotIn(b"private-location", self.anon.get(self.url + "picture/").content)
         self.assertEqual(self.anon.get(self.url + "original/").status_code, 404)
         self.assertIn(b"private-location", self.client.get(self.url + "original/").content)
@@ -213,8 +214,6 @@ class Journey(TestCase):
 
     def test_validation(self):
         for bad in [
-            dict(pride=""),
-            dict(pride="   "),
             dict(region=""),
             dict(image=sample_image()),
             dict(country="BAD"),
@@ -248,9 +247,26 @@ class Journey(TestCase):
         response = self.guest.post("/record/", {"import": "", "raw": json.dumps(doc)})
         self.assertFalse(response.context["form"].initial.get("pride"))
         edit = self.p.book.get_absolute_url() + "edit/"
-        self.assertEqual(self.client.get(edit).context["form"].initial["pride"], "亲手写的这一句")
+        self.assertEqual(self.client.get(edit).context["form"].initial["pride"], "")
         self.client.post(edit, {**self.form, "base": 1, "pride": ""})
-        self.assertEqual(self.p.book.latest.number, 1)
+        draft = self.p.book.latest
+        self.assertEqual(draft.number, 2)
+        self.assertEqual(draft.doc["pride"], "")
+        self.assertEqual(
+            parse(self.client.get(draft.get_absolute_url() + "export/").content)["license"],
+            "private",
+        )
+        for pride in ("", "   ", "x" * 181):
+            self.client.post(
+                draft.get_absolute_url() + "action/",
+                dict(action="publish", consent="on", pride=pride),
+            )
+            self.assertEqual(self.anon.get(draft.get_absolute_url()).status_code, 404)
+        self.client.post(
+            draft.get_absolute_url() + "action/",
+            dict(action="publish", consent="on", pride="我的原话"),
+        )
+        self.assertContains(self.anon.get(draft.get_absolute_url()), "我的原话")
 
     def test_visitor_language_and_version_locked_translation(self):
         from .translations import lines
@@ -301,7 +317,6 @@ class Journey(TestCase):
         self.assertFalse(Page.objects.exists())
         token = response.context["token"]
         self.guest.post("/record/", {"preview": token, "pride": "wrong household"})
-        self.client.post("/record/", {"preview": token, "pride": " "})
         self.assertFalse(Page.objects.exists())
         self.client.post("/record/", {"preview": token, "pride": "我写的这句话"})
         first = Page.objects.get()
@@ -329,7 +344,7 @@ class Journey(TestCase):
         }
         uploaded = SimpleUploadedFile("reply.md", json.dumps(doc).encode("utf-8-sig"))
         response = self.client.post(edit, {"import": "", "document": uploaded})
-        self.assertContains(response, "我写的这句话")
+        self.assertNotContains(response, "我写的这句话")
         self.assertNotContains(response, "替写")
         payload = {"preview": response.context["token"], "pride": "我写的这句话"}
         self.client.post(edit, payload)
@@ -337,7 +352,8 @@ class Journey(TestCase):
         self.assertEqual(first.book.pages.count(), 2)
         second = first.book.latest
         self.assertEqual(second.doc["ingredients"][0]["amount"], "少许")
-        self.assertEqual(first.doc["story"], "来一点儿")
+        self.assertEqual(first.doc["story"], "")
+        self.assertEqual(first.book.memories.get().text, "来一点儿")
         self.client.post(
             second.get_absolute_url() + "action/", {"action": "publish", "consent": "yes"}
         )
@@ -371,3 +387,151 @@ class Journey(TestCase):
         )
         self.assertEqual(self.anon.get(book.get_absolute_url()).status_code, 200)
         self.assertEqual(self.anon.get(self.url + "picture/").status_code, 404)
+
+    def share_memory(self, item):
+        url = item.get_absolute_url() + "change/"
+        preview = self.client.post(url, dict(action="preview"))
+        self.assertEqual(preview.status_code, 200)
+        response = self.client.post(
+            url, dict(action="publish", token=preview.context["token"], consent="on")
+        )
+        self.assertEqual(response.status_code, 302)
+
+    def test_memory_boundaries(self):
+        entries = [dict(kind=k, text="SECRET-" + k) for k in ["first", "why", "story", "interview"]]
+        self.save()
+        original = self.p
+        payload = {**original.doc, "memories": entries, "pride": "injected"}
+        review = self.client.post(
+            "/record/", {"import": "", "raw": json.dumps({"recipe": payload})}
+        )
+        self.assertContains(review, "SECRET-first")
+        self.assertNotContains(review, "injected")
+        self.client.post("/record/", {"preview": review.context["token"], "pride": "手写"})
+        self.p = Page.objects.last()
+        self.url = self.p.get_absolute_url()
+        book = self.p.book
+        self.assertNotIn("memories", self.p.doc)
+        self.assertEqual(book.memories.filter(public=False).count(), 4)
+        manage = book.get_absolute_url() + "memories/"
+        self.assertEqual(self.guest.get(manage).status_code, 404)
+        self.client.post(manage, dict(photos=[sample_image(), sample_image()], permission="on"))
+        pictures = list(book.memories.filter(kind="photo"))
+        self.assertEqual(len(pictures), 2)
+        first = book.memories.get(kind="first")
+        link = first.get_absolute_url()
+        for item in book.memories.all():
+            self.assertEqual(self.guest.get(item.get_absolute_url()).status_code, 404)
+            self.assertEqual(self.anon.get(item.get_absolute_url() + "image/").status_code, 404)
+            self.assertEqual(
+                self.guest.post(
+                    item.get_absolute_url() + "change/", dict(action="preview")
+                ).status_code,
+                404,
+            )
+        change = link + "change/"
+        self.assertEqual(
+            self.client.post(change, dict(action="publish", consent="on")).status_code, 409
+        )
+        token = self.client.post(change, dict(action="preview")).context["token"]
+        self.client.post(change, dict(action="edit", text="FIRST MEMORY"))
+        self.assertEqual(
+            self.client.post(change, dict(action="publish", consent="on", token=token)).status_code,
+            409,
+        )
+        self.share_memory(first)
+        self.assertContains(self.anon.get(link), "FIRST MEMORY")
+        self.assertNotContains(self.anon.get(link), "手写")
+        self.assertEqual(self.anon.get(self.url).status_code, 404)
+        self.publish()
+        self.share_memory(pictures[0])
+        visible = pictures[0].get_absolute_url() + "image/"
+        hidden = pictures[1].get_absolute_url() + "image/"
+        self.assertContains(self.anon.get(self.url), "FIRST MEMORY")
+        self.assertContains(self.anon.get(self.url), visible)
+        self.assertEqual(self.anon.get(visible).status_code, 200)
+        self.assertNotIn(b"private-location", self.anon.get(visible).content)
+        self.assertEqual(self.anon.get(hidden).status_code, 404)
+        for path in [
+            "/",
+            self.home.get_absolute_url(),
+            self.url,
+            self.url + "export/",
+            self.url + "card/",
+            self.home.get_absolute_url() + "honors/",
+            f"/fork/{self.p.pk}/",
+            self.url + "languages/",
+        ]:
+            response = (self.client if path.endswith("languages/") else self.guest).get(path)
+            self.assertNotContains(response, "SECRET-")
+            self.assertNotContains(response, hidden)
+            if path != self.url:
+                self.assertNotContains(response, "FIRST MEMORY")
+        self.client.post(change, dict(action="edit", text="PRIVATE EDIT"))
+        self.assertEqual(self.anon.get(link).status_code, 404)
+        self.assertNotContains(self.anon.get(self.url), "PRIVATE EDIT")
+        self.client.post(self.url + "action/", dict(action="withdraw"))
+        self.assertEqual(self.anon.get(visible).status_code, 200)
+        self.client.post(pictures[0].get_absolute_url() + "change/", dict(action="hide"))
+        self.assertEqual(self.anon.get(visible).status_code, 404)
+
+    def test_no_imported_consent(self):
+        for entry in [
+            dict(kind="story", text="s", public=True),
+            dict(kind="pride", text="s"),
+            dict(kind="why", text=" "),
+        ]:
+            response = self.client.post(
+                "/record/",
+                {
+                    "import": "",
+                    "raw": json.dumps({"recipe": {"title": "TEST", "memories": [entry]}}),
+                },
+            )
+            self.assertNotIn("token", response.context)
+        self.assertFalse(Page.objects.exists())
+
+    def test_album_import_does_not_replace_recipe(self):
+        self.save()
+        self.publish()
+        original = self.p.doc
+        url = self.p.book.get_absolute_url() + "memories/"
+        raw = json.dumps(
+            {
+                "format": "mama/1",
+                "recipe": {
+                    "title": "REPLACE",
+                    "pride": "AI",
+                    "memories": [{"kind": "interview", "text": "TEST SECRET"}],
+                },
+            }
+        )
+        for _ in range(2):
+            self.assertRedirects(self.client.post(url, dict(raw=raw, **{"import": ""})), url)
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.doc, original)
+        self.assertEqual(self.p.book.pages.count(), 1)
+        self.assertFalse(self.p.book.memories.get().public)
+        self.assertContains(self.client.get(url), "TEST SECRET")
+        self.assertNotContains(self.anon.get(self.url), "TEST SECRET")
+        self.assertEqual(self.guest.post(url, dict(raw=raw, **{"import": ""})).status_code, 404)
+
+    def test_previous_stories_are_quarantined(self):
+        from importlib import import_module
+
+        from django.apps import apps
+
+        from .translations import lines
+
+        self.save()
+        self.publish()
+        before = lines(self.p.doc)
+        self.p.doc["story"] = "MIGRATION SECRET"
+        before.insert(2, "MIGRATION SECRET")
+        self.p.translations = {"it": ["it " + text for text in before]}
+        self.p.save()
+        import_module("kitchen.migrations.0006_family_memories").separate(apps, None)
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.translations["it"], ["it " + text for text in lines(self.p.doc)])
+        self.assertFalse(self.p.book.memories.get().public)
+        self.assertNotContains(self.anon.get(self.url + "export/"), "MIGRATION SECRET")

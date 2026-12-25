@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% load words %}
+{% block title %}{% say "家庭记忆" "Family memories" %} · Mama’s Recipe{% endblock %}
+{% block main %}
+<article class="narrow keepsakes">
+{% if token %}<h2>{% say "别人会看到这一页" "What others will see" %}</h2>{% endif %}
+<div class="keepsake">{% include 'keepsake.html' %}</div>
+{% if token %}
+<p>{% say "任何拿到链接的人都能查看。配方公开时，这一页也会出现在菜谱里。撤回配方不会撤回这条记忆。已保存的副本无法收回。" "Anyone with the link can see this item. It also appears on public versions of this recipe. Withdrawing the recipe leaves this link active. Saved copies cannot be recalled." %}</p>
+<form method="post" action="{{ item.get_absolute_url }}change/">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+<p><label><input type="checkbox" required name="consent"> {% say "已核对内容，家人、摄影者和出镜人均同意这次公开。" "I checked the content and everyone involved agrees to share it publicly." %}</label></p>
+<button name="action" value="publish">{% say "只公开这一条" "Publish just this one" %}</button>
+<a class="under" href="{% url 'memories' item.book_id %}">{% say "先不公开" "Keep private" %}</a>
+</form>
+{% elif item.public %}<div class="postcard" data-path="{{ item.get_absolute_url }}"><button type="button" class="plain share">{% say "分享这一页 ↗" "Share this page ↗" %}</button><small class="card-status" role="status"></small></div>
+{% else %}<small>{% say "仅自己可见" "Private" %}</small>{% endif %}
+</article>
+{% endblock %}

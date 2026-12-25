@@ -57,10 +57,31 @@ schema = {
     ),
 }
 
+memory_kinds = ("first", "why", "story", "interview")
+memory_schema = {
+    "type": "array",
+    "maxItems": 20,
+    "items": record(
+        {"kind": {"enum": list(memory_kinds)}, "text": {**string(4000, 1), "pattern": r"\S"}}
+    ),
+}
+# Allow an unsigned draft, never a public record without a personal line.
+schema["properties"]["recipe"]["properties"]["pride"] = string(180)
+schema["if"] = {"not": {"properties": {"license": {"const": "private"}}, "required": ["license"]}}
+schema["then"] = {"properties": {"recipe": {"properties": {"pride": {"pattern": r"\S"}}}}}
+
 # External assistants supply evidence, never the recorder's personal line.
 intake = {
-    **schema,
-    "properties": {**schema["properties"], "recipe": record(doc, [])},
+    "$schema": schema["$schema"],
+    **record(
+        {
+            "format": {"const": "mama/1"},
+            "recipe": record(
+                {**{k: v for k, v in doc.items() if k != "pride"}, "memories": memory_schema}, []
+            ),
+        },
+        ["format", "recipe"],
+    ),
 }
 
 

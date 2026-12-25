@@ -93,11 +93,11 @@ fields = {
     "title": ("这道菜在家里叫什么？", "What do you call this dish at home?", 120),
     "cook": ("谁教你的？用家人认可的署名", "Who taught you? Use their preferred credit", 80),
     "pride": (
-        "这道菜最让我骄傲的地方 · 必填，亲手写一句",
-        "What makes me proud of this dish · required, in your own words",
+        "这道菜最让我骄傲的地方 · 公开前必填，亲手写一句",
+        "What makes me proud of this dish · required to publish, in your own words",
         180,
     ),
-    "story": ("什么时候最想念这道菜？", "When do you miss it most?", 2000),
+    "story": ("家庭故事 · 可选，单独私藏", "Family story · optional, saved privately", 2000),
     "language": ("原话的语言代码，如 zh、en、fr", "Original language code, e.g. zh, en, fr", 35),
     "country": ("手艺来自哪个国家或地区？", "Country or territory of origin", 2),
     "region": ("省 / 州 / 一级行政区", "Province, state or first-level region", 80),
@@ -137,7 +137,7 @@ class Recipe(PhotoForm):
             self.fields[k] = forms.CharField(
                 label=t(zh, en),
                 max_length=n,
-                required=k in ("title", "cook", "pride", "language", "country"),
+                required=k in ("title", "cook", "language", "country"),
                 widget=forms.Textarea(attrs={"rows": 4 if k in ("steps", "ingredients") else 2})
                 if n > 200
                 else forms.TextInput,
@@ -278,7 +278,7 @@ class Reply(PhotoForm):
 
 
 class Review(PhotoForm):
-    pride = forms.CharField(max_length=180, strip=True)
+    pride = forms.CharField(max_length=180, strip=True, required=False)
     warm = forms.BooleanField(initial=True, required=False)
     remove = forms.BooleanField(required=False)
 

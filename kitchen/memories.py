@@ -1,0 +1,160 @@
+"""Private by default. Never serialize album entries into a recipe document."""
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core import signing
+from django.core.exceptions import ValidationError
+from django.db import transaction
+from django.db.models import Q
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404 as get
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
+from jsonschema import ValidationError as InvalidDocument
+
+from . import intake
+from .forms import photo
+from .models import Book, Memory, Portrait
+from .templatetags.words import say as t
+
+
+def labels():
+    return {
+        "first": t("第一次吃到它", "The first time I tasted it"),
+        "why": t("为什么一直记得", "Why it stayed with me"),
+        "story": t("我家的故事", "A family story"),
+        "interview": t("今天聊完，想说的话", "After our conversation"),
+    }
+
+
+def extract(doc):
+    entries = doc.pop("memories", [])
+    if doc.get("story", "").strip():
+        entries = [dict(kind="story", text=doc["story"]), *entries]
+    doc["story"] = ""
+    return entries
+
+
+def attach(book, entries):
+    for entry in entries:
+        if not book.memories.filter(kind=entry["kind"], text=entry["text"].strip()).exists():
+            book.memories.create(kind=entry["kind"], text=entry["text"].strip())
+
+
+def visible(request):
+    allowed = Q(public=True, book__hidden=False)
+    if request.user.is_authenticated:
+        allowed |= Q(book__family__manager=request.user)
+    return Memory.objects.filter(allowed)
+
+
+def show(r, pk):
+    item = get(visible(r), pk=pk)
+    return render(r, "memory.html", dict(item=item))
+
+
+def image(r, pk):
+    item = get(visible(r), pk=pk, portrait__isnull=False)
+    return HttpResponse(
+        bytes(Portrait.objects.only("standard").get(pk=item.portrait_id).standard),
+        content_type="image/jpeg",
+    )
+
+
+@login_required
+def album(r, pk):
+    book = get(Book, pk=pk, family__manager=r.user)
+    if r.method == "POST" and "import" in r.POST:
+        try:
+            entries = extract(intake.unpack(intake.read_input(r)))
+            if not entries:
+                raise ValueError
+        except (ValueError, KeyError, TypeError, InvalidDocument, RecursionError):
+            messages.error(
+                r,
+                t(
+                    "没读到家庭记忆。可以把家人说的话直接贴进「写几句」。",
+                    "No memories found. You can paste a recollection directly into a note.",
+                ),
+            )
+        else:
+            with transaction.atomic():
+                attach(book, entries)
+            messages.success(
+                r,
+                t(
+                    "记忆已私藏。配方和宣言没有改动。",
+                    "Memories saved privately. The recipe and pride line are unchanged.",
+                ),
+            )
+            return redirect("memories", pk=pk)
+    elif r.method == "POST":
+        files = r.FILES.getlist("photos")
+        text = r.POST.get("text", "").strip()
+        kind = r.POST.get("kind", "story")
+        try:
+            if not (text or files) or len(text) > 4000 or kind not in labels() or "\x00" in text:
+                raise ValidationError(
+                    t(
+                        "写几句或挑一张照片吧，文字最多 4000 字。",
+                        "Add a photo or up to 4,000 characters.",
+                    )
+                )
+            if files and (
+                not r.POST.get("permission")
+                or sum(f.size for f in files) > 10000000
+                or len(files) > 10
+            ):
+                raise ValidationError(
+                    t(
+                        "请确认照片授权，一次最多 10 张、合计 10 MB。",
+                        "Confirm permission. Up to 10 photos and 10 MB per batch.",
+                    )
+                )
+            pictures = [photo(f) for f in files]
+            with transaction.atomic():
+                if text:
+                    book.memories.create(kind=kind, text=text)
+                for img, original in pictures:
+                    portrait = Portrait.objects.create(standard=img, original=original, warm=b"")
+                    book.memories.create(kind="photo", portrait=portrait)
+            return redirect("memories", pk=pk)
+        except ValidationError as exc:
+            messages.error(r, exc.messages[0])
+    return render(
+        r,
+        "memories.html",
+        dict(b=book, latest=book.latest, items=book.memories.order_by("-id"), choices=labels()),
+    )
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def change(r, pk):
+    item = get(Memory.objects.select_for_update(), pk=pk, book__family__manager=r.user)
+    action = r.POST.get("action")
+    if action == "preview" and not item.book.hidden:
+        token = signing.dumps([item.pk, item.revision, r.user.pk], salt="memory-release")
+        return render(r, "memory.html", dict(item=item, token=token))
+    if action == "publish" and not item.book.hidden and r.POST.get("consent"):
+        try:
+            check = signing.loads(r.POST.get("token", ""), salt="memory-release", max_age=1800)
+        except signing.BadSignature:
+            check = None
+        if check != [item.pk, item.revision, r.user.pk]:
+            return HttpResponse(t("请重新预览这一页。", "Preview this memory again."), status=409)
+        item.public = True
+    elif action == "hide":
+        item.public = False
+    elif action == "edit" and not item.portrait_id:
+        text = r.POST.get("text", "").strip()
+        if not text or len(text) > 4000 or "\x00" in text:
+            return HttpResponse(status=400)
+        item.text = text
+        item.public = False
+    else:
+        return HttpResponse(status=400)
+    item.revision += 1
+    item.save()
+    return redirect("memories", pk=item.book_id)

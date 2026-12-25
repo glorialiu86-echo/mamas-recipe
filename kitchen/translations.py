@@ -26,7 +26,6 @@ def lines(doc):
         for k in (
             "title",
             "pride",
-            "story",
             "cues",
             "conditions",
             "substitutes",

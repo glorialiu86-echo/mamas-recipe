@@ -1,7 +1,7 @@
 {% load words static %}
 <article class="snapshot">
   <a class="moment" href="{{ p.get_absolute_url }}">
-    {% if p.photo %}<img {% if forloop.counter > 2 %}loading="lazy"{% else %}fetchpriority="high"{% endif %} decoding="async" src="{{ p.get_absolute_url }}picture/" alt="{{ p.doc.cook }} · {{ p.doc.title }}">{% else %}<img src="{% static 'kitchen.svg' %}" alt="">{% endif %}
+    {% if p.shared_cover %}<img {% if forloop.counter > 2 %}loading="lazy"{% else %}fetchpriority="high"{% endif %} decoding="async" src="{{ p.get_absolute_url }}picture/" alt="{{ p.doc.cook }} · {{ p.doc.title }}">{% else %}<img src="{% static 'kitchen.svg' %}" alt="">{% endif %}
     {% if p.doc.pride %}<blockquote class="pride" {% if p.approved and p.book.public and not p.book.hidden and not p.localized %}data-pride-lang="{{ p.doc.language }}"{% endif %}>{% line p p.doc.pride %}</blockquote>{% endif %}
   </a>
   <div class="caption">

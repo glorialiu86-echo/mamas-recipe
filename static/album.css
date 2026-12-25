@@ -382,3 +382,19 @@ main {padding-top:0}
   nav .logo {font-size:16px}
   nav .logo img {width:22px}
 }
+
+.keepsakes {margin-block:26px}
+.reel {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;align-items:start;margin-block:16px}
+.reel>article,.reel>a,.keepsake {padding:16px;border-radius:14px;background:white;color:var(--ink);box-shadow:var(--shadow);font-weight:400}
+.reel img,.keepsake img {border-radius:9px;max-height:72vh;object-fit:contain}
+.reel .memory,.keepsake .memory {font-size:17px;line-height:1.8;margin:8px 0}
+.reel form {border-top:1px solid var(--line);margin-top:12px;padding-top:8px;font-size:14px;color:var(--faint)}
+.reel details {padding:6px;margin:0;box-shadow:none;border:0}
+.picks {grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}
+.picks img {height:110px}
+.shared-reel {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.shared-reel .entry,.shared-reel>a:only-child {grid-column:1/-1}
+.shared-reel>a.photo {padding:6px}
+.shared-reel .photo img {aspect-ratio:4/3;object-fit:cover}
+.shared-reel .photo:only-child img {aspect-ratio:auto;object-fit:contain}
+.shared-reel .entry:hover {text-decoration:none}

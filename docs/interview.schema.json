@@ -20,12 +20,6 @@
           "maxLength": 80,
           "minLength": 0
         },
-        "pride": {
-          "type": "string",
-          "maxLength": 180,
-          "minLength": 1,
-          "pattern": "\\S"
-        },
         "story": {
           "type": "string",
           "maxLength": 2000,
@@ -122,161 +116,37 @@
         },
         "no_region": {
           "type": "boolean"
+        },
+        "memories": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "enum": [
+                  "first",
+                  "why",
+                  "story",
+                  "interview"
+                ]
+              },
+              "text": {
+                "type": "string",
+                "maxLength": 4000,
+                "minLength": 1,
+                "pattern": "\\S"
+              }
+            },
+            "required": [
+              "kind",
+              "text"
+            ]
+          }
         }
       },
       "required": []
-    },
-    "version": {
-      "type": "integer",
-      "minimum": 1
-    },
-    "license": {
-      "enum": [
-        "private",
-        "family-share/1"
-      ]
-    },
-    "source": {
-      "type": "object",
-      "additionalProperties": false,
-      "properties": {
-        "family": {
-          "type": "string",
-          "maxLength": 60,
-          "minLength": 0
-        },
-        "cook": {
-          "type": "string",
-          "maxLength": 80,
-          "minLength": 0
-        },
-        "version": {
-          "type": "integer"
-        },
-        "url": {
-          "type": "string",
-          "maxLength": 500,
-          "minLength": 0
-        }
-      },
-      "required": [
-        "family",
-        "cook",
-        "version",
-        "url"
-      ]
-    },
-    "credits": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "family": {
-            "type": "string",
-            "maxLength": 60,
-            "minLength": 0
-          },
-          "cook": {
-            "type": "string",
-            "maxLength": 80,
-            "minLength": 0
-          },
-          "version": {
-            "type": "integer"
-          },
-          "url": {
-            "type": "string",
-            "maxLength": 500,
-            "minLength": 0
-          }
-        },
-        "required": [
-          "family",
-          "cook",
-          "version",
-          "url"
-        ]
-      }
-    },
-    "translations": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "language": {
-            "type": "string",
-            "maxLength": 35,
-            "minLength": 0
-          },
-          "lines": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "maxLength": 40000,
-              "minLength": 1
-            }
-          }
-        },
-        "required": [
-          "language",
-          "lines"
-        ]
-      }
-    },
-    "responses": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "family": {
-            "type": "string",
-            "maxLength": 3000,
-            "minLength": 0
-          },
-          "kind": {
-            "type": "string",
-            "maxLength": 3000,
-            "minLength": 0
-          },
-          "changes": {
-            "type": "string",
-            "maxLength": 3000,
-            "minLength": 0
-          },
-          "result": {
-            "type": "string",
-            "maxLength": 3000,
-            "minLength": 0
-          },
-          "country": {
-            "type": "string",
-            "maxLength": 3000,
-            "minLength": 0
-          },
-          "region": {
-            "type": "string",
-            "maxLength": 3000,
-            "minLength": 0
-          },
-          "city": {
-            "type": "string",
-            "maxLength": 3000,
-            "minLength": 0
-          }
-        },
-        "required": [
-          "family",
-          "kind",
-          "changes",
-          "result",
-          "country",
-          "region",
-          "city"
-        ]
-      }
     }
   },
   "required": [
