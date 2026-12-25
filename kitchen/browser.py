@@ -470,6 +470,64 @@ class ChatImport(StaticLiveServerTestCase):
         self.assertEqual(Note.objects.count(), 2)
         self.assertEqual(Book.objects.filter(public=True).count(), 2)
 
+    def test_recheck_missing_family_measure(self):
+        from pathlib import Path
+
+        fixtures = Path(__file__).parent / "fixtures"
+        first = (fixtures / "chatgpt-measures.txt").read_text()
+        updated = (fixtures / "chatgpt-measures-update.txt").read_text()
+        partial = json.loads(updated)
+        partial["recipe"]["ingredients"][1].pop("original")
+        cache.clear()
+        errors = []
+        with sync_playwright() as pw:
+            for engine, lang in [(pw.chromium, "zh-CN"), (pw.webkit, "ja")]:
+                with self.subTest(lang=lang), engine.launch() as browser:
+                    p = household(
+                        browser, self.live_server_url, errors, "measure-" + lang, lang, 320
+                    )
+                    p.fill("#raw", first)
+                    p.click("button[name=import]")
+                    p.fill("#id_pride", "SECRET PRIDE")
+                    p.locator("form:has(#id_pride) button").last.click()
+                    p.locator('a[href$="/edit/"]').first.click()
+                    path = p.url
+                    p.fill("#raw", json.dumps(partial, ensure_ascii=False))
+                    p.click("button[name=import]")
+                    opened = p.locator(".revision details[open]")
+                    expect(opened).to_have_count(1)
+                    expect(opened).to_contain_text("抓一小把")
+                    if engine.name == "chromium":
+                        p.context.grant_permissions(["clipboard-read", "clipboard-write"])
+                    else:
+                        p.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
+                    p.click('[data-copy-prompt="repair-text"]')
+                    if engine.name == "chromium":
+                        expect(p.locator(".repair button")).to_contain_text("原对话")
+                        prompt = p.evaluate("navigator.clipboard.readText()")
+                    else:
+                        expect(p.locator("#repair-text")).to_be_visible()
+                        prompt = p.input_value("#repair-text")
+                    self.assertIn("recipe.ingredients", prompt)
+                    self.assertNotIn("SECRET PRIDE", prompt)
+                    self.assertNotIn("抓一小把", prompt)
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    p.click(".repair a")
+                    expect(p).to_have_url(path + "?import=1#raw")
+                    p.fill("#raw", updated)
+                    p.click("button[name=import]")
+                    expect(p.locator(".repair")).to_have_count(0)
+                    expect(p.locator("#id_pride")).to_have_value("")
+                    p.locator("form:has(#id_pride) button").last.click()
+                    expect(p.locator("#recipe")).to_contain_text("抓一小把")
+        self.assertEqual(errors, [])
+        self.assertEqual(Page.objects.count(), 4)
+        self.assertFalse(Book.objects.filter(public=True).exists())
+        for version in Page.objects.filter(number=2):
+            self.assertEqual(
+                version.doc["ingredients"], json.loads(updated)["recipe"]["ingredients"]
+            )
+
     def test_chat_and_file(self):
         from pathlib import Path
 
