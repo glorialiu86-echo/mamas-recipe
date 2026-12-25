@@ -491,15 +491,50 @@ class Journey(TestCase):
     def test_public_schema_matches_files(self):
         from pathlib import Path
 
-        from . import protocol
+        from jsonschema import Draft202012Validator
 
-        for name, doc in [("schema", protocol.schema), ("interview.schema", protocol.intake)]:
-            self.assertEqual(
-                json.loads(
-                    (Path(__file__).resolve().parent.parent / "docs" / f"{name}.json").read_text()
-                ),
-                doc,
-            )
+        from . import intake, practice, protocol
+
+        root = Path(__file__).resolve().parent.parent
+        start = self.anon.get("/start/")
+        for name, doc in [
+            ("schema", protocol.schema),
+            ("interview.schema", protocol.intake),
+            ("recreation.schema", practice.RECREATION),
+        ]:
+            path = f"/{name}.json"
+            self.assertContains(start, f'href="{path}"')
+            response = self.anon.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json(), doc)
+            Draft202012Validator.check_schema(doc)
+            self.assertEqual(json.loads((root / "docs" / f"{name}.json").read_text()), doc)
+
+        # Offline skill and both clipboard exports must agree with the live importer.
+        for name in ("SKILL.md", "export.txt", "export-zh.txt"):
+            text = (root / "static" / name).read_text(encoding="utf-8-sig")
+            self.assertEqual(json.loads(text.strip().splitlines()[-1]), protocol.intake)
+        for name in (
+            "chatgpt-split-draft",
+            "gemini-draft",
+            "qwen-draft",
+            "gemini-coach-zh",
+            "gemini-practice-es",
+        ):
+            with self.subTest(reply=name):
+                raw = (root / "kitchen" / "fixtures" / f"{name}.txt").read_text()
+                obj = intake.one_object(raw)
+                schema = (
+                    practice.RECREATION
+                    if name in ("gemini-coach-zh", "gemini-practice-es")
+                    else protocol.intake
+                )
+                Draft202012Validator(schema).validate(obj)
+                if schema is protocol.intake:
+                    self.assertFalse(intake.unpack(raw).get("pride"))
+                    obj["recipe"]["pride"] = "NOT FROM THE RECORDER"
+                    self.assertFalse(Draft202012Validator(schema).is_valid(obj))
+        self.assertFalse(Page.objects.exists())
 
     def test_publish_without_individual_field_minimums(self):
         for detail in ({}, {"ingredients": ["TEST"]}, {"steps": ["TEST"]}, {"conditions": "TEST"}):

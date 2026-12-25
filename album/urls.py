@@ -5,7 +5,18 @@ from django.urls import path
 from django.views.generic import TemplateView
 from django.views.i18n import set_language
 
-from kitchen import community, covers, mail, media, memories, places, protocol, search, tribute
+from kitchen import (
+    community,
+    covers,
+    mail,
+    media,
+    memories,
+    places,
+    practice,
+    protocol,
+    search,
+    tribute,
+)
 from kitchen import views as k
 from kitchen.models import TERMS_VERSION
 
@@ -67,5 +78,7 @@ urlpatterns = [
     path(item + "picture/<int:n>/", k.picture),
     path(item + "export/", k.export),
     path("schema.json", lambda r: JsonResponse(protocol.schema)),
+    path("interview.schema.json", lambda r: JsonResponse(protocol.intake)),
+    path("recreation.schema.json", lambda r: JsonResponse(practice.RECREATION)),
     path("about/", TemplateView.as_view(template_name="about.html")),
 ]

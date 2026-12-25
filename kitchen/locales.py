@@ -476,6 +476,9 @@ Or choose its document (up to 500 KB)|O elige el archivo (máx. 500 KB)|Oppure s
 Preview →|Vista previa →|Anteprima →|Aperçu →|プレビュー →|Prévia →|Vorschau →|미리보기 →
 Create a family album|Crear un álbum familiar|Crea un album di famiglia|Créer un album de famille|家族のアルバムを作る|Criar um álbum de família|Familienalbum anlegen|가족 앨범 만들기
 Prefer to edit by hand?|¿Prefieres editar a mano?|Preferisci scrivere a mano?|Saisir vous-même ?|自分で入力する|Prefere editar à mão?|Lieber selbst eingeben?|직접 입력할까요?
+Interview import|Importar entrevista|Importa intervista|Importer un entretien|取材記録の読み込み|Importar entrevista|Interview importieren|인터뷰 가져오기
+Cooking notes import|Importar notas de cocina|Importa appunti di cucina|Importer des notes de cuisine|調理記録の読み込み|Importar notas de preparo|Kochnotizen importieren|조리 기록 가져오기
+Recipe export|Exportar receta|Esporta ricetta|Exporter la recette|レシピの書き出し|Exportar receita|Rezept exportieren|레시피 내보내기
 Open tools and formats|Herramientas y formatos abiertos|Strumenti e formati aperti|Outils et formats ouverts|公開ツールと書式|Ferramentas e formatos abertos|Offene Tools und Formate|공개 도구와 형식
 Finally, read your own words of pride to the cook.|Al final, léele tu elogio a quien cocinó.|Alla fine, leggi il tuo elogio a chi ha cucinato.|Pour finir, lisez votre compliment à la personne qui a cuisiné.|最後に、自慢のひと言を本人に読んであげよう。|No fim, leia seu elogio para quem cozinhou.|Lies zum Schluss dein Lob der Person vor, die gekocht hat.|마지막으로 자랑 글을 요리한 분께 읽어 드려요.
 Copy correction request|Copiar instrucciones de corrección|Copia richiesta di correzione|Copier la demande de correction|修正依頼をコピー|Copiar pedido de correção|Korrekturanweisung kopieren|수정 요청 복사

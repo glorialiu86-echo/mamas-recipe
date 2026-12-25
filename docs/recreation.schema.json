@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "mama/recreation/1"
+    },
+    "recipe": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "result": {
+      "type": "string",
+      "maxLength": 3000,
+      "minLength": 1
+    },
+    "changes": {
+      "type": "string",
+      "maxLength": 2000,
+      "minLength": 0
+    },
+    "source": {
+      "type": "string",
+      "maxLength": 1000,
+      "minLength": 0
+    },
+    "substitutions": {
+      "type": "string",
+      "maxLength": 1000,
+      "minLength": 0
+    },
+    "effect": {
+      "type": "string",
+      "maxLength": 1000,
+      "minLength": 0
+    },
+    "problems": {
+      "type": "string",
+      "maxLength": 1000,
+      "minLength": 0
+    },
+    "actual_yield": {
+      "type": "string",
+      "maxLength": 80,
+      "minLength": 0
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "amount",
+              "swap",
+              "remove",
+              "add"
+            ]
+          },
+          "ref": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 0
+          },
+          "amount": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 0
+          },
+          "unit": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 0
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 400,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "maxItems": 30
+    }
+  },
+  "required": [
+    "format",
+    "recipe",
+    "version",
+    "result"
+  ]
+}

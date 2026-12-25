@@ -34,16 +34,18 @@ Open [the mobile web checklist](docs/mobile-web.md) for public links, preview ch
 
 ## Run locally
 
-Use Python 3.13. The local setting is for loopback development only.
+Use Python 3.13 with SQLite FTS5. Run from the repository root. The local setting is for loopback development only.
 
 ```sh
 python3.13 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements-dev.txt
+python -m pip install -r requirements.txt
 export LOCAL_DEV=1
 python manage.py migrate
 python manage.py runserver 127.0.0.1:8765
 ```
+
+To try a private preview without an AI account, open [the interview](http://127.0.0.1:8765/start/) and select [this fictional draft](kitchen/fixtures/chatgpt-split-draft.txt) in step 03. The preview should show 回家小碗 and the questions still open. Close it without saving. Never publish test submissions.
 
 Open [the interview](http://127.0.0.1:8765/start/). Copy the [English](static/interview.txt) or [Chinese](static/interview-zh.txt) instructions into an ordinary new chat. After the family agrees, answer in everyday language. At any time, paste the separate [English](static/export.txt) or [Chinese](static/export-zh.txt) export instructions into the same chat. If validation fails, copy the suggested correction into that chat and import the replacement reply. Paste the whole reply or upload its text file. Preview without an account. Within 30 minutes, create or open a family album from the preview. Check it with the cook and save privately. Write your own line of pride before publication. Add a complete updated document later, keeping each version. No extensions, agent, API key or knowledge of the file format required. A second household can leave a Star, share a recreation, raise a clarification or propose a variation. Use separate browser profiles. No demo families are seeded.
 
@@ -54,6 +56,7 @@ A family can request private correspondence from a public recipe. The other fami
 **Public launch requires [mainland direct access](docs/mainland.md).** All three carriers must pass on real phones in WeChat and system browsers without a proxy. Local tests alone cannot clear this requirement.
 
 ```sh
+python -m pip install -r requirements-dev.txt
 python -m playwright install chromium webkit
 python manage.py collectstatic --noinput
 python manage.py makemigrations --check --dry-run
@@ -72,6 +75,12 @@ Browser tests use throwaway households and simulated AI replies. The smoke test 
 The editor supports Chinese and English. Core browsing labels also support Spanish, Italian, French, Japanese, Portuguese, German and Korean. Other labels fall back to English. Public cards use reviewed translations first, then [a capped background worker for titles and family quotes](docs/cover-translation.md). Recipes and memories open in the original language. A copy button prepares a request for the reader’s own chat. Families choose languages and copy a prompt to their own chat. Paste the reply or upload its text file and review each line. Translation submissions include English unless the original is English. Other languages are optional. Readers and families never enter credentials.
 
 [Explore family dishes](/docs/search.md) at `/search/`. SQLite with FTS5 is required.
+
+## Open formats
+
+[Interview draft](docs/interview.schema.json) · [Cooking notes](docs/recreation.schema.json) · [Recipe export](docs/schema.json)
+
+Use the draft schema for ordinary AI chat replies. The recorder writes the pride statement directly on the site. See [the protocol](docs/protocol.md) for examples, version binding and consent rules.
 
 ## Contribute
 
