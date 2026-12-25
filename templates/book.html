@@ -61,7 +61,7 @@
 {% elif current and not public and not b.hidden %}<form method="post" action="{{ p.get_absolute_url }}action/" class="paper">{% csrf_token %}
 <h2>{% say "一起核对，再翻开这一页" "Read it back together" %}</h2>
 <label><input type="checkbox" required name="consent">{% say "家人确认了内容、署名与地域，同意公开此版，并按以下许可分享文字。" "Our cooks reviewed text, credit and location and approve sharing this version under these terms." %}</label> <a href="/about/#terms">Family Share / 1</a>
-{% if not d.pride %}<label>{% say "这道菜最让我骄傲的地方 · 请亲手写一句，怎么夸都行" "What makes you proud? Write your own line, as bold as you like." %}<textarea name="pride" rows="2" required maxlength="180"></textarea></label>{% endif %}
+{% if not d.pride %}{% include "pride_input.html" with publishing=True only %}{% endif %}
 <p>{% say "只发布配方和亲笔宣言。每张照片和每段记忆由你在相册里单独决定。" "This publishes the recipe and your own words of pride. Choose visibility for each photo and memory in the album." %}</p>
 <p><button name="action" value="publish">{% say "公开给其他家庭" "Publish for other families" %}</button></p></form>{% endif %}
 {% if b.public %}<form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}

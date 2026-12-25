@@ -37,3 +37,7 @@
 One celebration per family, after a successful public release. The primary action opens the recorder and cook sharing choices. The secondary action opens the original family page. Never display invented popularity counts. Preserve the cook’s relationship to the recorder, or the exact cook credit if unspecified. Chinese headline lines break after 创立了, with 一个全球后援会！ kept together. Other locales define their own semantic lines and wrapping units. Keep the same type sizes for long names and respect reduced motion.
 
 Migration 0017 marks albums with evidence of past publication, including surviving public activity. A historical withdrawal that left no evidence cannot be distinguished from an unpublished draft. Future withdrawals retain the milestone.
+
+## 亲笔宣言
+
+导入预览、手动编辑和发布前补写共用一个输入区。标题最醒目，示例仅作占位。空框里点感叹号或按退格可以隐藏提示。写好后主动点它，才会按界面语言插入可删改的标点。已有句末标点时收起提示。未点过的提示和示例都不进入表单、封面、草稿或公开内容。草稿允许留空，公开前必须亲笔填写。

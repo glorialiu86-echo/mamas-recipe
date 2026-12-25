@@ -9,6 +9,7 @@
 {% if field.name == 'title' %}<h2>01　{% say "家人与来处" "Family roots" %}</h2>{% endif %}
 {% if field.name == 'ingredients' %}<h2>02　{% say "灶台边的原话" "In their words" %}</h2><p>{% say "可以先留空，没把握的写「未知」。不必把一把、一撮换算成克。" "Leave gaps or write unknown. No need to convert handfuls into grams." %}</p>{% endif %}
 {% if field.name == 'image' %}<h2>03　{% say "端上桌的瞬间" "At the table" %}</h2>{% endif %}
-{% if field.is_hidden %}{{ field }}{{ field.errors }}{% else %}<p {% if field.name == 'pride' %}class="pridefield"{% endif %}>{{ field.errors }}{% if field.field.widget.input_type == 'checkbox' %}{{ field }} {{ field.label_tag }}{% else %}{{ field.label_tag }}{% if field.name == 'pride' %}<span>{% say "用你自己的话写一句。每次向朋友夸起这道菜，你最先说的是什么？" "In your own words, what’s the first thing you tell a friend about this dish?" %}</span>{% endif %}{{ field }}{% endif %}</p>{% endif %}
+{% if field.name == 'pride' %}{% include "pride_input.html" with field=field only %}
+{% elif field.is_hidden %}{{ field }}{{ field.errors }}{% else %}<p>{{ field.errors }}{% if field.field.widget.input_type == 'checkbox' %}{{ field }} {{ field.label_tag }}{% else %}{{ field.label_tag }}{{ field }}{% endif %}</p>{% endif %}
 {% endfor %}<button>{% say "保存私稿，给家人看 →" "Save privately and review →" %}</button>
 </form></article>{% endblock %}

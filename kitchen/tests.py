@@ -337,6 +337,37 @@ class Journey(TestCase):
         self.assertContains(self.anon.get("/", HTTP_ACCEPT_LANGUAGE="en"), "Mama")
         self.assertEqual(Client(enforce_csrf_checks=True).post("/signup/", {}).status_code, 403)
 
+    def test_pride_hint_is_not_a_default(self):
+        example = "我妈包的饺子是全世界得肉率最高的饺子！"
+        language = {"HTTP_ACCEPT_LANGUAGE": "zh-CN"}
+        manual = self.client.get("/record/?manual=1", **language)
+        draft = self.client.post(
+            "/record/",
+            dict(
+                raw=json.dumps({"recipe": {"title": "TEST", "pride": "AI ONLY"}}), **{"import": "1"}
+            ),
+            **language,
+        )
+        self.assertNotContains(draft, "AI ONLY")
+        self.save(pride="")
+        publish = self.client.get(self.url, **language)
+        for response in (manual, draft, publish):
+            self.assertContains(response, example, count=1)
+            self.assertContains(response, 'placeholder="' + example + '"></textarea>')
+            self.assertContains(response, "大胆炫耀你的家人！")
+            self.assertContains(response, "别谦虚，这里是你家的后援会。")
+            self.assertContains(response, "请适当放弃谦虚！！！")
+        self.assertContains(publish, 'aria-describedby="pride-help" required')
+        self.assertNotContains(manual, 'aria-describedby="pride-help" required')
+        self.assertNotContains(draft, 'aria-describedby="pride-help" required')
+        self.assertFalse(self.p.doc["pride"])
+        self.client.post(
+            self.url + "action/",
+            dict(action="publish", consent="yes", pride="爸，你就是最棒的！！！"),
+        )
+        self.p.refresh_from_db()
+        self.assertEqual(self.p.doc["pride"], "爸，你就是最棒的！！！")
+
     def test_pride_is_handwritten(self):
         self.save(pride="亲手写的这一句")
         self.publish()
