@@ -684,6 +684,11 @@ for(const form of document.querySelectorAll('form')){
     if(reset && !search) input.value="";
     const selected=source.value.trim();
     const code=search ? [...source.list.options].find(o=>o.value===selected)?.dataset.code || selected.toUpperCase() : selected;
+    const exception=form.querySelector("[data-no-region]");
+    if(exception){
+      exception.hidden=!code || code==="CN";
+      if(reset) form.elements.no_region.checked=false;
+    }
     if(!/^[A-Z]{2}$/.test(code)) return;
     try{
       const res=await fetch("/regions/?country="+code);

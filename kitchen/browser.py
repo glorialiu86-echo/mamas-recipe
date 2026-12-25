@@ -2935,6 +2935,64 @@ class MobileInterviewLanguage(StaticLiveServerTestCase):
 
 
 class MobileGuestPublication(StaticLiveServerTestCase):
+    def test_complete_missing_roots_before_first_save(self):
+        from pathlib import Path
+
+        sample = (Path(__file__).parent / "fixtures/gemini-ja-zh.txt").read_text()
+        with sync_playwright() as tool:
+            for engine, locale in [(tool.webkit, "zh-CN"), (tool.chromium, "en")]:
+                cache.clear()
+                with self.subTest(locale=locale), engine.launch() as browser:
+                    p = browser.new_page(
+                        locale=locale,
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport={"width": 320, "height": 800},
+                    )
+                    p.set_default_timeout(5000)
+                    p.goto(self.live_server_url + "/start/")
+                    p.fill("#raw", sample)
+                    p.tap("button[name=import]")
+                    p.tap("details:has(button[value=signup]) summary")
+                    password = secrets.token_urlsafe(24)
+                    for key, value in dict(
+                        family="TEST",
+                        username="home-" + engine.name,
+                        password1=password,
+                        password2=password,
+                    ).items():
+                        p.fill("#id_" + key, value)
+                    p.select_option("#id_country", "US")
+                    p.check("#id_authority")
+                    p.tap("button[value=signup]")
+                    expect(p.locator("#complete-origin")).to_be_visible()
+                    expect(p.locator("#id_country")).not_to_be_visible()
+                    p.tap("#complete-origin summary")
+                    expect(p.locator("#id_country")).to_have_value("")
+                    p.select_option("#id_country", "CN")
+                    expect(p.locator("#complete-origin [data-no-region]")).not_to_be_visible()
+                    expect(p.locator("#save datalist option")).to_have_count(34)
+                    p.fill("#id_region", "浙江")
+                    p.fill("#id_pride", "TEST!")
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    p.tap("#save > button")
+                    expect(p.locator("#release")).to_be_visible()
+                    expect(p.locator("#release [name=consent]")).not_to_be_checked()
+                    self.assertEqual(browser.new_page().request.get(p.url).status, 404)
+                    p.check("#release [name=consent]")
+                    p.tap("#release [value=publish]")
+                    p.tap(".party-close")
+                    expect(p.locator("[value=withdraw]")).to_be_visible()
+                    guest = browser.new_page(locale="zh-CN")
+                    guest.goto(p.url)
+                    expect(guest.locator("#story")).to_contain_text("浙江")
+                    expect(guest.locator("#recipe")).to_contain_text("两根手指捏一撮")
+        self.assertEqual(Page.objects.count(), 2)
+        for page in Page.objects.select_related("book__family"):
+            self.assertEqual(page.book.family.home_country, "US")
+            self.assertEqual(page.doc["country"], "CN")
+            self.assertTrue(page.approved)
+
     def test_continue_private_draft_and_publish(self):
         from pathlib import Path
 

@@ -459,6 +459,7 @@ nav .login-link {white-space:nowrap;flex:none}
 .diff-change p {margin:.3em 0}
 #write .adjustment details {border:0;padding:0;margin:0;overflow-wrap:anywhere}
 #write select {min-height:44px}
+#save select {height:46px}
 #write .adjustment details:not([open]) summary {color:var(--ink)}
 #write .practice-preview {white-space:pre-line;overflow-wrap:anywhere}
 

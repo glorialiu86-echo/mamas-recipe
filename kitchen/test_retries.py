@@ -20,6 +20,59 @@ class Retry(TestCase):
     def preview(self, url="/record/"):
         return self.client.post(url, {"import": "", "raw": self.raw}).context["token"]
 
+    def test_complete_origin_without_overwriting_interview(self):
+        self.raw = (Path(__file__).parent / "fixtures/gemini-ja-zh.txt").read_text()
+        headers = {"HTTP_X_ALBUM_SAVE": "preview"}
+        token = self.preview()
+        data = dict(preview=token, country="CN", region="浙江")
+        for bad in [dict(region="US-CA"), dict(region="", no_region="on"), dict(country="")]:
+            res = self.client.post("/record/", {**data, **bad}, **headers)
+            self.assertEqual(res.status_code, 400)
+        self.assertFalse(Page.objects.exists())
+        saved = self.client.post("/record/", data, **headers).json()["saved"]
+        self.assertEqual(self.client.post("/record/", data, **headers).json()["saved"], saved)
+        self.assertEqual(
+            self.client.post("/record/", {**data, "region": "北京"}, **headers).status_code, 409
+        )
+        page = Page.objects.get()
+        self.assertEqual((page.doc["country"], page.doc["region"]), ("CN", "浙江"))
+        self.assertEqual(page.doc["ingredients"][1]["original"], "两根手指捏一撮")
+        self.assertFalse(page.book.public)
+        self.assertContains(self.client.get(saved), 'id="release"')
+
+        # A replacement that omits the origin must not silently reuse the old one.
+        update = page.book.get_absolute_url() + "edit/"
+        preview = self.client.post(update, {"import": "", "raw": self.raw})
+        self.assertFalse(preview.context["form"]["country"].value())
+        self.assertFalse(preview.context["form"]["region"].value())
+        self.client.post(update, dict(preview=preview.context["token"]))
+        self.assertFalse(Page.objects.get(number=2).doc["country"])
+
+    def test_skip_or_add_only_country(self):
+        self.raw = json.dumps(dict(recipe=dict(title="TEST")))
+        for fill in ({}, {"country": "US"}, {"country": "SG", "no_region": "on"}):
+            data = dict(preview=self.preview(), **fill)
+            self.assertEqual(self.client.post("/record/", data).status_code, 302)
+            doc = Page.objects.latest("pk").doc
+            self.assertEqual(doc["country"], fill.get("country", ""))
+            self.assertFalse(doc["region"])
+            self.assertEqual(doc["no_region"], bool(fill.get("no_region")))
+
+    def test_only_fill_missing_origin(self):
+        recipe = dict(title="TEST", country="CN")
+        self.raw = json.dumps(dict(recipe=recipe))
+        token = self.preview()
+        self.client.post("/record/", dict(preview=token, country="US", region="上海"))
+        self.assertEqual(Page.objects.get().doc["country"], "CN")
+        self.assertEqual(Page.objects.get().doc["region"], "上海")
+        self.raw = json.dumps(dict(recipe={**recipe, "region": "上海"}))
+        preview = self.client.post("/record/", {"import": "", "raw": self.raw})
+        self.assertNotContains(preview, 'id="complete-origin"')
+        self.client.post(
+            "/record/", dict(preview=preview.context["token"], country="US", region="US-CA")
+        )
+        self.assertEqual(Page.objects.latest("pk").doc["region"], "上海")
+
     def test_duplicate_private_save(self):
         data = dict(preview=self.preview(), pride="手写")
         first = self.client.post("/record/", data)
