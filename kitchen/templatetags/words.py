@@ -127,3 +127,10 @@ def distinct_measure(item):
     from kitchen.measures import reference
 
     return item.get("original") and item["original"].strip() != reference(item)
+
+
+@register.inclusion_tag("alignment.html")
+def alignment_picker(value, posting=True):
+    from kitchen.alignments import options
+
+    return {"options": options(), "choice": value or "good", "posting": posting}

@@ -11,6 +11,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 from . import measures, relationships
 from . import places as geography
+from .models import Book
 from .templatetags.words import say as t
 
 
@@ -201,6 +202,9 @@ fields = {
 
 
 class TaggedPhoto(PhotoForm):
+    alignment = forms.ChoiceField(
+        choices=Book.Alignment.choices, initial=Book.Alignment.GOOD, required=False
+    )
     relation = forms.CharField(required=False, max_length=50)
     festivals = forms.CharField(required=False, max_length=420)
 
@@ -282,6 +286,7 @@ class Recipe(TaggedPhoto):
                 "festivals",
                 "no_region",
                 *list(fields)[7:],
+                "alignment",
                 "image",
                 "permission",
                 "warm",

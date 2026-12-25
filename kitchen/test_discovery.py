@@ -43,6 +43,7 @@ class Discovery(TestCase):
             response = self.client.head("/")
             first = list(draw.call_args.args[0])
             books[0].stars.add(self.family)
+            books[0].agreements.add(self.family)
             books[0].memories.create(kind="story", text="private note")
             response = self.client.head("/")
             self.assertCountEqual(first, list(draw.call_args.args[0]))
