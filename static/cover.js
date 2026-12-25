@@ -114,7 +114,7 @@
   form.addEventListener("reset",reset);
   form.addEventListener("cover-freeze",()=>{stop();radios.forEach(r=>r.disabled=true);});
   form.addEventListener("cover-release",()=>radios.forEach(r=>r.disabled=false));
-  original.addEventListener("load",()=>{
+  function prepareCover(){
     const w=original.naturalWidth,h=original.naturalHeight;
     if(!input.files.length || input.disabled || w*h>24000000 || Math.min(w,h)<192 || w/h<.54 || w/h>2.2) return;
     const current=revision;
@@ -157,5 +157,9 @@
       };
       worker.postMessage(bytes,[bytes.buffer]);
     }catch{stop();}
-  });
+  }
+  original.addEventListener("load",prepareCover);
+  // album.js unhides the original only after its load event passes validation.
+  // A slow deferred script can arrive after that event has already fired.
+  if(!original.hidden) prepareCover();
 })();
