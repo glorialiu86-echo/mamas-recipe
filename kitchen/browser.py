@@ -2094,6 +2094,79 @@ class MobileReading(StaticLiveServerTestCase):
                     expect(letter.locator("summary").first).to_be_visible(timeout=2000)
                 browser.close()
 
+    def test_new_family_captions_take_priority_while_waiting(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        from django.contrib.auth.models import User
+        from django.db import connections
+
+        from . import translations
+        from .models import CoverTranslation, CoverUsage, Family
+
+        cache.clear()
+        pages = []
+        for i in range(2):
+            family = Family.objects.create(
+                name=f"TEST {i}", manager=User.objects.create_user(f"album{i}")
+            )
+            pages.append(
+                family.books.create(public=True).pages.create(
+                    approved=True,
+                    number=1,
+                    doc=dict(
+                        title="测试菜名",
+                        pride="测试原话",
+                        language="zh",
+                        cook="TEST",
+                        country="CN",
+                        ingredients=[],
+                        steps=["TEST METHOD"],
+                    ),
+                )
+            )
+
+        def approve(lang):
+            try:
+                for label, page in zip(("A", "B"), pages):
+                    page.translations[lang] = [
+                        f"{lang} {label} {s}" for s in translations.lines(page.doc)
+                    ]
+                    page.save(update_fields=["translations"])
+            finally:
+                connections.close_all()
+
+        with (
+            self.settings(COVER_QUEUE=True),
+            sync_playwright() as pw,
+            ThreadPoolExecutor(max_workers=1) as pool,
+        ):
+            for engine, locale in [(pw.chromium, "es"), (pw.webkit, "fr")]:
+                with self.subTest(locale=locale), engine.launch() as browser:
+                    p = browser.new_page(
+                        locale=locale,
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport=dict(width=320, height=780),
+                    )
+                    with p.expect_response("**/cards/translation/?*") as lookup:
+                        p.goto(self.live_server_url + "/")
+                    self.assertIn(None, lookup.value.json().values())
+                    pool.submit(approve, locale).result(timeout=4)
+                    for label, page in zip(("A", "B"), pages):
+                        card = p.locator(f'[data-page="{page.pk}"]')
+                        expect(card.locator(".pride .reading")).to_have_text(
+                            f"{locale} {label} 测试原话", timeout=3200
+                        )
+                        expect(card.locator(".card-title .reading")).to_have_text(
+                            f"{locale} {label} 测试菜名"
+                        )
+                    expect(p.locator(".device-label")).to_have_count(0)
+                    p.tap("#shelf-switch")
+                    expect(p.locator(".pride .source").first).to_be_visible()
+                    expect(p.locator(".pride .reading").first).to_be_hidden()
+        self.assertEqual(CoverTranslation.objects.count(), 2)
+        self.assertFalse(CoverUsage.objects.exists())
+
     def test_first_visit_recovers_without_duplicate_translation(self):
         from concurrent.futures import ThreadPoolExecutor
         from unittest.mock import patch
