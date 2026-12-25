@@ -268,7 +268,8 @@ nav .record:hover {background:var(--flare)}
 .post-office {padding:24px 110px 0 0;border-bottom:2px solid var(--ink)}
 .family-thanks {display:flex;align-items:center;justify-content:space-between;gap:12px}
 .album-head {justify-content:start}
-.album-head a {margin-left:auto}
+.album-head a {margin-left:auto;text-wrap:balance}
+.album-head a:lang(zh) {white-space:nowrap}
 .honor:has(.trophy) {margin-top:72px}
 .honor-photo {max-height:65vh;object-fit:contain;border-radius:var(--control)}
 .story-actions a,.story-actions>span {justify-content:center}
