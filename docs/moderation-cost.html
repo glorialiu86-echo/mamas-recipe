@@ -1,0 +1,40 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Mama’s Recipe · 审核预算</title>
+<style>
+body{font:16px/1.55 system-ui;color:#34221a;background:#fffaf3;margin:5vh auto;padding:0 18px;max-width:880px}
+h1{font-size:26px}header,b,output{color:#a63619;font-weight:750}form{display:grid;grid-template-columns:repeat(auto-fit,minmax(142px,1fr));gap:12px}
+input,select{box-sizing:border-box;width:100%;color:inherit;background:white;border:1px solid #ac9285;padding:9px;border-radius:8px;font:inherit}
+table{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse}td,th{text-align:right;padding:11px 3px;border-bottom:1px solid #decabc}td:first-child,th:first-child{text-align:left}tr:nth-child(3){background:#ffe8d5}p,small{color:#674e42}a{color:inherit}output{display:block;margin:18px 0}
+@media(max-width:540px){table{font-size:13px}h1{font-size:22px}}
+</style>
+<header>Mama’s Recipe</header><h1>每月审核要花多少钱？</h1>
+<p>按准备公开的投稿及更新计。每份图片数按需要独立检查的新图计，包含可独立上传的缩略图和蒙版。默认值为试算假设。</p>
+<form id="budget" onsubmit="return false">
+<label>计费站点<select name="site"><option>中国站出海版</option><option>国际站新加坡</option></select></label>
+<label>每月投稿<input name="posts" type="number" min="0" value="10000" required></label>
+<label>平均文本段数<input name="segments" type="number" step="any" min="0" value="2" required></label>
+<label>平均新图数<input name="images" type="number" step="any" min="0" value="3" required></label>
+<label>风险触发率 %<input name="risk" type="number" min="0" max="100" step="any" value="10" required></label>
+<label>人工案件率 %<input name="cases" type="number" min="0" max="100" step="any" value="1" required></label>
+<label>人工折算 元/时<input name="hourly" type="number" min="0" step="any" value="50" required></label>
+</form>
+<table><thead><tr><th>检测范围</th><th>文本段</th><th>图次</th><th>月 API 费</th></tr></thead><tbody></tbody></table>
+<output aria-live="polite"></output>
+<small>人工按每案 3 分钟、10% 追加 8 分钟申诉计算。各方案实际案件率可能不同。仅比较单场景按量费，不含最低消费、网络、重试、存储和固定服务器租金。仅本地规则无法判断图片内容。未调用任何服务。</small>
+<p><a href="https://help.aliyun.com/zh/document_detail/477720.html">中国站价目</a> · <a href="https://www.alibabacloud.com/en/product/content-moderation/pricing?_p_lc=1">国际站价目</a></p>
+<script>
+const form=document.querySelector('form'), body=document.querySelector('tbody'), note=document.querySelector('output')
+function update(){
+ body.replaceChildren()
+ if(!form.checkValidity()){note.textContent='请检查输入，比例应在 0 到 100 之间。';return}
+ const {posts,segments,images,risk,cases,hourly}=Object.fromEntries(new FormData(form))
+ const intl=form.elements.site.selectedIndex===1, unit=intl?0.0003:0.0015
+ const cash=n=>(intl?'US$':'¥')+n.toFixed(2)
+ const r=risk/100, hours=posts*cases/100*3.8/60
+ for(const [name,t,i] of [['仅本地规则',0,0],['仅风险图文',r,r],['新图＋风险文本',r,1],['全部图文',1,1]]){
+  const row=body.insertRow(), texts=Math.ceil(posts*segments*t), pics=Math.ceil(posts*images*i)
+  for(const item of [name,texts,pics,cash(unit*(texts+2*pics))])row.insertCell().textContent=item
+ }
+ note.textContent='每月复核约 '+hours.toFixed(2)+' 小时，折合人民币 '+(hours*hourly).toFixed(2)+' 元。'
+}
+form.oninput=update;update()
+</script></html>
