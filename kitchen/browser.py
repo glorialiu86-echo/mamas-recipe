@@ -809,6 +809,97 @@ class DirectStorage(StaticLiveServerTestCase):
         )
         self.assertEqual(client.get_object(Bucket=bucket, Key=last)["Body"].read(), before)
 
+    def test_remove_one_memory_photo(self):
+        import io
+
+        from django.contrib.auth.models import User
+
+        from . import media
+        from .models import Family
+
+        cache.clear()
+        family = Family.objects.create(manager=User.objects.create_user("picks"), name="test")
+        self.client.force_login(family.manager)
+        bucket, endpoint = self.open_bucket()
+
+        def photo(color):
+            source = io.BytesIO()
+            Image.new("RGB", (400, 280), color).save(source, "JPEG")
+            return dict(name="same.jpg", mimeType="image/jpeg", buffer=source.getvalue())
+
+        from django.test import Client
+
+        guest = Client()
+        for engine in ("chromium", "webkit"):
+            with self.subTest(engine=engine):
+                book = Book.objects.create(family=family)
+                book.pages.create(number=1, doc={"title": "test"})
+                with sync_playwright() as tool, getattr(tool, engine).launch() as browser:
+                    p = browser.new_page(
+                        is_mobile=True,
+                        has_touch=True,
+                        locale="zh-CN",
+                        viewport={"width": 320, "height": 800},
+                    )
+                    p.set_default_timeout(3500)
+                    p.context.add_cookies(
+                        [
+                            dict(
+                                name="sessionid",
+                                value=self.client.cookies["sessionid"].value,
+                                url=self.live_server_url,
+                            )
+                        ]
+                    )
+                    p.goto(self.live_server_url + f"/r/{book.pk}/memories/")
+                    p.fill("textarea[name=text]", "TEST STORY")
+                    p.check("[name=measure]")
+                    files = [photo("red"), photo("green"), photo("blue")]
+                    bad = dict(name="broken.jpg", mimeType="image/jpeg", buffer=b"invalid")
+                    p.set_input_files("[name=photos]", [files[0], bad, *files[1:]])
+                    picks = p.locator(".reel.picks")
+                    expect(picks.locator(".invalid")).to_have_count(1, timeout=1500)
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    p.check("[name=permission]")
+                    submit = p.locator("form:has([name=photos]) > button")
+                    submit.tap()
+                    expect(p.locator("form:has([name=photos]) p[role=status]")).to_contain_text(
+                        "2/4"
+                    )
+                    picks.locator(".invalid button").tap()
+                    expect(picks.locator("img")).to_have_count(3)
+                    expect(p.locator("[name=permission]")).not_to_be_checked()
+                    puts = []
+
+                    def transfer(route):
+                        if route.request.method == "PUT":
+                            puts.append(True)
+                            if len(puts) == 3:
+                                return route.abort()
+                        route.continue_()
+
+                    p.route(endpoint + "/**", transfer)
+                    p.check("[name=permission]")
+                    submit.tap()
+                    expect(picks.locator(".failed")).to_have_count(1)
+                    picks.locator(".failed button").tap()
+                    expect(p.locator("textarea[name=text]")).to_have_value("TEST STORY")
+                    expect(p.locator("[name=measure]")).to_be_checked()
+                    expect(p.locator("[name=permission]")).not_to_be_checked()
+                    p.check("[name=permission]")
+                    with p.expect_navigation():
+                        submit.tap()
+                    self.assertEqual(len(puts), 5)
+                self.assertEqual(book.memories.get(kind="story").text, "TEST STORY")
+                items = list(book.memories.filter(kind="measure").order_by("pk"))
+                self.assertEqual(len(items), 2)
+                for item, channel in zip(items, [0, 2], strict=True):
+                    key = media.path(item.portrait.key, "base")
+                    with media.s3().get_object(Bucket=bucket, Key=key)["Body"] as body:
+                        color = Image.open(io.BytesIO(body.read())).getpixel((0, 0))
+                        self.assertGreater(color[channel], 240)
+                    self.assertEqual(guest.get(item.get_absolute_url() + "image/").status_code, 404)
+
     def test_bucket_cover_and_disk_recovery(self):
         import hashlib
         import io

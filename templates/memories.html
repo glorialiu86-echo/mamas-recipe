@@ -9,7 +9,8 @@
 <label><select name="kind" aria-label="{% say '想记下的事' 'A moment to remember' %}">{% for key,value in choices.items %}<option value="{{ key }}" {% if request.POST.kind == key or not request.POST.kind and key == 'story' %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
 <textarea dir="auto" name="text" maxlength="4000" rows="4" placeholder="{% say '哪怕只记得饭桌上的一句话……' 'Even one thing someone said at dinner…' %}">{{ request.POST.text }}</textarea></label>
 <label>{% say "选照片 · 一次最多 10 张，合计 10 MB" "Choose up to 10 photos, 10 MB total" %}<input type="file" name="photos" data-clear="{% say '取消选图' 'Clear selection' %}" multiple accept="image/jpeg,image/png,image/webp"></label>
-<div class="reel picks"></div>
+{% save_messages %}
+<div class="reel picks" data-remove="{% say '移除照片' 'Remove photo' %}" data-reselect="{% say '请重新选择要保留的照片。' 'Select the photos to keep again.' %}"></div>
 <label><input type="checkbox" name="measure"> {% say "用量示范照 · 公开后放在食材下方" "Measurement photos · show below ingredients if shared" %}</label>
 <p data-photo-choice><label><input type="checkbox" name="permission"> {% say "如有照片，我已获得保存许可。" "I have permission to save any photos." %}</label></p>
 <button>{% say "放进私人相册" "Save privately" %}</button>

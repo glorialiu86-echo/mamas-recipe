@@ -150,9 +150,71 @@
       input.dispatchEvent(new Event("change",{bubbles:true}));
       input.focus();
     };
+    const grid=form.querySelector(".reel.picks");
+    const unreadable=message("照片打不开或超过 2400 万像素","Unreadable photo or over 24 MP");
+    function showBatch(){
+      if (!grid) return;
+      grid.querySelectorAll("img").forEach(img=>URL.revokeObjectURL(img.src));
+      grid.replaceChildren();
+      const files=Array.from(input.files);
+      if (files.length>10 || files.reduce((n,f)=>n+f.size,0)>10000000) {
+        clear.click();
+        grid.textContent=message("一次最多 10 张，共 10 MB。","Up to 10 photos, 10 MB total.");
+        return;
+      }
+      files.forEach((file,index)=>{
+        const tile=document.createElement("div"), img=new Image();
+        img.alt=file.name;
+        const warning=document.createElement("small");
+        warning.setAttribute("role","status");
+        function invalid(){
+          tile.classList.add("invalid");
+          img.hidden=true;
+          warning.textContent=unreadable;
+        }
+        img.onerror=invalid;
+        img.onload=()=>{if(img.naturalWidth*img.naturalHeight>24000000) invalid();};
+        img.src=URL.createObjectURL(file);
+        tile.append(img,warning);
+        if (files.length>1 && typeof DataTransfer==="function") {
+          const remove=document.createElement("button");
+          remove.type="button";
+          remove.className="plain";
+          remove.textContent="×";
+          remove.setAttribute("aria-label",grid.dataset.remove+" "+(index+1)+" · "+file.name);
+          remove.onclick=()=>{
+            if(input.disabled) return;
+            try {
+              const next=new DataTransfer();
+              files.forEach((other,i)=>{if(i!==index) next.items.add(other);});
+              if(next.files.length!==files.length-1) throw Error();
+              input.files=next.files;
+              if(input.files.length!==next.files.length) throw Error();
+            } catch {
+              status.textContent=grid.dataset.reselect;
+              status.dataset.photo="1";
+              return;
+            }
+            // Only a known removal can retain receipts. Native reselection resets them.
+            const previous=receipts;
+            previous.splice(index,1);
+            input.dispatchEvent(new Event("change",{bubbles:true}));
+            receipts=previous;
+            const buttons=grid.querySelectorAll("button");
+            (buttons[Math.min(index,buttons.length-1)] || clear).focus();
+          };
+          tile.append(remove);
+        }
+        grid.append(tile);
+      });
+    }
+    if(grid){
+      input.addEventListener("change",showBatch);
+      showBatch();
+    }
     const preview=form.id==="save" && form.elements.preview;
     if (preview) form.lastElementChild.before(status);
-    else input.after(status);
+    else (input.closest("label") || input).after(status);
     const uncertain=message("还没收到保存结果。请留在本页，再点一次保存，不会重复建菜谱。","Save not confirmed. Stay here and save again. Your recipe won’t be duplicated.");
     const resume=preview && document.getElementById("resume-login");
     function showLogin() {
@@ -253,6 +315,15 @@
         status.textContent=message("一次最多 10 张，共 10 MB。","Up to 10 photos, 10 MB total.");
         return;
       }
+      const tiles=Array.from(grid?.children || []);
+      const invalid=tiles.findIndex(tile=>tile.classList.contains("invalid"));
+      if(invalid>=0){
+        status.textContent=(invalid+1)+"/"+files.length+" · "+unreadable;
+        tiles[invalid].scrollIntoView({block:"center"});
+        return;
+      }
+      tiles.forEach(tile=>tile.classList.remove("failed"));
+      let current=0;
       busy=true;
       // Do not wait for segmentation. Freeze the displayed choice while saving.
       if (preview) form.dispatchEvent(new Event("cover-freeze"));
@@ -261,9 +332,11 @@
         const keys=[];
         input.disabled=clear.disabled=true;
         for (const file of files) {
+          current=keys.length;
           status.textContent=message("正在压缩并保存照片","Preparing photos")+" "+(keys.length+1)+"/"+files.length;
           keys.push(await send(form,file,warm,receipts,keys.length));
         }
+        current=files.length;
         if (files.length && (!form.elements.permission.checked || warm!==!!form.elements.warm?.checked)) throw Error(retry);
         for (const key of keys) {
           const hidden=document.createElement("input");
@@ -276,7 +349,9 @@
         form.requestSubmit(event.submitter || undefined);
       } catch(error) {
         if (error===sessionExpired) return showLogin();
-        status.textContent=error instanceof TypeError || error instanceof DOMException || error instanceof SyntaxError ? retry : error.message || retry;
+        const detail=error instanceof TypeError || error instanceof DOMException || error instanceof SyntaxError ? retry : error.message || retry;
+        tiles[current]?.classList.add("failed");
+        status.textContent=tiles[current] ? (current+1)+"/"+files.length+" · "+detail : detail;
       } finally {
         form.querySelectorAll('input[name=photo_key]').forEach(el=>el.remove());
         input.disabled=clear.disabled=prepared=busy=false;

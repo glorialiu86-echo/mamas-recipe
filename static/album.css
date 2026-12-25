@@ -94,6 +94,7 @@ li::marker {color:var(--rust);font:bold 18px var(--face)}
 .upload-preview[hidden] {display:none}
 .permalink {display:inline-block;padding:12px 4px}
 .keepsakes {margin-block:26px}
+.keepsakes textarea[name=text] {margin-block:12px}
 .reel {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;align-items:start;margin-block:16px}
 .reel>article,.reel>a,.keepsake {padding:16px;border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:var(--shadow);font-weight:400}
 .reel img,.keepsake img {border-radius:9px;max-height:72vh;object-fit:contain}
@@ -102,6 +103,10 @@ li::marker {color:var(--rust);font:bold 18px var(--face)}
 .reel details {padding:6px;margin:0;box-shadow:none;border:0}
 .picks {grid-template-columns:repeat(auto-fill,minmax(100px,1fr))}
 .picks img {height:110px}
+.reel.picks>div {position:relative;min-width:0;border-radius:10px;background:var(--cream)}
+.reel.picks .invalid,.reel.picks .failed {outline:2px solid var(--rust)}
+.reel.picks small:not(:empty) {display:block;min-height:110px;padding:32px 9px 9px;color:var(--rust);font-weight:700}
+.reel.picks button.plain {position:absolute;top:-10px;right:-9px;width:44px;height:44px;font:700 23px/1 var(--face);color:var(--ink);background:radial-gradient(circle,var(--paper) 12px,var(--ink) 13px 14px,transparent 15px);text-decoration:none}
 .shared-reel {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .shared-reel .entry,.shared-reel>a:only-child {grid-column:1/-1}
 .shared-reel>a.photo {padding:6px}
