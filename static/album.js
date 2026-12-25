@@ -698,10 +698,15 @@ if (byId("diff-editor")) {
   };
 }
 
-if(byId("note-permission")){
-  const image=byId("id_image"), permission=byId("note-permission");
-  const update=()=>{permission.hidden=!image.files.length && !permission.querySelector(".errorlist");};
-  image.addEventListener("change",()=>{byId("id_permission").checked=false;update();});
+for(const form of document.forms){
+  const choices=form.querySelectorAll("[data-photo-choice]");
+  if(!choices.length) continue;
+  const input=form.querySelector('input[type=file][name=image], input[type=file][name=photos]');
+  if(!input) continue;
+  const update=()=>choices.forEach(choice=>{
+    choice.hidden=!input.files.length && !choice.querySelector(".errorlist");
+  });
+  input.addEventListener("change",()=>{form.elements.permission.checked=false;update();});
   update();
 }
 

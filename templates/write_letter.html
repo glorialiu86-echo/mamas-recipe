@@ -51,7 +51,7 @@
 <p>{{ reply.city.errors }}{{ reply.city.label_tag }}{{ reply.city }}</p>
 </details>{% endif %}
 <p>{{ reply.image.errors }}{{ reply.image.label_tag }}{{ reply.image }}</p>
-<p id="note-permission">{{ reply.permission.errors }}<label>{{ reply.permission }} {% include "portrait_terms.html" %}</label></p>
+<p id="note-permission" data-photo-choice>{{ reply.permission.errors }}<label>{{ reply.permission }} {% include "portrait_terms.html" %}</label></p>
 <small>{% say "家庭署名公开，请勿填写详细地址。" "Public under your family name. Omit addresses." %}</small>
 <button name="action" value="note">{% say "公开来信" "Send public letter" %}</button>
 </form></details>

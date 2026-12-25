@@ -314,6 +314,11 @@ def detail(r, pk, v=None, reply=None):
     translations.prepare(p, r, display=choice if p.chosen else None)
     shared = b.memories.filter(public=True) if public else b.memories.none()
     show_photo = public_cover(p) or (p.photo and owner and not public)
+    private_cover = (
+        b.memories.filter(portrait_id=p.portrait_id, public=False, kind="photo").first()
+        if owner and p.photo
+        else None
+    )
     from . import cooking, posters
 
     reply = reply or Reply()
@@ -341,9 +346,10 @@ def detail(r, pk, v=None, reply=None):
             poster_info=posters.info(r, p) if public else None,
             tribute=public and Tribute.objects.filter(page=p, enabled=True).exists(),
             memories=shared.exclude(portrait_id=p.portrait_id) if p.photo else shared,
-            has_private_cover=owner
-            and p.photo
-            and not b.memories.filter(portrait_id=p.portrait_id, public=True).exists(),
+            private_cover=private_cover,
+            cover_token=memories.preview_token(r, private_cover, p)
+            if private_cover and not public
+            else None,
             correspondence=mail.between(me(r), b.family).first()
             if public and not owner and me(r)
             else None,
@@ -798,9 +804,35 @@ def action(r, pk, v):
                         t("请重新核对文档格式。", "Check the document format."), status=400
                     )
                 p.save(update_fields=["doc", "translations"])
+                cover = None
+                if "cover_release" in r.POST:
+                    if p.photo:
+                        cover = (
+                            b.memories.select_for_update()
+                            .filter(portrait_id=p.portrait_id, kind="photo", public=False)
+                            .first()
+                        )
+                    if not cover or not memories.matches(r, r.POST["cover_release"], cover, p):
+                        messages.error(
+                            r,
+                            t(
+                                "照片预览已变化或过期。还没发布，请重新核对。",
+                                "Photo preview changed or expired. Nothing was published. Please review again.",
+                            ),
+                        )
+                        return redirect(p)
                 Confirmation.record(f, "recipe", p)
                 if community.gate(r, p):
                     return redirect(p)
+                # A text hold must never expose the independent photo link.
+                if cover and not memories.release(r, cover):
+                    messages.info(
+                        r,
+                        t(
+                            "封面照仍在私藏，菜谱先以文字分享。",
+                            "Your photo stays private. The recipe will be shared without it.",
+                        ),
+                    )
                 p.approved = True
                 p.save(update_fields=["approved"])
                 b.public = True
