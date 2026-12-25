@@ -52,7 +52,7 @@ class PublicCooking(TestCase):
             "未测量",
             "还没问",
             "少许",
-            self.url + "?write=1#write",
+            self.url + "?write=practice#write",
         ]:
             self.assertIn(text, guide)
         for text in ("PRIVATE-STORY", "private-login", "picture/"):

@@ -251,7 +251,7 @@ Limits: source, substitutions, effect and problems 1000 characters each, changes
 Follow this version. Do not promise identical results for variable amounts or infer permission for indefinite storage or repeated reheating from family habits. Preserve original household words. Distinguish measured from estimated (AI approximation). Do not scale estimates or gestures as exact values. Check yield and units before scaling. For local substitutions distinguish 'Family original' from 'AI suggestion' and ask me to choose. State uncertainties. Never invent the family's measurements. Give one step at a time with observable cues, then wait for confirmation. Keep clean, separate raw and cooked food, cook thoroughly, store safely and use safe water and ingredients. Pause for local official guidance if safety is unclear. Appearance alone cannot prove safety.
 Start only with preparation questions. After cooking, ask whether I want to share my real experience. ONLY if I agree, use the recording and diff rules below. Before final output tell me where to paste the result for this version""",
         )
-        rules = f"{intro} {lesson['source']}?write=1#write\n" + rules
+        rules = f"{intro} {lesson['source']}?write=practice#write\n" + rules
     lang = get_language()
     language = dict(LANGUAGES[2:]).get(lang)
     if language:

@@ -77,6 +77,23 @@ class CookingNotes(TestCase):
             data.update({f"diff-{i}-{key}": value for key, value in item.items()})
         return data
 
+    def test_coach_return_only_offers_preview_and_respects_access(self):
+        url = self.url + "?write=practice#write"
+        welcome = self.anon.get(url)
+        for path in ("login", "signup"):
+            self.assertContains(welcome, f"/{path}/?next={self.url}%3Fwrite%3Dpractice%23write")
+        self.assertNotContains(welcome, 'name="raw"')
+        self.assertNotContains(self.client.get(url), 'value="practice"')
+        entry = self.guest.get(url)
+        self.assertContains(entry, 'value="practice"', count=1)
+        self.assertNotContains(entry, 'value="note"')
+        self.assertContains(self.guest.get(self.url + "?write=1#write"), 'value="note"')
+        self.home.blocked.add(self.other.family)
+        self.assertNotContains(self.guest.get(url), 'value="practice"')
+        self.home.blocked.clear()
+        self.client.post(self.action, dict(action="withdraw"))
+        self.assertEqual(self.guest.get(url).status_code, 404)
+
     def test_preview_never_creates_note_or_grants_consent(self):
         text = "Here is the reply\n```json\n" + json.dumps(self.raw) + "\n```"
         for payload in [
@@ -119,6 +136,7 @@ class CookingNotes(TestCase):
         ]:
             r = self.guest.post(self.action, dict(action="practice", raw=raw))
             self.assertContains(r, 'id="repair-text"')
+            self.assertNotContains(r, 'value="note"')
             repair = r.context["reply"].repair
             self.assertIn("mama/recreation/1", repair)
             self.assertNotIn("PRIVATE_NOTE", repair)

@@ -1,13 +1,10 @@
 {% load words %}
 <div class="narrow" id="write">
 {% if blocked %}<p>{% say "联系已关闭" "Contact closed" %}</p>
-{% elif user.is_authenticated %}
-<details {% if reply.preview or reply.import_error or reply.origin_mismatch or reply.errors or request.GET.write == "1" %}open{% endif %}>
-<summary>{% if owner %}{% say "补充说明或安全提醒" "Add a clarification or safety note" %}{% else %}{% say "试过这道菜？给家人捎句话" "Tried it? Write to the family" %}{% endif %}</summary>
+{% elif practice_entry and user.is_authenticated %}
+<section class="practice-import">
+<h3>{% say "导入复现记录" "Import your cooking notes" %}</h3>
 <p>{{ b.family }} · {{ d.title }} · v{{ p.number }}</p>
-{% if not owner %}
-<details class="practice-import" {% if reply.import_error or reply.origin_mismatch %}open{% endif %}>
-<summary>✦ {% say "用自己的 AI 整理" "Organize with your AI" %}</summary>
 {% if reply.origin_mismatch %}
 <div id="practice-origin" role="alert">
 {% if reply.original_page %}
@@ -21,16 +18,19 @@
 {% endif %}
 </div>
 {% endif %}
+{% include "practice_input.html" %}
+<a class="under" href="{{ p.get_absolute_url }}?write=1#write">{% say "给家人写信" "Write to the family" %}</a>
+</section>
+{% elif user.is_authenticated %}
+<details {% if reply.preview or reply.errors or request.GET.write == "1" %}open{% endif %}>
+<summary>{% if owner %}{% say "补充说明或安全提醒" "Add a clarification or safety note" %}{% else %}{% say "试过这道菜？给家人捎句话" "Tried it? Write to the family" %}{% endif %}</summary>
+<p>{{ b.family }} · {{ d.title }} · v{{ p.number }}</p>
+{% if not owner %}
+<details class="practice-import">
+<summary>✦ {% say "用自己的 AI 整理" "Organize with your AI" %}</summary>
 <button type="button" data-copy-prompt="practice-prompt">{% say "复制指令和原菜谱" "Copy prompt and recipe" %}</button>
 <details><summary>{% say "查看指令" "View prompt" %}</summary><textarea readonly id="practice-prompt" rows="5">{{ reply.prompt }}</textarea></details>
-<form method="post" enctype="multipart/form-data" action="{{ p.get_absolute_url }}action/#write">{% csrf_token %}
-{% if reply.import_error %}<p role="alert">{{ reply.import_error }}</p>
-<button type="button" data-copy-prompt="repair-text">{% say "复制修正指令" "Copy correction request" %}</button>
-<details><summary>{% say "查看指令" "View prompt" %}</summary><textarea readonly id="repair-text">{{ reply.repair }}</textarea></details>{% endif %}
-<label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea name="raw" rows="3" maxlength="500000" spellcheck="false"></textarea></label>
-<label>{% say "或上传文件" "Or upload a file" %}<input type="file" name="document" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label>
-<button name="action" value="practice">{% say "预览" "Preview" %}</button>
-</form></details>{% endif %}
+{% include "practice_input.html" %}</details>{% endif %}
 {% if reply.preview %}<h3>{% say "核对后再发布" "Review before publishing" %}</h3>{% endif %}
 <form method="post" enctype="multipart/form-data" action="{{ p.get_absolute_url }}action/#write">{% csrf_token %}
 {{ reply.non_field_errors }}
@@ -70,8 +70,9 @@
 </form></details>
 {% else %}
 <div class="paper">
-<span class="crew letter" aria-hidden="true"></span><h3>{% say "试过这道菜？给家人捎句话" "Tried it? Write to the family" %}</h3>
+<span class="crew letter" aria-hidden="true"></span><h3>{% if practice_entry %}{% say "导入复现记录" "Import your cooking notes" %}{% else %}{% say "试过这道菜？给家人捎句话" "Tried it? Write to the family" %}{% endif %}</h3>
+{% if practice_entry %}<p>{{ b.family }} · {{ d.title }} · v{{ p.number }}</p>{% endif %}
 
-<a class="btn" href="/login/?next={{ p.get_absolute_url }}%3Fwrite%3D1%23write">{% say "登录后写信" "Sign in to write" %} →</a>
-<a class="under" href="/signup/?next={{ p.get_absolute_url }}%3Fwrite%3D1%23write">{% say "第一次来？建一本家庭相册" "First visit? Create a family album" %}</a></div>
+<a class="btn" href="/login/?next={{ p.get_absolute_url }}%3Fwrite%3D{{ practice_entry|yesno:"practice,1" }}%23write">{% if practice_entry %}{% say "登录" "Sign in" %}{% else %}{% say "登录后写信" "Sign in to write" %}{% endif %} →</a>
+<a class="under" href="/signup/?next={{ p.get_absolute_url }}%3Fwrite%3D{{ practice_entry|yesno:"practice,1" }}%23write">{% say "第一次来？建一本家庭相册" "First visit? Create a family album" %}</a></div>
 {% endif %}</div>
