@@ -233,6 +233,7 @@ Save HD image ↓|Guardar imagen HD ↓|Salva immagine HD ↓|Enregistrer l’im
 
 READING.update(
     labels("""
+Import your cooking notes|Importar tu experiencia|Importa i tuoi appunti|Importer vos notes de cuisine|作ってみた記録を取り込む|Importar suas anotações|Kochnotizen importieren|요리 기록 가져오기
 Organize with your AI|Organiza con tu IA|Organizza con la tua IA|Avec votre IA|自分のAIで整理|Organize com sua IA|Mit deiner KI ordnen|내 AI로 정리
 Copy prompt and recipe|Copiar instrucciones y receta|Copia istruzioni e ricetta|Copier la consigne et la recette|指示とレシピをコピー|Copiar instruções e receita|Anleitung und Rezept kopieren|지시문과 레시피 복사
 View prompt|Ver instrucciones|Vedi istruzioni|Voir la consigne|指示を見る|Ver instruções|Anleitung ansehen|지시문 보기

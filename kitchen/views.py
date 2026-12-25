@@ -84,7 +84,9 @@ def register(r, form):
 def signup(r):
     # Preserve the exact public version a first-time visitor cooked from.
     target = r.GET.get("next", "")
-    if not re.fullmatch(r"(?:/r/[0-9]+/v/[0-9]+/(?:\?write=1#write|#star)?|/fork/[0-9]+/)", target):
+    if not re.fullmatch(
+        r"(?:/r/[0-9]+/v/[0-9]+/(?:\?write=(?:1|practice)#write|#star)?|/fork/[0-9]+/)", target
+    ):
         target = ""
     if r.user.is_authenticated:
         return redirect(target or "/")
@@ -379,6 +381,12 @@ def detail(r, pk, v=None, reply=None):
             ingredient_check=ingredients.notice(rule) if rule == ingredients.Rule.CHECK else "",
             show_photo=show_photo,
             **(cooking.public_data(r, p, show_photo) if public else {}),
+            practice_entry=not owner
+            and (
+                r.GET.get("write") == "practice"
+                or hasattr(reply, "import_error")
+                or hasattr(reply, "origin_mismatch")
+            ),
             poster_info=posters.info(r, p) if public else None,
             tribute=public and Tribute.objects.filter(page=p, enabled=True).exists(),
             measure_photos=shared.filter(kind="measure", portrait__isnull=False),

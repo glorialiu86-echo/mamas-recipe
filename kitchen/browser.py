@@ -1932,9 +1932,13 @@ class MobilePractice(StaticLiveServerTestCase):
             p.tap("#coach")
             expect(p.locator("#coach")).to_contain_text("Copiad")
             coach = p.evaluate("navigator.clipboard.readText()")
-            self.assertIn(url + "?write=1#write", coach)
+            destination = url + "?write=practice#write"
+            self.assertIn(destination, coach)
             self.assertIn("Español (es)", coach)
-            p.tap("#write a[href^='/signup/']")
+            p.goto(destination)
+            expect(p.locator("#write")).to_contain_text("Importar")
+            p.tap("#write a[href^='/login/']")
+            p.tap("main a[href^='/signup/']")
             secret = secrets.token_urlsafe(24)
             for name, value in dict(
                 username="reader", family="TEST familia", password1=secret, password2=secret
@@ -1943,7 +1947,16 @@ class MobilePractice(StaticLiveServerTestCase):
             p.select_option("#id_country", "ES")
             p.check("#id_authority")
             p.tap("form:has(#id_family) button")
-            expect(p).to_have_url(url + "?write=1#write")
+            expect(p).to_have_url(destination)
+            raw = p.locator(".practice-import textarea[name=raw]")
+            expect(raw).to_be_in_viewport()
+            expect(p.locator("#write [value=note]")).to_have_count(0)
+            expect(p.locator("#write [value=practice]")).to_be_visible()
+            raw.fill(text)
+            p.tap("[value=practice]")
+            expect(p.locator("#id_result")).to_have_value("Me quedó crujiente.")
+            expect(p.locator("#id_diff-0-confirm")).not_to_be_checked()
+            p.goto(url + "?write=1#write")
             p.tap(".practice-import > summary")
             p.tap('[data-copy-prompt="practice-prompt"]')
             expect(p.locator('[data-copy-prompt="practice-prompt"]')).to_contain_text("Copiad")
@@ -2058,8 +2071,12 @@ class MobilePractice(StaticLiveServerTestCase):
                             ],
                         )
                         # A shared home link now opens a revision with the ingredients reversed.
-                        p.goto(self.live_server_url + latest.get_absolute_url() + "?write=1#write")
-                        p.click(".practice-import > summary")
+                        p.goto(
+                            self.live_server_url
+                            + latest.get_absolute_url()
+                            + "?write=practice#write"
+                        )
+                        expect(p.locator(".practice-import textarea[name=raw]")).to_be_in_viewport()
                         p.set_input_files(
                             ".practice-import input[name=document]",
                             dict(
@@ -2253,7 +2270,7 @@ class MobileLike(StaticLiveServerTestCase):
                         expect(p.locator("#coach")).to_contain_text("已复制")
                         copied = p.evaluate("navigator.clipboard.readText()")
                         self.assertEqual(copied, p.locator("#coach-prompt").input_value())
-                        self.assertIn(url + "?write=1#write", copied)
+                        self.assertIn(url + "?write=practice#write", copied)
                     else:
                         p.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
                         p.tap("#coach")
