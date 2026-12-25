@@ -43,6 +43,9 @@ def aliases():
 def parts(kind, text):
     # A phrase such as "new york" or "spring onion" is one concept.
     for value in vocab.split_tags(text):
+        if kind in ("region", "q") and places.resolve("CN", value):
+            yield vocab.normalize(value)
+            continue
         words = vocab.normalize(value).split()
         while words:
             length = 1
@@ -137,6 +140,9 @@ def compounds(terms):
 
 
 def alternatives(kind, word, visible):
+    # A real province with no results must not become its near namesake.
+    if kind in ("region", "q") and places.resolve("CN", word):
+        return set()
     if not typo_candidate(word):
         return set()
     options = {
