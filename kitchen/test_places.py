@@ -71,3 +71,39 @@ class FamilyPlaces(SimpleTestCase):
         self.assertEqual(data["names"], ["China", "Germany", "France", "United Kingdom"])
         self.assertTrue(data["more"])
         self.assertIn("6", data["heading"])
+
+    def test_all_province_names_round_trip(self):
+        self.assertEqual({k for k, v in places.subdivisions("CN").items() if not v}, set())
+        for lang in places.LANGS:
+            data = self.client.get("/regions/?country=CN", HTTP_ACCEPT_LANGUAGE=lang).json()
+            self.assertEqual(len(set(name for _, name in data["items"])), 34)
+            for code, name in data["items"]:
+                with self.subTest(lang=lang, name=name):
+                    self.assertEqual(places.resolve("CN", name), code)
+                    self.assertEqual(places.resolve("CN", places.region("CN", code, lang)), code)
+
+    def test_unambiguous_import_and_registration(self):
+        from .forms import HomeLocation
+
+        for value, code, original in [
+            ("Shaanxi", "CN-SN", "陕西"),
+            ("Shanxi", "CN-SX", "山西"),
+            ("Xinjiang", "CN-XJ", "新疆维吾尔自治区"),
+            ("Xizang", "CN-XZ", "西藏自治区"),
+            ("Zhejiang Sheng", "CN-ZJ", "浙江"),
+            ("저장성", "CN-ZJ", "浙江"),
+            ("陝西省", "CN-SN", "陕西"),
+            ("산시(山西)성", "CN-SX", "山西"),
+            ("산시(陝西)성", "CN-SN", "陕西"),
+        ]:
+            with self.subTest(value=value):
+                form = HomeLocation(dict(country="CN", region=value))
+                self.assertTrue(form.is_valid(), form.errors)
+                self.assertEqual(form.cleaned_data["region"], code)
+                raw = dict(recipe=dict(title="TEST", country="CN", region=value))
+                self.assertEqual(intake.unpack(json.dumps(raw))["region"], original)
+        self.assertFalse(HomeLocation(dict(country="CN", region="산시성")).is_valid())
+        self.assertEqual(places.location("CN", "浙江", "ja"), "中国 · 浙江省")
+        self.assertEqual(places.location("CN", "浙江", "ko"), "중국 · 저장성")
+        self.assertEqual(places.region("CN", "山西", "it"), "Shanxi")
+        self.assertEqual(places.region("CN", "西藏", "it"), "Xizang")

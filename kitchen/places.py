@@ -22,6 +22,42 @@ SPECIAL = {
     "HK": "香港特别行政区|Hong Kong SAR|RAE de Hong Kong|RAS di Hong Kong|RAS de Hong Kong|香港特別行政区|RAE de Hong Kong|Sonderverwaltungsregion Hongkong|홍콩 특별행정구",
     "MO": "澳门特别行政区|Macao SAR|RAE de Macao|RAS di Macao|RAS de Macao|マカオ特別行政区|RAE de Macau|Sonderverwaltungsregion Macau|마카오 특별행정구",
 }
+# CLDR 49, common/subdivisions, adapted for our controlled names.
+# Order follows LANGS (zh en es it fr ja pt de ko). See CLDR-LICENSE.txt.
+PROVINCE_LABELS = {
+    **SPECIAL,
+    "AH": "安徽省|Anhui|Anhui|Anhui|Anhui|安徽省|Anhui|Anhui|안후이성",
+    "BJ": "北京市|Beijing|Pekín|Pechino|Pékin|北京市|Pequim|Peking|베이징시",
+    "CQ": "重庆市|Chongqing|Chongqing|Chongqing|Chongqing|重慶市|Chongqing|Chongqing|충칭시",
+    "FJ": "福建省|Fujian|Fujian|Fujian|Fujian|福建省|Fujian|Fujian|푸젠성",
+    "GD": "广东省|Guangdong|Guangdong|Guangdong|Guangdong|広東省|Guangdong|Guangdong|광둥성",
+    "GS": "甘肃省|Gansu|Gansu|Gansu|Gansu|甘粛省|Gansu|Gansu|간쑤성",
+    "GX": "广西壮族自治区|Guangxi|Guangxi|Guangxi|Guangxi|広西チワン族自治区|Guangxi|Guangxi|광시 좡족 자치구",
+    "GZ": "贵州省|Guizhou|Guizhou|Guizhou|Guizhou|貴州省|Guizhou|Guizhou|구이저우성",
+    "HA": "河南省|Henan|Henan|Henan|Henan|河南省|Henan|Henan|허난성",
+    "HB": "湖北省|Hubei|Hubei|Hubei|Hubei|湖北省|Hubei|Hubei|후베이성",
+    "HE": "河北省|Hebei|Hebei|Hebei|Hebei|河北省|Hebei|Hebei|허베이성",
+    "HI": "海南省|Hainan|Hainan|Hainan|Hainan|海南省|Hainan|Hainan|하이난성",
+    "HL": "黑龙江省|Heilongjiang|Heilongjiang|Heilongjiang|Heilongjiang|黒竜江省|Heilongjiang|Heilongjiang|헤이룽장성",
+    "HN": "湖南省|Hunan|Hunan|Hunan|Hunan|湖南省|Hunan|Hunan|후난성",
+    "JL": "吉林省|Jilin|Jilin|Jilin|Jilin|吉林省|Jilin|Jilin|지린성",
+    "JS": "江苏省|Jiangsu|Jiangsu|Jiangsu|Jiangsu|江蘇省|Jiangsu|Jiangsu|장쑤성",
+    "JX": "江西省|Jiangxi|Jiangxi|Jiangxi|Jiangxi|江西省|Jiangxi|Jiangxi|장시성",
+    "LN": "辽宁省|Liaoning|Liaoning|Liaoning|Liaoning|遼寧省|Liaoning|Liaoning|랴오닝성",
+    "NM": "内蒙古自治区|Inner Mongolia|Mongolia Interior|Mongolia Interna|Mongolie-Intérieure|内モンゴル自治区|Mongólia Interior|Innere Mongolei|내몽골 자치구",
+    "NX": "宁夏回族自治区|Ningxia|Ningxia|Ningxia|Ningxia|寧夏回族自治区|Ningxia|Ningxia|닝샤 후이족 자치구",
+    "QH": "青海省|Qinghai|Qinghai|Qinghai|Qinghai|青海省|Qinghai|Qinghai|칭하이성",
+    "SC": "四川省|Sichuan|Sichuan|Sichuan|Sichuan|四川省|Sichuan|Sichuan|쓰촨성",
+    "SD": "山东省|Shandong|Shandong|Shandong|Shandong|山東省|Shandong|Shandong|산둥성",
+    "SH": "上海市|Shanghai|Shanghái|Shanghai|Shanghai|上海市|Xangai|Shanghai|상하이시",
+    "SN": "陕西省|Shaanxi|Shaanxi|Shaanxi|Shaanxi|陝西省|Shaanxi|Shaanxi|산시(陝西)성",
+    "SX": "山西省|Shanxi|Shanxi|Shanxi|Shanxi|山西省|Shanxi|Shanxi|산시(山西)성",
+    "TJ": "天津市|Tianjin|Tianjin|Tianjin|Tianjin|天津市|Tianjin|Tianjin|톈진시",
+    "XJ": "新疆维吾尔自治区|Xinjiang|Xinjiang|Xinjiang|Xinjiang|新疆ウイグル自治区|Xinjiang|Xinjiang|신장 위구르 자치구",
+    "XZ": "西藏自治区|Xizang|Xizang|Xizang|Xizang|西蔵自治区|Xizang|Xizang|시짱 자치구",
+    "YN": "云南省|Yunnan|Yunnan|Yunnan|Yunnan|雲南省|Yunnan|Yunnan|윈난성",
+    "ZJ": "浙江省|Zhejiang|Zhejiang|Zhejiang|Zhejiang|浙江省|Zhejiang|Zhejiang|저장성",
+}
 # Two-digit prefixes of the six-digit province codes. Aliases never appear as options.
 PROVINCES = dict(
     pair.split(":")
@@ -36,10 +72,11 @@ EXTRA = {
     "HK": "香港|中国香港|香港特別行政區|中国香港特别行政区|Hong Kong|Hongkong|Hong Kong Special Administrative Region|홍콩|810000",
     "MO": "澳门|澳門|中国澳门|澳門特別行政區|中国澳门特别行政区|Macau|Macao|Macao Special Administrative Region|マカオ|마카오|820000",
     "NX": "宁夏|Ningxia",
-    "NM": "内蒙古|Inner Mongolia",
+    "NM": "内蒙古|Inner Mongolia|Nei Mongol",
     "GX": "广西|Guangxi",
-    "XZ": "西藏|Xizang",
-    "XJ": "新疆|Xinjiang",
+    "XZ": "西藏|Xizang|Tibet|チベット自治区|티베트 자치구",
+    "SN": "陝西|산시(陕西)성",
+    "XJ": "新疆|Xinjiang|Sinkiang|Regione autonoma uigura dello Xinjiang",
 }
 
 
@@ -82,10 +119,7 @@ def key(value):
 def unit_label(unit, lang):
     suffix = unit.code[3:]
     if unit.country_code == "CN":
-        if suffix in SPECIAL:
-            return SPECIAL[suffix].split("|")[LANGS.index(lang) if lang in LANGS else 1]
-        if lang == "zh" and suffix == "NX":
-            return "宁夏回族自治区"
+        return PROVINCE_LABELS[suffix].split("|")[LANGS.index(lang) if lang in LANGS else 1]
     return names(lang)(unit.name)
 
 
@@ -109,7 +143,11 @@ def variants(unit):
         values.update(EXTRA.get(suffix, "").split("|"))
         values.add(PROVINCES[suffix] + "0000")
         values.add(re.sub(r" (Shi|Sheng)$", "", unit.name))
-        values.add(re.sub("[省市]$", "", unit_label(unit, "zh")))
+        for lang in ("zh", "ja"):
+            values.add(re.sub("[省市]$", "", unit_label(unit, lang)))
+        korean = unit_label(unit, "ko")
+        if korean.endswith(("성", "시")):
+            values.add(korean[:-1] + " " + korean[-1])
         if suffix in SPECIAL:
             values.add(suffix)
     return sorted(values - {""})
@@ -144,7 +182,7 @@ def region(code, value, target):
         return ""
     unit = units(found[:2])[found]
     name = unit_label(unit, target)
-    if found.startswith("CN-") and found[3:] not in SPECIAL:
+    if target == "zh" and found.startswith("CN-") and found[3:] not in SPECIAL:
         return re.sub(r"省$|市$| (Shi|Sheng)$", "", name)
     return name
 

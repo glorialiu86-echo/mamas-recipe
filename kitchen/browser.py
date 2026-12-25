@@ -2581,3 +2581,54 @@ class ShareLanguages(StaticLiveServerTestCase):
                     expect(p.locator(".card-status")).to_contain_text(hold)
                     expect(p.locator(".card-status input")).to_have_value(link)
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+
+
+class MobileProvenance(StaticLiveServerTestCase):
+    def test_localized_province_from_suggestions_to_poster(self):
+        from django.contrib.auth.models import User
+
+        from .models import Family
+        from .test_discovery import BASE
+
+        family = Family.objects.create(
+            manager=User.objects.create(username="province"), name="TEST"
+        )
+        for region in ("浙江", "山西", "陕西"):
+            family.books.create(public=True).pages.create(
+                number=1, approved=True, doc={**BASE, "country": "CN", "region": region}
+            )
+        with sync_playwright() as pw:
+            for engine, language, region, location in [
+                (pw.chromium, "ja", "浙江省", "中国 · 浙江省"),
+                (pw.webkit, "ko", "산시(陝西)성", "중국 · 산시(陝西)성"),
+                (pw.webkit, "it", "Shanxi", "Cina · Shanxi"),
+            ]:
+                with engine.launch() as browser:
+                    p = browser.new_page(
+                        locale=language, viewport={"width": 360, "height": 800}, is_mobile=True
+                    )
+                    p.set_default_timeout(5000)
+                    for path in ("/signup/", "/search/"):
+                        p.goto(self.live_server_url + path)
+                        country = p.locator("[name=country]")
+                        if path == "/search/":
+                            p.click(".refine summary")
+                            country.fill("CN")
+                            country.blur()
+                        else:
+                            country.select_option("CN")
+                        options = p.locator("datalist[id^=regions-] option")
+                        expect(options).to_have_count(34)
+                        self.assertIn(region, options.evaluate_all("xs => xs.map(x=>x.value)"))
+                    p.fill("[name=region]", region)
+                    p.click(".refine button")
+                    expect(p.locator(".snapshot")).to_have_count(1)
+                    expect(p.locator(".where")).to_contain_text(location)
+                    p.click(".snapshot .moment")
+                    expect(p.locator(".story-meta")).to_contain_text(location)
+                    p.goto(p.url + "card/")
+                    info = json.loads(p.locator("#poster-info").text_content())
+                    self.assertEqual(info["location"], location)
+                    p.click("#save")
+                    expect(p.locator("#poster")).to_be_visible()
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))

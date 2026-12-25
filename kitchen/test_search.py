@@ -228,3 +228,46 @@ class Search(TestCase):
         self.client.post(new.get_absolute_url() + "action/", dict(action="withdraw"))
         self.assertFalse(self.found(festival="端午"))
         self.assertFalse(SearchTag.objects.filter(page=new).exists())
+
+    def test_similar_provinces_and_localized_posters(self):
+        shanxi = self.make(self.family, region="山西")
+        self.assertFalse(self.found(country="CN", region="Shaanxi"))
+        self.assertFalse(self.found(q="Shaanxi"))
+        shaanxi = self.make(self.family, region="陕西")
+        xinjiang = self.make(self.family, region="新疆")
+        xizang = self.make(self.family, region="西藏")
+        zhejiang = self.make(self.family, region="浙江")
+        for name, page in [
+            ("Shanxi", shanxi),
+            ("Shaanxi", shaanxi),
+            ("陝西省", shaanxi),
+            ("산시(山西)성", shanxi),
+            ("산시(陝西)성", shaanxi),
+            ("Xinjiang", xinjiang),
+            ("Xizang", xizang),
+            ("浙江省", zhejiang),
+            ("저장성", zhejiang),
+        ]:
+            with self.subTest(name=name):
+                self.assertEqual(self.found(country="CN", region=name), {page.pk})
+                self.assertEqual(self.found(q=name), {page.pk})
+        for lang, label in [("ja", "中国 · 浙江省"), ("ko", "중국 · 저장성")]:
+            url = zhejiang.get_absolute_url()
+            self.assertContains(self.client.get(url, HTTP_ACCEPT_LANGUAGE=lang), label)
+            art = self.client.get(url + "card/", dict(art="1", lang=lang)).json()
+            self.assertEqual(art["content"]["location"], label)
+
+    def test_full_province_filters_after_reindex(self):
+        from . import places, search
+
+        # One page per region, identical dish and family, to catch cross-matches.
+        ids = {code: self.make(self.family, region=code).pk for code in places.units("CN")}
+        call_command("rebuild_search")
+        pages = Page.objects.filter(pk__in=ids.values())
+        for code, unit in places.units("CN").items():
+            for lang in places.LANGS:
+                name = places.unit_label(unit, lang)
+                terms = [("region", word) for word in search.parts("region", name)]
+                with self.subTest(lang=lang, name=name):
+                    matches = search.results(pages, terms).values_list("pk", flat=True)
+                    self.assertEqual(list(matches), [ids[code]])
