@@ -401,7 +401,9 @@ class ChatImport(StaticLiveServerTestCase):
             self.assertIn("不强求量化", a.evaluate("navigator.clipboard.readText()"))
             a.click("#export-copy")
             prompt = a.evaluate("navigator.clipboard.readText()")
-            self.assertIn("实际工具", prompt)
+            self.assertIn("称量工具和日常物件", prompt)
+            self.assertIn("不从数值反推工具", prompt)
+            self.assertIn("不因没称重", prompt)
             schema = json.loads(prompt.strip().splitlines()[-1])
             for index, case in enumerate(cases):
                 packet = dict(
