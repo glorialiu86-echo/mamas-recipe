@@ -98,6 +98,8 @@ li::marker {color:var(--rust);font:bold 18px var(--face)}
 .reel {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;align-items:start;margin-block:16px}
 .reel>article,.reel>a,.keepsake {padding:16px;border-radius:14px;background:var(--paper);color:var(--ink);box-shadow:var(--shadow);font-weight:400}
 .reel img,.keepsake img {border-radius:9px;max-height:72vh;object-fit:contain}
+/* Keep privacy controls stationary while the album loads its photos. */
+.keepsakes .reel>article>img,.keepsakes .keepsake>img {aspect-ratio:1;background:var(--cream)}
 .reel .memory,.keepsake .memory {font-size:17px;line-height:1.8;margin:8px 0}
 .reel form {border-top:1px solid var(--line);margin-top:12px;padding-top:8px;font-size:14px;color:var(--faint)}
 .reel details {padding:6px;margin:0;box-shadow:none;border:0}
@@ -572,7 +574,7 @@ label[for=id_authority] a{display:inline-block;text-decoration:underline;text-un
 #id_authority_helptext{grid-column:2;line-height:1.45}
 .photo-terms{display:inline-block;text-decoration:underline;text-underline-offset:3px}
 .cover-release{border-block:1px solid var(--line);margin-top:1rem;padding-block:1rem}
-.cover-release img{display:block;max-width:100%;width:auto;max-height:clamp(175px,30vh,300px);margin:0 auto 1rem;object-fit:contain}
+.cover-release img{display:block;width:100%;height:clamp(175px,30vh,300px);margin:0 auto 1rem;object-fit:contain}
 .cover-release label{display:grid;grid-template-columns:auto 1fr;gap:.4rem;align-items:start;line-height:1.35;color:var(--rust)}
 .cover-release label input{margin:.12rem 0}
 .cover-release small,.cover-release div{display:block;font-size:.9rem;line-height:1.45;margin-top:.5rem}
