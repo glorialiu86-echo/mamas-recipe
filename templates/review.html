@@ -15,7 +15,7 @@
 {% if changes %}<section class="revision">
 <h2>{% if parent or branch %}{% say "两家做法有什么不同？" "How do the two versions differ?" %}{% else %}{% say "和上次比，哪些地方变了？" "What changed since last time?" %}{% endif %}</h2>
 {% for label,old,new in changes %}
-<details {% if not new or label in recheck_labels %}open{% endif %}><summary>{{ label }} · {% if not new %}{% say "新版没写，确认一下" "Missing this time" %}{% elif label in recheck_labels %}{% say "好像少了点，核对一下" "Something missing? Check here" %}{% elif not old %}{% say "新记下的" "New" %}{% else %}{% say "有改动" "Changed" %}{% endif %}</summary>
+<details {% if not new or label in recheck_labels %}open{% endif %}><summary>{{ label }} · {% if not new %}{% say "新版没写，确认一下" "Missing this time" %}{% elif label in recheck_labels %}{% say "可能有遗漏" "Something missing?" %}{% elif not old %}{% say "新记下的" "New" %}{% else %}{% say "有改动" "Changed" %}{% endif %}</summary>
 {% if old %}<small>{% if parent or branch %}{{ before_family }}{% else %}{% say "上次" "Before" %}{% endif %}</small><p dir="auto">{{ old|linebreaksbr }}</p>{% endif %}
 {% if new %}<small>{% if parent or branch %}{{ after_family }}{% else %}{% say "这次" "Now" %}{% endif %}</small><p dir="auto">{{ new|linebreaksbr }}</p>{% endif %}
 </details>
