@@ -1793,12 +1793,20 @@ class MobilePractice(StaticLiveServerTestCase):
                     p.select_option(f"#id_diff-{i}-action", "add")
                     p.fill(f"#id_diff-{i}-name", "新增原料")
                     p.select_option("#id_kind", "attempt")
+                    expect(p.locator("#note-permission")).not_to_be_visible()
+                    p.set_input_files(
+                        "#id_image",
+                        dict(name="test.jpg", mimeType="image/jpeg", buffer=sample_image().read()),
+                    )
+                    p.check("#id_permission")
                     p.check("#id_consent")
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
                     p.click("button[value=note]")
-                    letter = p.locator("[id^=letter-]").filter(has_text="试做家庭").first
+                    feedback = "模拟试做反馈" if width == 320 else "直接填写"
+                    letter = p.locator("[id^=letter-]").filter(has_text=feedback).first
                     expect(letter).to_be_visible()
                     letter.locator(".permalink").click()
+                    expect(p.locator("article img").first).to_be_visible()
                     expect(p.locator(".practice-diff")).to_contain_text("新增原料")
                     if width == 320:
                         expect(p.locator(".practice-diff")).to_contain_text("替代原料")
