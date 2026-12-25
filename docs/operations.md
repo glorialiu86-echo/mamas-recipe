@@ -58,6 +58,35 @@ The result is a standalone full copy, with no hard links or chain to retain. Thi
 
 The local `python ops/smoke.py` rehearsal creates synthetic public and private records, tests corruption, links and destination reuse, then starts Gunicorn on a temporary Unix socket from the restored copy. It checks public recipe and export access, original and thumbnail privacy, access by the family manager, and that the backup still verifies afterward. It also restores a subsequent export after deleting a story and a photo and withdrawing another image. It does not exercise a remote bucket, off-site encryption or changes after the last snapshot.
 
+### Encrypted off-host copy
+
+Optional operator tool. The application has no new runtime dependency. Use a trusted installation of [age and age-keygen](https://github.com/FiloSottile/age) on the collector and recovery workstation. The rehearsal used 1.4.0. Generate the key pair on a separate recovery workstation, under a restricted account on an encrypted volume. Keep the private identity offline, independently recoverable and outside the application, collector and repository. Give the collector only the verified public recipients file. Use a dedicated backup key for this project.
+
+```sh
+umask 077
+age-keygen -o /vault/recovery.key
+age-keygen -y -o /vault/recipients /vault/recovery.key
+```
+
+Use the portable export procedure first. Keep the completed source read-only. The example uses a preconfigured SSH alias with a verified host key and a dedicated read-only account. Use a fixed operator command. Never accept a command or destination from a web request. The remote process must send only the package to stdout. The collector sees plaintext in memory before age encryption, so it must be trusted. Backup data crosses the network over SSH. Approve the storage location, transfer, retention and access policy before using real family data.
+
+```sh
+python ops/offsite.py seal /protected/recipients /backups/unique.tar.age \
+  ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes backup-source \
+  /opt/mama/python /opt/mama/ops/offsite.py stream /protected/new-package
+```
+
+The collector requires a new path on a private filesystem supporting hard links. It publishes the encrypted file only after receiving the expected stream header and both processes exiting successfully. Keep a protected independent inventory with the expected snapshot time, source and encrypted file digest. Encryption for a public recipient alone cannot identify the sender or guarantee that a backup is current. Verify the inventory before recovery. The source still holds a plaintext package and the collector needs room for one full encrypted copy per retained snapshot. Reusing source media does not reduce the size of this transfer.
+
+On an isolated recovery machine use a new destination on a protected, quota-limited mount with room for both the temporary unpacked package and the restored working tree. The tool waits for decryption to finish and checks the portable manifest before returning a usable tree. Clean up incomplete temporary trees after a crash. Follow the withdrawal checks and private startup procedure above before serving any requests.
+
+```sh
+python ops/offsite.py recover /vault/recovery.key /backups/unique.tar.age /protected/new-recovery
+```
+
+Run `python ops/smoke.py --offsite` for a synthetic round trip with disposable keys. It checks empty input, interrupted transfer, incorrect identity, a truncated encrypted file, existing destinations and the recovered photo permissions. It does not provision a backup schedule, key custody or retention policy.
+
+
 ## Family mail
 
 Requests start at a public recipe. A requesting family can invite up to five different families per rolling day. Only a preset reason is delivered. One record covers both directions across all versions. Pending requests close upon withdrawal of the source book. Already accepted correspondence stays independent of recipe publication. Either side can end it permanently. Past letters remain visible to the participants. There is no public message feed or email notification.
