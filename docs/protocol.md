@@ -4,7 +4,21 @@ A UTF-8 JSON document represents one family’s original-language revision.
 The protocol text and generated schema are offered under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 This does not apply to the family’s content.
 
-- `format` is exactly `mama/1`. Use [the full schema](schema.json) or a running site's `/schema.json`.
+Choose the schema by direction. Each public endpoint serves JSON Schema 2020-12 without an account. The two `mama/1` documents have different responsibilities.
+
+| Purpose | Schema on a running site | Offline file | Example |
+| --- | --- | --- | --- |
+| Import an interview, including unfinished drafts | `/interview.schema.json` | [Interview](interview.schema.json) | [ChatGPT draft](../kitchen/fixtures/chatgpt-split-draft.txt) |
+| Import a reader’s actual attempt | `/recreation.schema.json` | [Cooking notes](recreation.schema.json) | [Gemini notes](../kitchen/fixtures/gemini-coach-zh.txt) |
+| Read a version exported by the site | `/schema.json` | [Full recipe](schema.json) | `/r/{book}/v/{version}/export/` |
+
+Fixtures are fictional. The cooking example names a specific test book and version. Use the original teaching or cooking notes prompt for a real attempt. Never change identifiers to attach another cook’s notes to a different revision.
+
+Schema validation checks shape only. The site also checks evidence, field combinations, regional codes, limits, version references and permissions. Importing a draft cannot approve publication, choose a successful outcome or confirm a substitution.
+
+## Recipe exports
+
+- `format` is exactly `mama/1` for a recipe.
 - `recipe` contains `title`, `cook` (preferred credit), `pride` (written only by the recorder, required for publication, blank allowed for a private draft), `story` (empty compatibility slot on export), `language` (language tag), `country` (two-letter code), `region` (first-level division), `no_region` (true only if inapplicable), and optional city text in `city`. These are origins, never coordinates or a cook's address.
 - Optional `recipe.festivals` holds up to eight confirmed festival or topic names (without the display #) of up to 50 characters each. Optional `recipe.relation` is the cook’s relationship to the recorder, up to 50 characters. For example, a daughter interviewing her mother records “mother” here. The tribute page uses the opposite perspective. The relationship can be familial or chosen, such as a neighbor, a friend or someone who raised the recorder. Keep custom wording. Leave unknown tags out. Both tags are public with the recipe.
 - `ingredients` are ordered objects with name, amount and unit strings. Preserve the exact words and ranges. An empty string means unknown. Optional `original` keeps a household description verbatim. With words alone leave amount and unit empty and omit basis. With a quantitative reference keep the words and supply both amount and unit with `basis` set to `measured` (actual measurement) or `estimated` (explicitly accepted, grounded AI approximation). The latter must always be marked approximate and excluded from numeric diffs. Ordinary three-field entries remain valid. Editor serialization uses name | amount | unit | original | basis, without embedded bars or newlines. Demonstration photos belong in the recipe album with independent visibility, never in the document.

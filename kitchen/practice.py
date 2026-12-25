@@ -291,17 +291,20 @@ Start only with preparation questions.""",
     )
 
 
-RECREATION = protocol.record(
-    {
-        "format": {"const": "mama/recreation/1"},
-        "recipe": {"type": "integer", "minimum": 1},
-        "version": {"type": "integer", "minimum": 1},
-        "result": protocol.string(3000, 1),
-        "changes": protocol.string(2000),
-        **protocol.practice_fields,
-    },
-    ["format", "recipe", "version", "result"],
-)
+RECREATION = {
+    "$schema": protocol.schema["$schema"],
+    **protocol.record(
+        {
+            "format": {"const": "mama/recreation/1"},
+            "recipe": {"type": "integer", "minimum": 1},
+            "version": {"type": "integer", "minimum": 1},
+            "result": protocol.string(3000, 1),
+            "changes": protocol.string(2000),
+            **protocol.practice_fields,
+        },
+        ["format", "recipe", "version", "result"],
+    ),
+}
 
 
 def correction(hint):

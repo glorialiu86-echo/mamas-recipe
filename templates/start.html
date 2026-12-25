@@ -47,5 +47,11 @@
 {% if user.is_authenticated %}
 <a href="?manual=1">{% say "需要自己动笔？手动编辑" "Prefer to edit by hand?" %}</a>
 {% endif %}
-<details><summary>{% say "开放工具与格式" "Open tools and formats" %}</summary><a href="{% static 'SKILL.md' %}" download>SKILL.md</a>　<a href="/schema.json">mama/1</a></details>
+<details><summary>{% say "开放工具与格式" "Open tools and formats" %}</summary>
+<ul>
+<li><a href="{% static 'SKILL.md' %}" download>SKILL.md</a></li>
+<li><a href="/interview.schema.json">{% say "采访导入" "Interview import" %} · mama/1</a></li>
+<li><a href="/recreation.schema.json">{% say "复现导入" "Cooking notes import" %} · mama/recreation/1</a></li>
+<li><a href="/schema.json">{% say "菜谱导出" "Recipe export" %} · mama/1</a></li>
+</ul></details>
 <p>{% say "最后，把你写的那句夸奖念给她听。" "Finally, read your own words of pride to the cook." %}</p></article>{% endblock %}
