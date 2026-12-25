@@ -61,9 +61,14 @@ class SameOriginJourney(StaticLiveServerTestCase):
             a.goto(base + "/signup/")
             password = secrets.token_urlsafe(24)
             for key, value in dict(
-                username="fieldtest", family="TEST", password1=password, password2=password
+                username="fieldtest", password1=password, password2=password, family="TEST"
             ).items():
-                a.fill("#id_" + key, value)
+                field = a.locator("#id_" + key)
+                field.focus()
+                expect(field).to_be_focused()
+                field.fill(value)
+                expect(field).to_have_value(value)
+                field.blur()
             a.check("#id_authority")
             a.locator("form:has(#id_family) button").tap()
             expect(a).to_have_url(base + "/record/")
@@ -77,7 +82,18 @@ class SameOriginJourney(StaticLiveServerTestCase):
             )
             expect(a.locator(".upload-preview")).to_be_visible()
             a.check("#id_permission")
+            # Distinguish the reservation and JPEG submission from the final
+            # form navigation. Never log keys, form data or photo bytes.
+            uploads = []
+
+            def track(response):
+                if response.url == base + "/photos/upload/":
+                    uploads.append(response.status)
+
+            a.on("response", track)
             a.locator("form:has(#id_pride) button").last.tap()
+            expect(a.locator("form:has(#id_pride)")).to_have_count(0)
+            self.assertEqual(uploads, [200, 200])
             photo(a)
             guest = mobile()
             self.assertEqual(guest.goto(a.url).status, 404)
