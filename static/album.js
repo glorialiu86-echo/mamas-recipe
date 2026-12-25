@@ -507,6 +507,18 @@ guestImport?.addEventListener("submit", () => {
 });
 
 for (const button of document.querySelectorAll("[data-copy-prompt]")) button.onclick=copyPrompt;
+const coachReturn = byId("coach-return");
+coachReturn?.addEventListener("click", event => {
+  const raw = document.querySelector("#write .practice-import textarea[name=raw]");
+  if (!raw || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  // Keep any unsent letter, file selection and translation in this tab.
+  for (let el = raw.parentElement; el; el = el.parentElement) {
+    if (el.tagName === "DETAILS") el.open = true;
+  }
+  raw.focus({preventScroll:true});
+  raw.scrollIntoView({block:"center"});
+});
 async function copyPrompt(){
   const prompt=byId(this.dataset.copyPrompt);
   const original=[...this.childNodes];
@@ -522,6 +534,7 @@ async function copyPrompt(){
     prompt.select();
     this.textContent=document.body.dataset.selected || local("已经选好，请复制","Selected · copy now");
   } finally {
+    if (prompt.id === "coach-prompt" && coachReturn) coachReturn.hidden = false;
     setTimeout(()=>{this.replaceChildren(...original);this.disabled=false;},1800);
   }
 }

@@ -2597,6 +2597,74 @@ class PosterQR(StaticLiveServerTestCase):
 
 
 class MobilePractice(StaticLiveServerTestCase):
+    def test_gemini_coach_return_on_webkit(self):
+        from pathlib import Path
+
+        from django.contrib.auth.models import User
+
+        from .models import Family
+
+        cache.clear()
+        home = Family.objects.create(manager=User.objects.create_user("cook"), name="虚构测试家庭")
+        book = Book.objects.create(pk=17, family=home, public=True)
+        doc = dict(
+            title="小碗饭",
+            pride="TEST",
+            region="浙江",
+            cook="测试",
+            language="zh",
+            country="CN",
+            ingredients=[dict(name="熟米饭", amount="", unit="")],
+            steps=["把熟米饭盛入小碗。"],
+        )
+        first = Page.objects.create(book=book, approved=True, number=1, doc=doc)
+        reader = Family.objects.create(manager=User.objects.create_user("reader"), name="测试")
+        self.client.force_login(reader.manager)
+        text = (Path(__file__).parent / "fixtures/gemini-coach-zh.txt").read_text()
+        data = json.loads(text)
+        with sync_playwright() as tool, tool.webkit.launch() as browser:
+            p = browser.new_page(
+                locale="zh-CN",
+                is_mobile=True,
+                has_touch=True,
+                viewport={"width": 320, "height": 740},
+            )
+            p.set_default_timeout(5000)
+            p.context.add_cookies(
+                [
+                    dict(
+                        name="sessionid",
+                        value=self.client.cookies["sessionid"].value,
+                        url=self.live_server_url,
+                    )
+                ]
+            )
+            url = self.live_server_url + first.get_absolute_url()
+            self.assertEqual(p.goto(url).status, 200, p.locator("body").inner_text()[:180])
+            p.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
+            p.tap("#coach")
+            expect(p.locator("#coach-prompt")).to_be_visible()
+            expect(p.locator("#coach-return")).to_contain_text("导入复现记录")
+            p.tap("#coach-return")
+            raw = p.locator("#write textarea[name=raw]")
+            expect(raw).to_be_focused()
+            raw.fill(text)
+            p.tap("[value=practice]")
+            expect(p.locator("#id_result")).to_have_value(data["result"])
+            expect(p.locator("#id_kind")).to_have_value("")
+            expect(p.locator("#write [value=note]")).to_be_visible()
+            p.select_option("#id_kind", "success")
+            p.tap("[value=note]")
+            p.wait_for_url(url + "#letter-*")
+        note = Note.objects.get()
+        self.assertEqual(note.page, first)
+        self.assertEqual(note.family, reader)
+        self.assertEqual(note.changes, data["changes"])
+        self.assertEqual(note.practice["effect"], data["effect"])
+        self.assertFalse(note.practice.get("items"))
+        first.refresh_from_db()
+        self.assertEqual(first.doc, doc)
+
     def test_gemini_spanish_reply_after_signup(self):
         from pathlib import Path
 
@@ -2642,7 +2710,9 @@ class MobilePractice(StaticLiveServerTestCase):
             destination = url + "?write=practice#write"
             self.assertIn(destination, coach)
             self.assertIn("Español (es)", coach)
-            p.goto(destination)
+            expect(p.locator("#coach-return")).to_contain_text("Importar")
+            p.tap("#coach-return")
+            expect(p).to_have_url(destination)
             expect(p.locator("#write")).to_contain_text("Importar")
             p.tap("#write a[href^='/login/']")
             p.tap("main a[href^='/signup/']")
@@ -2761,7 +2831,12 @@ class MobilePractice(StaticLiveServerTestCase):
                     expect(p.locator("#id_result")).to_be_visible()
                     expect(p.locator("#id_source")).not_to_be_visible()
                     if width == 320:
-                        p.click(".practice-import > summary")
+                        p.fill("#id_result", "未发送")
+                        expect(p.locator("#coach-return")).to_be_hidden()
+                        p.click("#coach")
+                        p.click("#coach-return")
+                        expect(p.locator(".practice-import [name=raw]")).to_be_in_viewport()
+                        expect(p.locator("#id_result")).to_have_value("未发送")
                         self.assertIn("mama/recreation/1", p.input_value("#practice-prompt"))
                         payload = dict(
                             format="mama/recreation/1",

@@ -10,6 +10,9 @@
 <button type="button" class="plain" title="{% say '复制翻译指令' 'Copy translation request' %}" data-copy-prompt="full-request" hidden id="copy-recipe" data-translate="{% say '翻译' 'Translate' %}">{% include "icon.html" with name="translate" only %} <span>{{ p.reader_target|language_name }}</span></button>
 {% if p.localized %}<noscript>{% if p.chosen %}<a href="{{ p.get_absolute_url }}">{% say "原文" "Original" %}</a>{% else %}<a href="?read={{ p.target }}">{{ p.target|language_name }}</a>{% endif %}</noscript>{% endif %}
 {% for code in p.translations %}{% if code != p.target %}<a href="?read={{ code|urlencode }}">{{ code|language_name }}</a>{% endif %}{% endfor %}</div>
+{% if not owner and not blocked %}
+<a hidden class="under" id="coach-return" href="{{ p.get_absolute_url }}?write=practice#write">{% say "导入复现记录" "Import your cooking notes" %} · v{{ p.number }} →</a>
+{% endif %}
 <details><summary>{% say "复制后，贴到常用的 AI 对话里" "Copy and paste into your AI chat" %}</summary>
 <label>{% say "让 AI 教我做" "Cook with AI" %}<textarea readonly id="coach-prompt" rows="6" dir="auto">{{ teaching_prompt }}</textarea></label>
 {% say "翻译指令" "Translation request" %}<textarea readonly id="full-request" rows="7" aria-label="{% say '翻译指令' 'Translation request' %}"></textarea></details>

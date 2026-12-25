@@ -372,6 +372,7 @@ def detail(r, pk, v=None, reply=None):
     rule = (
         ingredients.assess(p.doc, p.translations) if owner and not public else ingredients.Rule.OK
     )
+    blocked = community.blocked(me(r), b.family)
     reply = reply or Reply()
     if public and not owner and me(r):
         reply.prompt = practice.prompt(p)
@@ -395,7 +396,11 @@ def detail(r, pk, v=None, reply=None):
             restriction=ingredients.notice(rule) if rule >= ingredients.Rule.PRIVATE else "",
             ingredient_check=ingredients.notice(rule) if rule == ingredients.Rule.CHECK else "",
             show_photo=show_photo,
-            **(cooking.public_data(r, p, show_photo) if public else {}),
+            **(
+                cooking.public_data(r, p, show_photo, allow_notes=not owner and not blocked)
+                if public
+                else {}
+            ),
             practice_entry=not owner
             and (
                 r.GET.get("write") == "practice"
@@ -423,7 +428,7 @@ def detail(r, pk, v=None, reply=None):
             current=p == pages(r, b).last()
             or (owner and not public and community.cases(p).filter(state="cleared").exists()),
             notes=letters(p).exclude(family_id__in=ignored) if public else [],
-            blocked=community.blocked(me(r), b.family),
+            blocked=blocked,
             **(milestones(b.family, p) if public else {}),
             classification=alignments.selected(b.alignment),
             in_season=public and alignments.eligible(p),

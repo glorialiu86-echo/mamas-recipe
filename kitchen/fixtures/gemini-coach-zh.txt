@@ -1,0 +1,1 @@
+{"format": "mama/recreation/1", "recipe": 17, "version": 1, "result": "用了大碗盛刚做好的熟米饭，除此以外没改，饭没撒出来。", "changes": "用了大碗盛刚做好的熟米饭，除此以外未做其他改动。", "effect": "饭没撒出来。"}
