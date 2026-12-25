@@ -21,7 +21,7 @@ def caption_keys(page, target):
     doc = page.doc
     if not doc.get("language") or translations.primary(doc["language"]) == target:
         return
-    if doc.get("title") and doc.get("pride") and not page.translations.get(target):
+    if doc.get("title") and doc.get("pride") and not translations.family_lines(page, target):
         yield covers.identity(page, target), ("title", "title")
     role = covers.role_key(page, target)
     if role:
@@ -49,13 +49,11 @@ def entries(page, *, include_covers=False):
         "relation": [d.get("relation") or credit_role(d.get("cook"))],
         "festival": d.get("festivals", []),
     }
-    if page.translations:
-        source = translations.lines(d)
-        for values in page.translations.values():
-            if len(source) == len(values):
-                lookup = dict(zip(source, values))
-                fields["title"].append(lookup.get(d.get("title")))
-                fields["ingredient"].extend(lookup.get(name) for name in names)
+    for target in page.translations:
+        lookup = translations.family_lines(page, target)
+        if lookup:
+            fields["title"].append(lookup.get(d.get("title")))
+            fields["ingredient"].extend(lookup.get(name) for name in names)
     # Migration 0015 runs before the translation table exists.
     if include_covers:
         from .covers import LANGS

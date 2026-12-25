@@ -224,6 +224,13 @@ class Search(TestCase):
         self.assertEqual(self.found(title="esmeralda"), {twin.pk})
         self.assertEqual(self.found(title="FirmaFamiliar"), {p.pk})
         self.assertEqual(self.found(relation="dad"), {twin.pk, p.pk})
+        # Older translations rejected by the reader cannot displace a visible title.
+        p.translations["es"][0] = "UnpublishedAlias 9876"
+        p.save(update_fields=["translations"])
+        self.assertEqual(self.found(title="esmeralda"), {p.pk, twin.pk})
+        self.assertFalse(self.found(title="UnpublishedAlias"))
+        p.translations["es"][0] = "FirmaFamiliar"
+        p.save(update_fields=["translations"])
         newer = twin.book.pages.create(
             number=2, approved=True, doc={**twin.doc, "steps": ["updated"]}
         )

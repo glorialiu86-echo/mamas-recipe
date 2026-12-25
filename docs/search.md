@@ -10,7 +10,7 @@
 
 ## 验证与维护
 
-迁移 0015 需要 SQLite 启用 FTS5，迁移时会回填。常规保存自动更新。批量写入绕过 Django 信号或改变索引编码后，运行 `python manage.py rebuild_search`。运行 `python manage.py test kitchen.test_search kitchen.browser.MobileSearch` 检查多语匹配、可见性、翻页和随机跳转。
+迁移 0015 需要 SQLite 启用 FTS5，迁移时会回填。常规保存自动更新。批量写入绕过 Django 信号或改变索引编码后，运行 `python manage.py rebuild_search`。运行 `python manage.py test kitchen.test_search kitchen.browser.MobileSearch kitchen.browser.MobileReading.test_first_visit_recovers_without_duplicate_translation` 检查多语匹配、可见性、翻页和随机跳转。
 
 本机一次 Django 测试客户端测量使用 1 万份合成公开记录，同一个家庭，每份 6 种食材，共 13 万条标签，首页返回最多 18 张卡片。菜名「饺子」、食材 tomato、国家 China、关系 grandma、节日「春节」联合检索约 46 毫秒，食材 tomatto 约 27 毫秒。该测量不含网络或浏览器绘制，不能代表线上并发或真实数据分布。
 
