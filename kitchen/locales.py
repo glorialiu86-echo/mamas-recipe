@@ -299,3 +299,41 @@ Cook with AI|Cocina con IA|Cucina con IA|Cuisiner avec l’IA|AIと作る|Cozinh
 Copy and paste into your AI chat|Copia y pega en tu chat de IA|Copia e incolla nella chat IA|Copiez et collez dans votre chat IA|コピーしてAIチャットに貼り付ける|Copie e cole no chat de IA|Kopieren und in den KI-Chat einfügen|복사해서 AI 채팅에 붙여 넣으세요
 """)
 )
+
+READING.update(
+    labels("""
+Family memories|Recuerdos familiares|Ricordi di famiglia|Souvenirs de famille|家族の思い出|Memórias de família|Familienerinnerungen|가족의 추억
+A family story|Una historia familiar|Una storia di famiglia|Une histoire de famille|わが家の物語|Uma história de família|Eine Familiengeschichte|우리 가족 이야기
+The first time I tasted it|La primera vez que lo probé|Il primo assaggio|La première fois que j’y ai goûté|初めて食べたとき|A primeira vez que provei|Als ich es zum ersten Mal probierte|처음 먹어 본 날
+Why it stayed with me|Por qué lo recuerdo|Perché me lo ricordo|Pourquoi je m’en souviens|忘れられない理由|Por que ficou na memória|Warum es mir in Erinnerung blieb|기억에 남는 이유
+After our conversation|Después de hablar|Dopo la chiacchierata|Après notre conversation|話を聞いて感じたこと|Depois da nossa conversa|Nach unserem Gespräch|이야기를 나누고 나서
+Report or request withdrawal|Denunciar o solicitar la retirada|Segnala o chiedi la rimozione|Signaler ou demander le retrait|通報・削除依頼|Denunciar ou pedir remoção|Melden oder Entfernung beantragen|신고 또는 삭제 요청
+Submit privately|Enviar en privado|Invia in privato|Envoyer en privé|非公開で送信|Enviar em privado|Vertraulich senden|비공개로 제출
+Tell maintainers what needs attention. Omit private details.|Indica el problema sin dar datos privados.|Descrivi il problema senza dati privati.|Décrivez le problème sans données privées.|個人情報を含めずに問題をお知らせください。|Descreva o problema sem dados pessoais.|Beschreibe das Problem ohne private Angaben.|개인정보를 빼고 문제를 알려 주세요.
+Share this page ↗|Compartir esta página ↗|Condividi questa pagina ↗|Partager cette page ↗|このページを共有 ↗|Compartilhar esta página ↗|Diese Seite teilen ↗|이 페이지 공유 ↗
+Terms & privacy|Condiciones y privacidad|Termini e privacy|Conditions et confidentialité|規約とプライバシー|Termos e privacidade|Bedingungen und Datenschutz|약관 및 개인정보
+Add or review translations|Gestionar traducciones|Gestisci traduzioni|Gérer les traductions|翻訳の管理|Gerenciar traduções|Übersetzungen verwalten|번역 관리
+Translate into|Traducir a|Traduci in|Traduire en|翻訳先|Traduzir para|Übersetzen in|번역할 언어
+Save translations|Guardar traducciones|Salva traduzioni|Enregistrer les traductions|翻訳を保存|Salvar traduções|Übersetzungen speichern|번역 저장
+Remove translation|Quitar traducción|Rimuovi traduzione|Retirer la traduction|翻訳を取り下げる|Retirar tradução|Übersetzung entfernen|번역 삭제
+Other languages|Otros idiomas|Altre lingue|Autres langues|その他の言語|Outros idiomas|Weitere Sprachen|다른 언어
+""")
+)
+
+READING.update(
+    labels("""
+Make this page travel|Que llegue a más familias|Per le famiglie lontane|Pour les familles au loin|遠くの家族にも届けよう|Para as famílias distantes|Für Familien in der Ferne|멀리 있는 가족도 읽을 수 있게
+Saved|Guardado|Salvato|Enregistré|保存済み|Salvo|Gespeichert|저장됨
+Ask your family first. Choose languages and copy the prompt into your AI.|Pide permiso a tu familia. Elige idiomas y pega la instrucción en tu IA.|Chiedi prima alla famiglia. Scegli le lingue e incolla le istruzioni nella tua IA.|Demandez l’accord de votre famille. Choisissez les langues et copiez la consigne dans votre IA.|家族に確認し、言語を選んでお使いのAIに指示を貼り付けてください。|Peça permissão à família. Escolha os idiomas e cole as instruções na sua IA.|Frag zuerst deine Familie. Wähle die Sprachen und kopiere die Anweisung in deine KI.|먼저 가족의 동의를 받고 언어를 선택한 뒤 AI에 지시문을 붙여 넣으세요.
+Required|Obligatorio|Obbligatorio|Obligatoire|必須|Obrigatório|Erforderlich|필수
+e.g. Thai, Arabic|p. ej., tailandés, árabe|es. thailandese, arabo|p. ex. thaï, arabe|例：タイ語、アラビア語|ex. tailandês, árabe|z. B. Thai, Arabisch|예: 태국어, 아랍어
+Paste the full reply|Pega toda la respuesta|Incolla la risposta completa|Collez la réponse complète|回答をすべて貼り付ける|Cole a resposta inteira|Ganze Antwort einfügen|답변 전체 붙여넣기
+Or upload a translation (up to 500 KB)|O sube una traducción (hasta 500 KB)|O carica una traduzione (max 500 KB)|Ou importez une traduction (500 Ko max.)|または翻訳ファイルを選択（500 KBまで）|Ou envie uma tradução (até 500 KB)|Oder Übersetzung hochladen (bis 500 KB)|또는 번역 파일 업로드 (최대 500 KB)
+Choose a text file up to 500 KB.|Elige un archivo de texto de hasta 500 KB.|Scegli un file di testo fino a 500 KB.|Choisissez un fichier texte de 500 Ko maximum.|500 KB以内のテキストファイルを選択してください。|Escolha um arquivo de texto de até 500 KB.|Wähle eine Textdatei bis 500 KB.|500 KB 이하의 텍스트 파일을 선택하세요.
+Check wording, numbers and units. Only the languages in this reply will be updated.|Revisa el texto, los números y las unidades. Solo se actualizarán los idiomas de esta respuesta.|Controlla testo, numeri e unità. Si aggiornano solo le lingue nella risposta.|Vérifiez le texte, les nombres et les unités. Seules les langues de cette réponse seront mises à jour.|表現、数字、単位を確認してください。今回の回答に含まれる言語だけ更新されます。|Confira o texto, os números e as unidades. Só os idiomas desta resposta serão atualizados.|Prüfe Wortlaut, Zahlen und Einheiten. Nur die Sprachen in dieser Antwort werden aktualisiert.|표현과 숫자, 단위를 확인하세요. 이번 답변에 포함된 언어만 갱신됩니다.
+Reviewed and authorized to display with this version.|He revisado la traducción y mi familia acepta publicarla con esta versión.|Ho verificato la traduzione e la famiglia ne autorizza la pubblicazione con questa versione.|J’ai vérifié la traduction et ma famille accepte sa publication avec cette version.|翻訳を確認し、この版での公開について家族の同意を得ました。|Revisei a tradução e minha família autorizou a publicação com esta versão.|Ich habe die Übersetzung geprüft. Meine Familie stimmt der Veröffentlichung mit dieser Version zu.|번역을 확인했고 가족이 이 버전과 함께 공개하는 데 동의했습니다.
+Translate|Traducir|Traduci|Traduire|翻訳|Traduzir|Übersetzen|번역
+Copied · paste into a new chat|Copiado · pega en un chat nuevo|Copiato · incolla in una nuova chat|Copié · collez dans un nouveau chat|コピー済み · 新しいチャットに貼り付け|Copiado · cole em um novo chat|Kopiert · in neuen Chat einfügen|복사됨 · 새 채팅에 붙여넣기
+Selected · copy now|Seleccionado · copia ahora|Selezionato · copia ora|Sélectionné · copiez maintenant|選択済み · コピーしてください|Selecionado · copie agora|Ausgewählt · jetzt kopieren|선택됨 · 복사하세요
+""")
+)

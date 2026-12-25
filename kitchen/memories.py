@@ -12,7 +12,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from jsonschema import ValidationError as InvalidDocument
 
-from . import community, intake, media, protocol
+from . import community, intake, media, protocol, translations
 from .forms import photo
 from .models import TERMS_VERSION, Book, Confirmation, Memory
 from .templatetags.words import say as t
@@ -50,7 +50,19 @@ def visible(request):
 
 def show(r, pk):
     item = get(visible(r), pk=pk)
-    return render(r, "memory.html", dict(item=item))
+    chosen = r.GET.get("read")
+    reading = item.translations.get(chosen) if item.public and item.text else None
+    return render(
+        r,
+        "memory.html",
+        dict(
+            item=item,
+            chosen=chosen if reading else None,
+            reading=reading[0] if reading else None,
+            target=translations.preferred(r),
+            owner=r.user.pk == item.book.family.manager_id,
+        ),
+    )
 
 
 def image(r, pk):
@@ -208,6 +220,8 @@ def change(r, pk):
         if not text or len(text) > 4000 or "\x00" in text:
             return HttpResponse(status=400)
         community.close_submission(r, item)
+        if text != item.text:
+            item.translations = {}
         item.text = text
         item.public = False
     else:

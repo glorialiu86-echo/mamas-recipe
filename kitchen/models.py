@@ -204,6 +204,7 @@ class Memory(models.Model):
     kind = models.CharField(max_length=20)
     text = models.TextField(blank=True)
     portrait = models.OneToOneField(Portrait, null=True, blank=True, on_delete=models.PROTECT)
+    translations = models.JSONField(default=dict,blank=True)
     public = models.BooleanField(default=False)
     revision = models.PositiveIntegerField(default=1)
 

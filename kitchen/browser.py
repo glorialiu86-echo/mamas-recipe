@@ -1990,3 +1990,93 @@ class MobileLike(StaticLiveServerTestCase):
                     self.assertEqual(p.url, url + "?write=1#write")
                 finally:
                     b.close()
+
+
+class StoryLanguages(StaticLiveServerTestCase):
+    def test_family_updates_story_without_sharing_private_recipe(self):
+        from django.contrib.auth.models import User
+
+        from .models import Family
+
+        cache.clear()
+        owner = User.objects.create_user("TEST_OWNER")
+        family = Family.objects.create(manager=owner, name="TEST_FAMILY")
+        book = family.books.create()
+        book.pages.create(
+            number=1, doc=dict(language="zh", title="PRIVATE_RECIPE", country="CN", region="浙江")
+        )
+        self.client.force_login(owner)
+        for name in ("chromium", "webkit"):
+            item = book.memories.create(kind="story", text="测试记录 3", public=True)
+            url = self.live_server_url + item.get_absolute_url()
+            with sync_playwright() as tools:
+                browser = getattr(tools, name).launch()
+                try:
+                    opts = dict(
+                        is_mobile=True, has_touch=True, viewport={"width": 320, "height": 760}
+                    )
+                    a = browser.new_page(locale="zh-CN", **opts)
+                    a.context.add_cookies(
+                        [
+                            dict(
+                                name="sessionid",
+                                value=self.client.cookies["sessionid"].value,
+                                url=self.live_server_url,
+                            )
+                        ]
+                    )
+                    v = browser.new_page(locale="es-MX", **opts)
+                    requests = []
+                    v.on(
+                        "request",
+                        lambda r: (
+                            requests.append(r.url)
+                            if r.method != "GET" or "/cards/translation" in r.url
+                            else None
+                        ),
+                    )
+                    for p in (a, v):
+                        p.set_default_timeout(5000)
+                        p.add_init_script(
+                            "Object.defineProperty(navigator,'clipboard',{value:undefined})"
+                        )
+                    a.goto(url)
+                    a.click('a[href$="languages/"]')
+                    a.check(".target-picker [value=es]")
+                    a.tap("#copy-prompt")
+                    expect(a.locator("#notes")).to_be_visible()
+                    prompt = a.input_value("#notes")
+                    self.assertIn("family memory into en, es", prompt)
+                    self.assertNotIn("PRIVATE_RECIPE", prompt)
+                    self.assertNotIn("浙江", prompt)
+                    self.assertEqual(json.loads(prompt.splitlines()[-1]), [item.text])
+                    a.fill("#raw", json.dumps(dict(en=["TEST 3"], es=["Prueba 3"])))
+                    expect(a.locator("#review")).to_contain_text("Prueba 3")
+                    a.check("[name=reviewed]")
+                    a.click("form:has(#raw) button")
+                    expect(a).to_have_url(url)
+                    v.goto(url)
+                    expect(v.locator(".memory")).to_have_text(item.text)
+                    expect(v.locator('a[href$="languages/"]')).to_have_count(0)
+                    v.tap('.story-languages a[href="?read=es"]')
+                    expect(v.locator(".memory")).to_have_text("Prueba 3")
+                    self.assertTrue(v.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    v.tap("[data-copy-prompt=story-request]")
+                    expect(v.locator("#story-request")).to_be_visible()
+                    text = v.input_value("#story-request")
+                    self.assertIn(item.text, text)
+                    self.assertNotIn("Prueba 3", text)
+                    self.assertNotIn("PRIVATE_RECIPE", v.content())
+                    v.tap('.story-languages a[href^="/memory/"]')
+                    expect(v.locator(".memory")).to_have_text(item.text)
+                    a.goto(url + "languages/")
+                    a.locator("article>details>summary").first.click()
+                    a.locator("details:has(> form [value=es])>summary").click()
+                    a.click("button[name=remove][value=es]")
+                    expect(a).to_have_url(url)
+                    v.goto(url + "?read=es")
+                    expect(v.locator(".memory")).to_have_text(item.text)
+                    self.assertNotIn("Prueba 3", v.content())
+                    self.assertEqual(requests, [])
+                finally:
+                    browser.close()

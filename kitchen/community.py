@@ -98,7 +98,10 @@ def scope(obj):
             obj.picture,
         )
     # Never infer or disclose the language of a private recipe.
-    return obj.book, obj.book.family, "", [obj.text], obj.portrait
+    fields = [obj.text]
+    if obj.translations:
+        fields.append(obj.translations)
+    return obj.book, obj.book.family, "", fields, obj.portrait
 
 
 def fingerprint(obj):
