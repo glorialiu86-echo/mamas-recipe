@@ -22,7 +22,8 @@ def run():
                     viewport={"width": 390, "height": 844},
                 )
                 page.set_default_timeout(20000)
-                assert page.goto(URL + "/signup/").status == 403
+                for protected in ("/signup/", "/record/", "/mine/", "/community/", "/terms/"):
+                    assert page.goto(URL + protected).status == 403, protected
                 expect(page.locator("#id_family")).to_have_count(0)
                 assert page.goto(URL + "/").status == 200
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
@@ -54,6 +55,7 @@ def run():
                         assert response.headers["content-type"].startswith("application/wasm")
                 assert page.goto(URL + "/terms/").status == 200
                 expect(page.locator("#photos")).to_be_visible()
+                expect(page.locator("article")).to_contain_text("2026-12-25.2")
                 assert page.goto(URL + "/start/").status == 200
                 expect(page.locator("#raw")).to_be_visible()
                 fixtures = root / "kitchen" / "fixtures"
