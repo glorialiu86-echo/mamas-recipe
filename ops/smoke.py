@@ -266,6 +266,12 @@ os.execv(sys.executable,[sys.executable,"-m","gunicorn",*sys.argv[1:]])""",
             check("/r/1/v/1/picture/", 404)
             check("/memory/1/image/", 404)
             check("/memory/2/", 404)
+            memory = check("/memory/3/", 200)
+            head = memory.split(b"</head>")[0]
+            assert b'property="og:image" content="https://localhost/static/share.jpg"' in head
+            assert b'property="og:url" content="https://localhost/memory/3/"' in head
+            assert b"TEST_DISH" in head and b"/memory/3/image/" not in head
+            assert b'href="/r/1/v/1/"' in memory
             assert check("/memory/3/image/", 200).startswith(b"\xff\xd8")
             # Running the recovered site must not mutate the backup.
             verify(package)
