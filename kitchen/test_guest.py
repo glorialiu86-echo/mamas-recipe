@@ -22,6 +22,17 @@ class GuestPreview(TestCase):
             password2="sample-N7g91_aHp!",
         )
 
+    def test_split_prompt_early_draft(self):
+        raw = (Path(__file__).parent / "fixtures/chatgpt-split-draft.txt").read_text()
+        preview = self.client.post("/start/", {"raw": raw})
+        self.assertContains(preview, "回家小碗")
+        doc = preview.context["doc"]
+        self.assertEqual(doc["cook"], "奶奶")
+        self.assertIn("来一点儿", doc["unknown"])
+        for key in ("steps", "ingredients", "country", "pride"):
+            self.assertFalse(doc[key])
+        self.assertFalse(Page.objects.exists())
+
     def test_private_until_confirmed(self):
         draft = json.loads(self.raw)
         draft["recipe"]["pride"] = "FORGED"
