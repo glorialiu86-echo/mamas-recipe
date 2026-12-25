@@ -1,5 +1,6 @@
 """Independent private image objects. Only the final database reference is public-facing."""
 
+import hashlib
 import io
 import json
 import shutil
@@ -145,7 +146,8 @@ def fallback(family, data, warm):
     image = reserve(family, {k: len(v) for k, v in parts.items()})
     put_local(image.key, parts)
     image.state = "claimed"
-    image.save(update_fields=["state"])
+    image.checksum = hashlib.sha256(parts["base"]).hexdigest()
+    image.save(update_fields=["state", "checksum"])
     return image
 
 
@@ -158,17 +160,19 @@ def claim(family, key):
     return Portrait.objects.get(key=key)
 
 
-def validate_header(data, part):
+def validate_jpeg(data, part):
     # Browser canvas output must be a JPEG of bounded dimensions without EXIF.
     try:
         with Image.open(io.BytesIO(data), formats=["JPEG"]) as im:
             if (
-                max(im.size) > LIMITS[part][0]
+                not data.endswith(b"\xff\xd9")
+                or max(im.size) > LIMITS[part][0]
                 or "exif" in im.info
                 or "comment" in im.info
                 or "photoshop" in im.info
             ):
                 raise ValueError
+            im.load()
     except (OSError, Image.DecompressionBombError) as exc:
         raise ValueError from exc
 
@@ -179,14 +183,16 @@ def promote(obj, files):
     for part, size in obj.sizes.items():
         if bucket:
             tmp = path(obj.key, part, "incoming")
-            response = s3().get_object(Bucket=bucket, Key=tmp, Range="bytes=0-16383")
+            response = s3().get_object(Bucket=bucket, Key=tmp, Range=f"bytes=0-{size - 1}")
             with response["Body"] as stream:
-                header = stream.read(16384)
+                body = stream.read(size + 1)
             if response["ContentType"] != "image/jpeg" or response.get("ContentRange", "").split(
                 "/"
             )[-1] != str(size):
                 raise ValueError
-            validate_header(header, part)
+            if len(body) != size:
+                raise ValueError
+            validate_jpeg(body, part)
             # Freeze exactly the checked staging object. A reused PUT URL can
             # never mutate a published key, including during a visibility change.
             s3().copy_object(
@@ -203,12 +209,13 @@ def promote(obj, files):
             if not f or f.size != size:
                 raise ValueError
             body = f.read()
-            validate_header(body, part)
-            with Image.open(io.BytesIO(body)) as im:
-                im.load()
+            validate_jpeg(body, part)
             parts[part] = body
+        if part == "base":
+            checksum = hashlib.sha256(body).hexdigest()
     if not bucket:
         put_local(obj.key, parts)
+    return checksum
 
 
 @require_POST
@@ -240,8 +247,8 @@ def upload(request):
         qs = Portrait.objects.filter(key=key, family=family, created__gte=timezone.now() - WINDOW)
         if not key or qs.filter(state="pending").update(state="checking") != 1:
             raise ValueError
-        promote(qs.get(), request.FILES)
-        qs.update(state="ready")
+        checksum = promote(qs.get(), request.FILES)
+        qs.update(state="ready", checksum=checksum)
         return JsonResponse({"ready": True})
     except ValidationError as exc:
         return JsonResponse({"error": exc.messages[0]}, status=429)

@@ -1,0 +1,29 @@
+{% extends 'base.html' %}{% load words %}
+{% block main %}<article class="narrow">
+<h1>{% say "社区与申诉" "Community & appeals" %}</h1>
+<p>{% say "做法有出入？请先向家人提问，或写下你的复现经历。这里处理骚扰、隐私、侵权和垃圾信息。公开不代表平台认证了做法。" "Different results? Ask the family or share your experience. This page is for harassment, privacy, rights and spam concerns. Publication does not certify a technique." %}</p>
+{% for c in own %}<section class="paper">
+<small>#{{ c.pk }} · {{ c.created|date:"Y.m.d" }} · {{ c.kind }} #{{ c.target }}</small>
+{% if c.label %}<p class="case-text">{{ c.label|truncatechars:160 }}</p>{% endif %}
+<h3>{% if not c.current %}{% say "原内容已更改或删除" "Changed or deleted" %}{% elif c.state == "held" %}{% say "暂缓公开" "Sharing paused" %}{% elif c.state == "appealed" %}{% say "申诉处理中" "Appeal received" %}{% elif c.state == "removed" or c.state == "denied" %}{% say "已下架" "Removed" %}{% elif c.state == "cleared" %}{% say "通过复核，请重新确认是否分享" "Cleared. Confirm sharing again." %}{% else %}{% say "已结束" "Closed" %}{% endif %}</h3>
+{% if c.decision %}<p>{{ c.decision }}</p>{% elif c.state == "held" %}
+<p>{% if c.reason == "repeat" %}{% say "与已下架投稿重复" "Matches a removed item" %}{% elif c.reason == "abuse" %}{% say "可能存在骚扰或威胁" "Possible harassment or threats" %}{% elif c.reason == "burst" %}{% say "短时间分享较多" "Many submissions in a short time" %}{% elif c.reason == "image" %}{% say "照片需要复核" "Photo needs review" %}{% else %}{% say "可能含私人信息、外链或推广" "Possible private details, links or advertising" %}{% endif %}</p>{% endif %}
+{% if c.current %}{% if c.kind == "memory" %}<a href="/r/{{ c.book_id }}/memories/">{% say "回到家庭记忆" "Back to memories" %}</a>{% elif c.kind == "page" %}<a href="{{ c.url }}">{% say "回到相册" "Back to recipe" %}</a>{% endif %}
+{% if c.state == "held" or c.state == "removed" %}<form method="post" action="/community/case/{{ c.pk }}/">{% csrf_token %}<label>{% say "补充说明，只交给维护者" "Explain privately to maintainers" %}<textarea name="text" maxlength="300" required></textarea></label><button name="action" value="appeal">{% say "提交申诉" "Appeal" %}</button></form>{% endif %}
+{% if c.state == "held" or c.state == "appealed" %}<form method="post" action="/community/case/{{ c.pk }}/">{% csrf_token %}<button name="action" value="cancel" class="plain">{% say "撤回申请" "Cancel request" %}</button></form>{% endif %}
+{% if c.state == "cleared" and c.kind == "note" %}<form method="post" action="/community/case/{{ c.pk }}/">{% csrf_token %}<button name="action" value="share">{% say "确认公开这封来信" "Share this letter" %}</button></form>{% endif %}
+{% endif %}</section>{% empty %}<p>{% say "目前没有需要你处理的投稿。" "No submissions need your attention." %}</p>{% endfor %}
+{% if own.has_previous %}<a href="?mine={{ own.previous_page_number }}">←</a>{% endif %}{% if own.has_next %}<a href="?mine={{ own.next_page_number }}">→</a>{% endif %}
+{% for other in user.family.blocked.all %}<form method="post" action="/community/block/{{ other.pk }}/">{% csrf_token %}{{ other }} <button name="undo" value="1" class="plain">{% say "解除屏蔽" "Unblock" %}</button></form>{% endfor %}
+{% if moderation %}<h2>{% say "待处理" "Review queue" %}</h2>
+{% for c in rows %}<section class="paper"><small>#{{ c.id }} · {{ c.kind }} {{ c.language }} {{ c.state }}</small>
+<form method="post" action="/community/case/{{ c.id }}/">{% csrf_token %}
+{% if c.link %}<p><a href="{{ c.link }}">{% say "查看公开投稿" "Read public submission" %} ↗</a></p><button name="action" value="escalate">{% say "请维护者优先查看" "Escalate to maintainer" %}</button>
+{% elif c.stale %}<button name="action" value="clear">{% say "关闭已失效记录" "Close stale case" %}</button>
+{% else %}<p>{{ c.reason }}</p><p>{{ c.appeal }}</p><details><summary>{% say "查看本次提交" "Inspect submission" %}</summary><p class="case-text">{{ c.data }}</p>
+{% if c.photo %}<a href="/community/case/{{ c.id }}/photo/">{% say "查看这张照片" "Inspect photo" %}</a><label><input type="checkbox" name="image"> {% say "下架时标记此图，重复上传需复核" "Flag this image on removal" %}</label>{% endif %}</details>
+<label>{% say "给投稿家庭的说明，不得包含举报者资料" "Explanation for the family. Never identify the reporter." %}<textarea name="text" required maxlength="300"></textarea></label>
+<button name="action" value="clear">{% say "解除限制" "Clear" %}</button> <button name="action" value="remove">{% say "下架或维持限制" "Remove or uphold" %}</button>
+{% endif %}</form></section>{% endfor %}
+{% if queue.has_previous %}<a href="?page={{ queue.previous_page_number }}">←</a>{% endif %}{% if queue.has_next %}<a href="?page={{ queue.next_page_number }}">→</a>{% endif %}
+{% endif %}</article>{% endblock %}

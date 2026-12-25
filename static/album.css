@@ -412,3 +412,4 @@ main {padding-top:0}
 .revision details {padding:14px 18px;margin:10px 0}
 .revision summary {color:var(--ink)}
 .revision small {margin-top:12px}
+.case-text { overflow-wrap: anywhere; white-space: pre-wrap }

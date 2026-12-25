@@ -1,6 +1,19 @@
 from django.contrib import admin
 
-from .models import Book, LetterReport, Note, Report
+from .models import Book, LetterReport, Note, Report, Steward
+
+
+@admin.register(Steward)
+class StewardAdmin(admin.ModelAdmin):
+    list_display = ("user", "language", "expires")
+
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    has_add_permission = has_delete_permission = has_view_permission = has_change_permission
 
 
 @admin.register(Book)
@@ -17,6 +30,12 @@ class NoteAdmin(admin.ModelAdmin):
 
 @admin.register(Report)
 class ReportAdmin(admin.ModelAdmin):
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(kind="legacy")
+
+    def has_add_permission(self, request):
+        return False
+
     list_display = ("id", "book_id", "reason", "created", "resolved")
     readonly_fields = ("book", "reason", "created")
 

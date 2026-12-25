@@ -8,6 +8,7 @@ def guard(get_response):
         if request.method == "POST":
             ip = request.META.get("HTTP_X_REAL_IP") if not settings.DEBUG else None
             key = "writes:" + (ip or request.META.get("REMOTE_ADDR", ""))
+            request.writer_key = key
             cache.add(key, 0, 60)
             if cache.incr(key) > 60:
                 return HttpResponse("Please try again in a minute.", status=429)

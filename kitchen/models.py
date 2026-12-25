@@ -6,6 +6,9 @@ from django.urls import reverse
 class Family(models.Model):
     manager = models.OneToOneField(User, on_delete=models.PROTECT)
     name = models.CharField(max_length=60)
+    blocked = models.ManyToManyField(
+        "self", symmetrical=False, related_name="blocked_by", blank=True
+    )
 
     def __str__(self):
         return self.name
@@ -47,6 +50,8 @@ class Portrait(models.Model):
     byte_size = models.PositiveIntegerField(default=0)
     sizes = models.JSONField(default=dict)
     state = models.CharField(max_length=12, default="claimed")
+    checksum = models.CharField(max_length=64, blank=True, db_index=True)
+    flagged = models.BooleanField(default=False)
 
 
 class Page(models.Model):
@@ -90,7 +95,31 @@ class Note(models.Model):
     created = models.DateTimeField(auto_now_add=True)
 
 
+class Steward(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    language = models.CharField(max_length=12)
+    expires = models.DateTimeField()
+
+    class Meta:
+        unique_together = (("user", "language"),)
+
+
 class Report(models.Model):
+    # Old records remain operator-only. A case points to one submitted item.
+    kind = models.CharField(max_length=12, default="legacy")
+    target = models.PositiveBigIntegerField(default=0)
+    owner = models.ForeignKey(Family, on_delete=models.CASCADE, null=True)
+    language = models.CharField(max_length=12, blank=True)
+    state = models.CharField(max_length=16, default="reported", db_index=True)
+    fingerprint = models.CharField(max_length=64, blank=True)
+    appeal = models.TextField(blank=True)
+    decision = models.CharField(max_length=300, blank=True)
+    history = models.JSONField(default=list)
+    updated = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["kind", "target", "state"], name="case_target")]
+
     book = models.ForeignKey(Book, on_delete=models.CASCADE)
     reason = models.TextField()
     created = models.DateTimeField(auto_now_add=True)

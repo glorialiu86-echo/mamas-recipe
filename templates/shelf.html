@@ -5,7 +5,7 @@
 {% if album %}
   <section class="honor">
     <small>FAMILY ALBUM · {{ album.id|stringformat:"04d" }}</small>
-    <h1>{{ album }}</h1>
+    <h1>{{ album }}</h1>{% include "block.html" with other=album %}
     {% if has_public %}
       {% include 'honors.html' %}
       <a class="permalink" href="{{ album.get_absolute_url }}honors/">{% say "打开家庭荣誉卡" "Open family honors" %} →</a>

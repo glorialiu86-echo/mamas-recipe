@@ -522,3 +522,89 @@ class DirectStorage(StaticLiveServerTestCase):
                 Body=b"replacement",
             )
             self.assertEqual(client.get_object(Bucket=bucket, Key=last)["Body"].read(), before)
+
+
+class MobileCommunity(StaticLiveServerTestCase):
+    def test_report_receipt_and_appeal(self):
+        from datetime import timedelta
+
+        from django.contrib.auth.models import User
+        from django.utils import timezone
+
+        from .models import Family, Steward
+        from .test_discovery import BASE
+
+        cache.clear()
+        users = [User.objects.create(username=f"review{i}", is_superuser=i == 2) for i in range(3)]
+        family = Family.objects.create(manager=users[0], name="TEST family")
+        page = family.books.create(public=True).pages.create(number=1, doc=BASE, approved=True)
+        Steward.objects.create(
+            user=users[1], language="en", expires=timezone.now() + timedelta(days=1)
+        )
+        sessions = []
+        for u in users:
+            from django.test import Client
+
+            session = Client()
+            session.force_login(u)
+            sessions.append(session.cookies["sessionid"].value)
+        with sync_playwright() as tool:
+            browser = tool.webkit.launch()
+            try:
+
+                def mobile(session=None):
+                    p = browser.new_page(
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport={"width": 360, "height": 800},
+                        locale="zh-CN",
+                    )
+                    p.set_default_timeout(5000)
+                    if session:
+                        p.context.add_cookies(
+                            [dict(name="sessionid", value=session, url=self.live_server_url)]
+                        )
+                    return p
+
+                guest = mobile()
+                owner, helper, operator = map(mobile, sessions)
+                guest.goto(self.live_server_url + page.get_absolute_url())
+                guest.locator("details:has(textarea[name=reason]) summary").tap()
+                guest.fill("textarea[name=reason]", "CONFIDENTIAL")
+                guest.locator("form:has(textarea[name=reason]) button").tap()
+                guest.locator('a[href="/community/receipts/"]').tap()
+                expect(guest.locator("main")).to_contain_text("处理中")
+                url = self.live_server_url + "/community/"
+                helper.goto(url)
+                expect(helper.locator("body")).not_to_contain_text("CONFIDENTIAL")
+                with helper.expect_navigation():
+                    helper.tap("button[value=escalate]")
+                operator.goto(url)
+                expect(operator.locator("main")).to_contain_text("CONFIDENTIAL")
+                operator.fill("textarea[name=text]", "核对授权")
+                with operator.expect_navigation():
+                    operator.tap("button[value=remove]")
+                guest.reload()
+                expect(guest.locator("main")).to_contain_text("已下架")
+                owner.goto(url)
+                expect(owner.locator("main")).not_to_contain_text("CONFIDENTIAL")
+                owner.fill("textarea[name=text]", "复查请求")
+                with owner.expect_navigation():
+                    owner.tap("button[value=appeal]")
+                expect(owner.locator("main")).to_contain_text("申诉处理中")
+                operator.reload()
+                expect(operator.locator("main")).to_contain_text("复查请求")
+                operator.fill("textarea[name=text]", "复核通过")
+                with operator.expect_navigation():
+                    operator.tap("button[value=clear]")
+                owner.reload()
+                expect(owner.locator("main")).to_contain_text("复核通过")
+                self.assertEqual(
+                    guest.request.get(self.live_server_url + page.get_absolute_url()).status, 404
+                )
+                for p in [owner, helper, operator, guest]:
+                    self.assertTrue(
+                        p.evaluate("document.documentElement.scrollWidth <= innerWidth")
+                    )
+            finally:
+                browser.close()

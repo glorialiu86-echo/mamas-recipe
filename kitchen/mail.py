@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
+from . import community
 from .models import Correspondence, LetterReport, Page, PrivateLetter
 from .templatetags.words import say as t
 
@@ -54,6 +55,7 @@ def threads(family):
 
 @login_required
 @require_POST
+@transaction.atomic
 def invite(request, pk, v):
     family = household(request)
     page = get_object_or_404(
@@ -66,6 +68,8 @@ def invite(request, pk, v):
         book__family__manager__is_active=True,
     )
     other = page.book.family
+    if community.blocked(family, other):
+        raise Http404
     reason = request.POST.get("reason", "")
     if (
         other == family
@@ -129,6 +133,8 @@ def correspondence(request, pk):
         elif action == "close":
             changed = scoped.filter(state="open").update(state="closed", updated=now)
         elif action == "write":
+            if community.limited(f"letters:{family.pk}", 20, 3600):
+                return HttpResponse(status=429)
             body = request.POST.get("body", "").strip()
             if not body or len(body) > 4000 or request.FILES:
                 return HttpResponse(

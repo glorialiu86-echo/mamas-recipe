@@ -15,9 +15,9 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from jsonschema import ValidationError
 
-from . import discovery, intake, mail, media, memories, translations
+from . import community, discovery, intake, mail, media, memories, protocol, translations
 from .forms import Recipe, Reply, Review, Signup, initial, warm_print
-from .models import Book, Family, Note, Page, Report
+from .models import Book, Family, Note, Page
 from .templatetags.words import say as t
 
 
@@ -47,6 +47,8 @@ def signup(r):
     if r.user.is_authenticated:
         return redirect("/")
     form = Signup(r.POST if r.method == "POST" else None)
+    if r.method == "POST" and community.limited("signup:" + r.writer_key, 6, 3600):
+        return HttpResponse(status=429)
     if r.method == "POST" and form.is_valid():
         with transaction.atomic():
             user = form.save()
@@ -137,7 +139,9 @@ def shelf(r, pk=None):
     books = (
         visible(r).filter(family=family)
         if family
-        else Book.objects.filter(public=True, hidden=False)
+        else Book.objects.filter(public=True, hidden=False).exclude(
+            family_id__in=community.ignored(me(r))
+        )
     )
     if family and family != me(r) and not books.exists():
         raise Http404
@@ -223,11 +227,15 @@ def detail(r, pk, v=None, reply=None):
             gaps=intake.missing(p.doc),
             versions=pages(r, b).order_by("-number"),
             reply=reply,
-            current=p == pages(r, b).last(),
-            notes=letters(p) if public else [],
+            current=p == pages(r, b).last()
+            or (owner and not public and community.cases(p).filter(state="cleared").exists()),
+            notes=letters(p).exclude(family_id__in=community.ignored(me(r))) if public else [],
+            blocked=community.blocked(me(r), b.family),
             **(milestones(b.family, p) if public else {}),
             starred=b.stars.filter(pk=me(r).pk).exists() if me(r) else False,
-            proposals=Book.objects.filter(parent__book=b, public=True, hidden=False, proposed=True)
+            proposals=Book.objects.filter(
+                parent__book=b, public=True, hidden=False, proposed=True
+            ).exclude(family_id__in=community.ignored(me(r)))
             if owner
             else [],
         ),
@@ -268,6 +276,10 @@ def edit(r, pk=None, fork=None, proposal=None):
     data = initial(source.doc) if source else {"language": r.LANGUAGE_CODE}
     if parent:
         data.update(cook="", story="", pride="")
+    if parent and community.blocked(family, parent.book.family):
+        raise Http404
+    if branch and community.blocked(family, branch.family):
+        raise Http404
     if branch:
         data.update(cook=prev.doc["cook"])
     data.update(pride="", story="")
@@ -386,12 +398,17 @@ def edit(r, pk=None, fork=None, proposal=None):
 
 @require_POST
 @login_required
+@transaction.atomic
 def action(r, pk, v):
     p = read(r, pk, v)
     b, f = p.book, me(r)
     if not f:
         raise Http404
     a = r.POST.get("action")
+    if a in ("publish", "note") and community.limited(f"contribute:{f.pk}", 30, 600):
+        return HttpResponse(status=429)
+    if a in ("star", "propose", "note") and community.blocked(f, b.family):
+        raise Http404
     if b.family == f:
         if a == "withdraw":
             with transaction.atomic():
@@ -399,11 +416,18 @@ def action(r, pk, v):
                 b.proposed = False
                 b.save(update_fields=["public", "proposed"])
                 b.pages.update(approved=False)
+                for case in b.report_set.filter(kind="page", state__in=["held", "appealed"]):
+                    community.audit(case, r, "removed" if case.decision else "cancelled")
                 mail.Correspondence.objects.filter(page__book=b, state="pending").update(
                     state="closed"
                 )
             return redirect(b)
-        if a == "publish" and not b.hidden and b.latest == p and not p.approved:
+        if (
+            a == "publish"
+            and not b.hidden
+            and not p.approved
+            and (b.latest == p or community.cases(p).filter(state="cleared").exists())
+        ):
             pride = p.doc.get("pride", "").strip() or r.POST.get("pride", "").strip()
             if not (
                 r.POST.get("consent")
@@ -423,8 +447,17 @@ def action(r, pk, v):
                 if not p.doc.get("pride"):
                     p.doc["pride"] = pride
                     p.translations = {}
+                try:
+                    protocol.parse(json.dumps({"format": "mama/1", "recipe": p.doc}))
+                except (ValueError, ValidationError):
+                    return HttpResponse(
+                        t("请重新核对文档格式。", "Check the document format."), status=400
+                    )
+                p.save(update_fields=["doc", "translations"])
+                if community.gate(r, p):
+                    return redirect(p)
                 p.approved = True
-                p.save(update_fields=["approved", "doc", "translations"])
+                p.save(update_fields=["approved"])
                 b.public = True
                 b.save(update_fields=["public"])
             return redirect(p)
@@ -446,12 +479,22 @@ def action(r, pk, v):
             return HttpResponse("Independent households only", status=400)
         try:
             with transaction.atomic():
-                Note.objects.create(
+                if Note.objects.filter(
+                    family=f, page=p, result=d["result"], changes=d["changes"], kind=d["kind"]
+                ).exists():
+                    messages.info(
+                        r, t("这封信已收到，无需重复发送。", "This letter was already received.")
+                    )
+                    return redirect(p)
+                note = Note.objects.create(
                     page=p,
                     family=f,
                     picture=save_photo(f, d["image"]) if d["image"] else None,
                     **{k: d[k] for k in ("kind", "changes", "result", "country", "region", "city")},
                 )
+                if community.gate(r, note):
+                    note.hidden = True
+                    note.save(update_fields=["hidden"])
         except PhotoError as exc:
             form.add_error("image", exc)
             return detail(r, pk, v, form)
@@ -467,10 +510,10 @@ def action(r, pk, v):
 @require_POST
 def report(r, pk):
     b = get(Book, pk=pk, public=True, hidden=False)
-    if r.POST.get("reason", "").strip():
-        Report.objects.create(book=b, reason=r.POST["reason"][:2000])
-        messages.info(r, t("已收到，交给维护者核查。", "Received for review."))
-    return redirect(b)
+    page = b.pages.filter(approved=True).last()
+    if not page:
+        raise Http404
+    return community.report(r, "page", page.pk)
 
 
 def picture(r, pk, v, n=None, original=False):
@@ -524,7 +567,7 @@ def export(r, pk, v):
                     for k in ("kind", "changes", "result", "country", "region", "city")
                 },
             )
-            for n in letters(p)
+            for n in letters(p).exclude(family_id__in=community.ignored(me(r)))
         ]
         if public
         else [],
@@ -537,11 +580,25 @@ def export(r, pk, v):
 
 
 @login_required
+@transaction.atomic
 def languages(r, pk, v):
     page = get(Page, book__family=me(r), book_id=pk, number=v)
     source = translations.lines(page.doc)
     raw = json.dumps(page.translations, ensure_ascii=False, indent=2) if page.translations else ""
     if r.method == "POST":
+        if (
+            community.cases(page)
+            .filter(state__in=["held", "removed", "appealed", "denied", "reported", "escalated"])
+            .exists()
+        ):
+            messages.error(
+                r,
+                t(
+                    "这版正在复核或已下架，可申诉或提交修订版。",
+                    "This version is under review or removed. Appeal or submit a revision.",
+                ),
+            )
+            return redirect(page)
         raw = r.POST.get("bundle", "")
         try:
             if r.POST.get("remove"):
@@ -550,6 +607,15 @@ def languages(r, pk, v):
                 page.translations = translations.validate_bundle(raw, page.doc)
             else:
                 raise ValueError
+            if page.approved and community.risk(page.translations):
+                messages.error(
+                    r,
+                    t(
+                        "译文中可能有联系方式，请移除后再保存。",
+                        "Remove possible contact details before saving the translation.",
+                    ),
+                )
+                return render(r, "languages.html", dict(p=page, source=source, raw=raw))
             page.save(update_fields=["translations"])
             return redirect(page)
         except (ValueError, RecursionError):

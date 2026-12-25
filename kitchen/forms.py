@@ -12,6 +12,19 @@ from .templatetags.words import say as t
 
 
 class Signup(UserCreationForm):
+    def clean_family(self):
+        from .community import risk
+
+        value = self.cleaned_data["family"]
+        if risk(value):
+            raise ValidationError(
+                t(
+                    "相册名里请勿放联系方式或链接。",
+                    "Leave links and contact details out of the family name.",
+                )
+            )
+        return value
+
     family = forms.CharField(max_length=60)
     authority = forms.BooleanField()
 

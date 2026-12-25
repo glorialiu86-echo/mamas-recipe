@@ -60,16 +60,19 @@
 {% for branch in proposals %}<p>PR · <a href="{{ branch.get_absolute_url }}">{{ branch.family }}</a>　<a href="/r/{{ b.id }}/merge/{{ branch.id }}/">{% say "审阅并载入为私稿" "Review as draft" %}</a></p>{% endfor %}
 {% endif %}
 {% if public %}
-{% if not owner %}{% include 'invite.html' %}{% endif %}
+{% if not owner and not blocked %}{% include 'invite.html' %}{% endif %}
 <h2 id="letters">{% say "从别家的厨房寄来" "Letters from other kitchens" %} · v{{ p.number }}</h2>
 {% for note in notes %}<div class="paper" id="letter-{{ note.pk }}"><small>#{{ note.id }}　{{ note.kind }}　{{ note.country|country }} {{ note.region }} {{ note.city }}</small><h3>{{ note.family }}</h3>
 {% if note.kind == "success" or note.kind == "attempt" %}<a class="permalink" href="{{ note.get_absolute_url }}">{% say "打开复现记录" "Open recreation" %} ↗</a>{% endif %}
 {% if note.picture_id %}<img loading="lazy" decoding="async" src="{{ p.get_absolute_url }}picture/{{ note.id }}/?thumb=1" alt="{{ note.family }}">{% endif %}
 <p>{{ note.changes|linebreaksbr }}</p><p>{{ note.result|linebreaksbr }}</p>
+{% include "report.html" with kind="note" target=note.pk %}
+{% include "block.html" with other=note.family %}
 {% if user.family == note.family %}<form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}<input type="hidden" name="id" value="{{ note.id }}"><button name="action" value="remove">{% say "删除来信" "Delete letter" %}</button></form>{% endif %}</div>
 {% empty %}<p>{% say "试着做过？给大厨捎句话，讲讲这道菜在你家上桌的那一刻。" "Tried it? Tell the family how it went." %}</p>{% endfor %}
-{% if user.is_authenticated %}<details {% if reply.errors %}open{% endif %}><summary>{% say "公开写下复现、提问或安全提醒" "Public recreation, question or safety concern" %}</summary>
+{% if blocked %}<p>{% say "联系已关闭" "Contact closed" %}</p>{% elif user.is_authenticated %}<details {% if reply.errors %}open{% endif %}><summary>{% say "公开写下复现、提问或安全提醒" "Public recreation, question or safety concern" %}</summary>
 <form method="post" enctype="multipart/form-data" action="{{ p.get_absolute_url }}action/">{% csrf_token %}{{ reply.as_p }}<button name="action" value="note">{% say "公开来信" "Send public letter" %}</button></form></details>
 {% else %}<a href="/login/?next={{ p.get_absolute_url }}">{% say "登录后写下复现记录 →" "Sign in to record your attempt →" %}</a>{% endif %}
-<details><summary>{% say "举报或申请撤回" "Report or request withdrawal" %}</summary><form method="post" action="/r/{{ b.id }}/report/">{% csrf_token %}<textarea name="reason" required maxlength="2000" aria-label="Report"></textarea><button>{% say "交给维护者" "Submit privately" %}</button></form></details>
+{% include "report.html" with kind="page" target=p.pk %}
+{% include "block.html" with other=b.family %}
 {% endif %}</div>{% endblock %}

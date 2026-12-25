@@ -4,7 +4,7 @@
 <a href="/inbox/">← {% say "家里的信箱" "Family inbox" %}</a>
 <section class="paper post">
 <small>{% say "家庭通信" "Family correspondence" %} · {{ thread.created|date:"Y.m.d" }}</small>
-<h2>{{ thread.other }}</h2>
+<h2>{{ thread.other }}</h2>{% include "block.html" with other=thread.other %}
 {% if thread.source_visible %}<a href="{{ thread.page.get_absolute_url }}">{{ thread.page.doc.title }} · v{{ thread.page.number }}</a>{% endif %}
 <p>{{ thread.reason_text }}</p>
 {% if thread.state == 'pending' %}

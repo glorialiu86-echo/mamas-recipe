@@ -1,0 +1,4 @@
+{% load words %}<details><summary>{% say "举报或申请撤回" "Report or request withdrawal" %}</summary>
+<form method="post" action="/community/report/{{ kind }}/{{ target }}/">{% csrf_token %}
+<label>{% say "告诉维护者哪里需要处理，请勿写入私人信息。" "Tell maintainers what needs attention. Omit private details." %}<textarea name="reason" required maxlength="2000"></textarea></label>
+<button>{% say "私下提交" "Submit privately" %}</button></form></details>

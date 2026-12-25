@@ -1,0 +1,5 @@
+{% load words %}{% if user.family and user.family != other %}
+<details><summary>{% say "屏蔽这个家庭" "Block this family" %}</summary>
+<form method="post" action="/community/block/{{ other.pk }}/">{% csrf_token %}
+<p>{% say "首页和来信区将不再显示这家的投稿，双方不能再发起联系。旧信保留，已结束的通信不会自动恢复。公开链接仍然可访问。" "Hide this family in your feed and replies. Contact stops both ways. Past letters stay, closed threads stay closed. Public links remain accessible." %}</p>
+<button>{% say "确认屏蔽" "Confirm block" %}</button></form></details>{% endif %}

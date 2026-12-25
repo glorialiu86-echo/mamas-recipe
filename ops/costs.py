@@ -12,8 +12,8 @@ def estimate(n, traffic=1):
     storage = stored * (1 + changes / 30)
     writes = objects * changes * 2
     checks = objects * changes
-    # One full export a month, plus header checks
-    admin = stored + checks * 0.000016384
+    # One full export a month, plus bounded image checks
+    admin = stored + stored * changes
     requests = objects + checks
     views = n * traffic * 23
     transfer = n * traffic * 0.0014

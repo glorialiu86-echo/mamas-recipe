@@ -10,6 +10,10 @@ An independent, noncommercial, self-hostable family cookbook. [图片与成本](
 
 A returning recorder can review the previous facts before copying them with the interview instructions into a new conversation. The follow-up excludes the pride statement, memories, photos, correspondence and translations. Check names, locations and free text before pasting into another service. The update preview shows changed and omitted fields. A corrected import always creates a new draft and never overwrites the earlier page.
 
+## Community care
+
+[社区治理、权限与费用](docs/community.md) · Family feedback, revisions and independent recreations help refine a recipe. Review handles safety and rights concerns. Volunteer access is language-scoped and expires. No paid moderation service is enabled.
+
 ## Finding a family dish
 
 The home page shuffles a sample of up to 198 confirmed public recipes without replacement per draw. Stars and past popularity have no influence. Useful notes, open questions, public photos and stories are alternative ways to add context. Repetition gives no extra credit. The first few spots include chances for new and less frequently shown dishes. The counter belongs to the dish across revisions, never to a visitor. Family albums keep their own ordering.

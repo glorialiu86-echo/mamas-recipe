@@ -12,7 +12,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from jsonschema import ValidationError as InvalidDocument
 
-from . import intake, media
+from . import community, intake, media
 from .forms import photo
 from .models import Book, Memory
 from .templatetags.words import say as t
@@ -149,13 +149,19 @@ def change(r, pk):
             check = None
         if check != [item.pk, item.revision, r.user.pk]:
             return HttpResponse(t("请重新预览这一页。", "Preview this memory again."), status=409)
+        if community.limited(f"contribute:{item.book.family_id}", 30, 600):
+            return HttpResponse(status=429)
+        if not item.public and community.gate(r, item):
+            return redirect("memories", pk=item.book_id)
         item.public = True
     elif action == "hide":
+        community.close_submission(r, item)
         item.public = False
     elif action == "edit" and not item.portrait_id:
         text = r.POST.get("text", "").strip()
         if not text or len(text) > 4000 or "\x00" in text:
             return HttpResponse(status=400)
+        community.close_submission(r, item)
         item.text = text
         item.public = False
     else:

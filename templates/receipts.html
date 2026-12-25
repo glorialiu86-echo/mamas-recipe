@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% load words %}
+{% block main %}<article class="narrow">
+<h1>{% say "举报回执" "Report status" %}</h1>
+<p>{% say "仅在本次浏览器会话中显示最近 20 条。相同投稿的举报会合并处理。" "The last 20 reports in this browser session. Reports on the same item are grouped." %}</p>
+{% for entry in rows %}<p>#{{ entry.id }} · {{ entry.created|date:"Y.m.d" }} ·
+{% if entry.state == "removed" or entry.state == "denied" %}{% say "已下架" "Removed" %}
+{% elif entry.state == "reported" or entry.state == "escalated" or entry.state == "appealed" %}{% say "处理中" "Under review" %}
+{% elif entry.state == "obsolete" %}{% say "原内容已更改或收回" "Changed or withdrawn" %}
+{% else %}{% say "复核结束，未维持限制" "Review complete. No restriction upheld." %}{% endif %}</p>
+{% empty %}<p>{% say "这里还没有回执。" "No reports here yet." %}</p>{% endfor %}
+</article>{% endblock %}
