@@ -2565,9 +2565,18 @@ class ShareLanguages(StaticLiveServerTestCase):
                     image = p.locator(".card-output img")
                     expect(image).to_be_visible()
                     self.assertEqual(image.evaluate("img => img.naturalWidth"), 1080)
-                    lines = p.evaluate("drawn.join(' ')")
+                    lines = p.evaluate("drawn")
                     for phrase in (*phrases, owner.name):
-                        self.assertIn(phrase, lines)
+                        self.assertTrue(any(phrase in line for line in lines), lines)
+                    stats = [line for line in lines if any(phrase in line for phrase in phrases)]
+                    self.assertEqual(
+                        [
+                            part.strip()
+                            for line in stats
+                            for part in line.removeprefix("★ ").split(" · ")
+                        ],
+                        list(phrases),
+                    )
                     p.click(".postcard .share")
                     expect(p.locator(".card-status")).to_contain_text(hold)
                     expect(p.locator(".card-status input")).to_have_value(link)
