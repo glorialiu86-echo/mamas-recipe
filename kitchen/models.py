@@ -4,6 +4,7 @@ from django.urls import reverse
 
 
 class Family(models.Model):
+    muted_ingredients = models.JSONField(default=list, blank=True)
     # Older albums stay unset until their manager supplies the public location.
     home_country = models.CharField(max_length=2, blank=True)
     home_region = models.CharField(max_length=12, blank=True)

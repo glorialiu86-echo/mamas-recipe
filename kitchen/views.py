@@ -27,6 +27,7 @@ from . import (
     community,
     covers,
     discovery,
+    ingredients,
     intake,
     mail,
     media,
@@ -35,6 +36,7 @@ from . import (
     practice,
     protocol,
     translations,
+    vocabulary,
 )
 from .forms import HomeLocation, Recipe, Reply, Review, Signup, initial, tag_values, warm_print
 from .models import Book, Confirmation, Family, Memory, Note, Page, SupportOrigin, Tribute
@@ -221,6 +223,27 @@ def home_location(r):
     return redirect(family)
 
 
+@login_required
+@require_POST
+def preferences(r):
+    family = me(r)
+    if not family:
+        raise Http404
+    raw = r.POST.get("ingredients")
+    if raw is None or len(raw) > 1000:
+        return HttpResponse(status=400)
+    choices = vocabulary.split_tags(raw)
+    if len(choices) > 20 or any(len(s) > 50 or not vocabulary.normalize(s) for s in choices):
+        messages.error(
+            r,
+            t("最多 20 种食材，每项限 50 字。", "Enter up to 20 ingredients, 50 characters each."),
+        )
+        return redirect(family.get_absolute_url() + "#preferences")
+    family.muted_ingredients = choices
+    family.save(update_fields=["muted_ingredients"])
+    return redirect("/")
+
+
 def shelf(r, pk=None, location_form=None):
     family = get(Family, pk=pk) if pk else None
     books = (
@@ -230,6 +253,8 @@ def shelf(r, pk=None, location_form=None):
             family_id__in=community.ignored(me(r))
         )
     )
+    if not family and me(r):
+        books = ingredients.muted(books, me(r).muted_ingredients)
     if family and family != me(r) and not books.exists():
         raise Http404
     latest = Page.objects.filter(book_id=OuterRef("pk"))
@@ -324,6 +349,9 @@ def detail(r, pk, v=None, reply=None):
     )
     from . import cooking, posters
 
+    rule = (
+        ingredients.assess(p.doc, p.translations) if owner and not public else ingredients.Rule.OK
+    )
     reply = reply or Reply()
     if public and not owner and me(r):
         reply.prompt = practice.prompt(p)
@@ -344,6 +372,8 @@ def detail(r, pk, v=None, reply=None):
             d=places.projected(p.doc),
             owner=owner,
             public=public,
+            restriction=ingredients.notice(rule) if rule >= ingredients.Rule.PRIVATE else "",
+            ingredient_check=ingredients.notice(rule) if rule == ingredients.Rule.CHECK else "",
             show_photo=show_photo,
             **(cooking.public_data(r, p, show_photo) if public else {}),
             poster_info=posters.info(r, p) if public else None,
@@ -423,6 +453,9 @@ def start(r):
         doc = intake.unpack(intake.read_input(r))
     except (ValueError, KeyError, TypeError, ValidationError, RecursionError) as error:
         return import_problem(r, context, error)
+    if ingredients.assess(doc) == ingredients.Rule.REJECT:
+        messages.error(r, ingredients.notice(ingredients.Rule.REJECT))
+        return render(r, "start.html", context)
     # Only a random binding lives in the session. The document travels in
     # the private response and subsequent same-origin POST body, never a URL.
     binding = r.session.setdefault("guest_preview", secrets.token_urlsafe(32))
@@ -673,6 +706,12 @@ def edit(r, pk=None, fork=None, proposal=None):
             if asynchronous:
                 return JsonResponse({"expired": True}, status=400)
             return import_problem(r, context, error)
+        if ingredients.assess(doc) == ingredients.Rule.REJECT:
+            error = ingredients.notice(ingredients.Rule.REJECT)
+            if asynchronous:
+                return JsonResponse({"error": error}, status=400)
+            messages.error(r, error)
+            return render(r, "start.html", context)
         if not form.is_valid():
             if asynchronous:
                 return JsonResponse({"error": next(iter(form.errors.values()))[0]}, status=400)
@@ -693,6 +732,9 @@ def edit(r, pk=None, fork=None, proposal=None):
             return render(r, "edit.html", {**context, "form": form})
         d = form.cleaned_data
         doc = form.document()
+        if ingredients.assess(doc) == ingredients.Rule.REJECT:
+            form.add_error(None, ingredients.notice(ingredients.Rule.REJECT))
+            return render(r, "edit.html", {**context, "form": form})
         base = d["base"]
     with transaction.atomic():
         # SQLite uses BEGIN IMMEDIATE. Check before claiming photos or creating
@@ -826,6 +868,12 @@ def action(r, pk, v):
                     return HttpResponse(
                         t("请重新核对文档格式。", "Check the document format."), status=400
                     )
+                rule = ingredients.assess(p.doc, p.translations)
+                if rule >= ingredients.Rule.PRIVATE or (
+                    rule == ingredients.Rule.CHECK and r.POST.get("ingredients_checked") != "yes"
+                ):
+                    messages.error(r, ingredients.notice(rule))
+                    return redirect(p)
                 p.save(update_fields=["doc", "translations"])
                 cover = None
                 if "cover_release" in r.POST:
@@ -844,6 +892,8 @@ def action(r, pk, v):
                             ),
                         )
                         return redirect(p)
+                if rule == ingredients.Rule.CHECK:
+                    Confirmation.record(f, "ingredients", p)
                 Confirmation.record(f, "recipe", p)
                 if community.gate(r, p):
                     return redirect(p)
@@ -963,6 +1013,14 @@ def action(r, pk, v):
             return detail(r, pk, v, form)
         d = form.cleaned_data
         details = practice.collect(form)
+        rule = ingredients.assess({"ingredients": details.get("items", [])})
+        if rule >= ingredients.Rule.PRIVATE:
+            form.add_error(
+                None,
+                ingredients.notice(rule)
+                if rule == ingredients.Rule.REJECT
+                else t("复现记录不能使用猫肉或狗肉。", "Recreations cannot use cat or dog meat."),
+            )
         if form.errors:
             return detail(r, pk, v, form)
         if d["kind"] in ("success", "attempt") and f == b.family:
@@ -1158,6 +1216,22 @@ def edit_languages(r, page, *, story=False):
                 updated = translations.validate_lines(raw, source, original, page.translations)
             else:
                 raise ValueError
+            if not story and not remove:
+                rule = ingredients.assess(page.doc, updated)
+                if rule == ingredients.Rule.REJECT or (
+                    page.approved
+                    and rule != ingredients.Rule.OK
+                    and rule > ingredients.assess(page.doc, page.translations)
+                ):
+                    messages.error(
+                        r,
+                        ingredients.notice(rule)
+                        if rule == ingredients.Rule.REJECT
+                        else t(
+                            "请核对译文中的实际食材。", "Check the ingredients in the translation."
+                        ),
+                    )
+                    return editor()
             if not remove and (story or page.approved) and community.risk(updated):
                 messages.error(
                     r,

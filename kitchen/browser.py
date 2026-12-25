@@ -2375,3 +2375,66 @@ class AlignmentFlow(StaticLiveServerTestCase):
             expect(b.locator("[value=agree]")).to_have_count(0)
             self.assertFalse(errors)
             browser.close()
+
+
+class IngredientFlow(StaticLiveServerTestCase):
+    def test_private_and_feed(self):
+        cache.clear()
+        base = self.live_server_url
+        errors = []
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            a = household(browser, base, errors, "author", "zh-CN", 375)
+            b = household(browser, base, errors, "reader", "zh-CN", 320)
+
+            def draft(title, food):
+                a.goto(base + "/record/")
+                doc = dict(
+                    title=title,
+                    language="zh",
+                    cook="TEST",
+                    country="CN",
+                    region="浙江",
+                    ingredients=[food],
+                    conditions="TEST",
+                )
+                a.fill("#raw", json.dumps(dict(format="mama/1", recipe=doc)))
+                a.click("button[name=import]")
+                if food == "人体组织":
+                    expect(a.get_by_text("不支持将人体组织作为食材", exact=False)).to_be_visible()
+                    return
+                a.fill("#id_pride", "测试用手写宣言")
+                a.locator("#save > button").last.click()
+                expect(a.locator("#dish")).to_contain_text(title)
+
+            draft("TEST", "人体组织")
+            draft("TEST", "狗肉")
+            expect(a.locator("[value=publish]")).to_have_count(0)
+            expect(a.get_by_text("Mama’s Recipe 不支持公开发布", exact=False)).to_be_visible()
+            b.goto(a.url)
+            expect(b.locator("#dish")).to_have_count(0)
+            draft("狗狗生日蛋糕", "牛肉")
+            a.check("[name=consent]")
+            a.click("[value=publish]")
+            a.click(".party-close")
+            expect(a.locator("[value=withdraw]")).to_be_visible()
+            url = a.url
+            for value, count in [("beef", 0), ("香菜", 1), ("牛肉", 0), ("", 1)]:
+                b.goto(base + "/mine/")
+                b.click("#preferences summary")
+                b.fill("#preferences input[name=ingredients]", value)
+                b.click("#preferences button")
+                expect(b).to_have_url(base + "/")
+                expect(b.locator(".snapshot")).to_have_count(count)
+                b.goto(url)
+                expect(b.locator("#dish")).to_contain_text("狗狗生日蛋糕")
+            draft("TEST", "地羊")
+            expect(a.locator("[name=ingredients_checked]")).not_to_be_checked()
+            a.check("[name=consent]")
+            a.click("[value=publish]")
+            expect(a.locator("[value=publish]")).to_be_visible()
+            a.check("[name=ingredients_checked]")
+            a.click("[value=publish]")
+            expect(a.locator("[value=withdraw]")).to_be_visible()
+            self.assertFalse(errors)
+            browser.close()
