@@ -162,6 +162,20 @@ node ops/offline/images.cjs data/design/photos/kitchen.jpg
 
 下一步用同批获准合成样本按九语对照，包括家庭夸张、正常链接、无害图片配可疑文本、图内广告和重编码图。另用模拟返回测试暂缓、超时和申诉。记录各语言正常误报、已标注风险漏检、分段、图次、人工分钟和改判率。安全占位符只能验证流程，严重类别须另查供应商独立评估。未获批准前不送样。不外发私人记录、未举报私信和无关身份字段。若未来批准依赖外部检测，预算耗尽或检测失败时相应内容保留草稿待复核，不能静默放行。
 
+### 复核率变化对选型的影响
+
+按每万份三图两段、中国站单场景计算。把新图加风险文本的案件率固定为 1%，只调整全量方案的案件率。以下为敏感性试算，不能预先认定商业审核会减少举报或误报。
+
+|全量案件率|全量接口加人工|新图加风险文本接口加人工|全量成本变化|
+|---|---:|---:|---:|
+|0.9%|450.00 元|454.67 元|少 4.67 元|
+|1.0%|481.67 元|454.67 元|多 27.00 元|
+|1.1%|513.33 元|454.67 元|多 58.67 元|
+
+试算表支持四种方案分别填写去重案件率。先比较漏检与误拦，再在覆盖达标的方案中比较成本。严重风险不能用少花的人工折抵。
+
+本轮只读复核代码 b125ee5。九语同义广告仍为 1/9 触发，社区、食材、安全和两组浏览器用例共 35 项通过。新加坡服务实测占用约 66.2 MiB，配额仍为 320 MiB 和 0.35 核。离线模型数值沿用前测，未上传样本或更改审核配置。
+
 ## 地区条件
 
 新加坡为内测托管地，运营主体与服务范围仍待明确。结合 [IMDA 互联网内容准则](https://www.imda.gov.sg/-/media/imda/files/regulation-licensing-and-consultations/content-and-standards-classification/policiesandcontentguidelines_internet_internecodeofpractice.pdf) 和 [IMDA 类许可](https://www.imda.gov.sg/-/media/imda/files/regulation-licensing-and-consultations/licensing/licenses/class-licence-post-onls.pdf) 核实内容提供者身份、适用内容规范、限制访问与通知处置责任。按 [PDPC 指引](https://www.pdpc.gov.sg/-/media/Files/PDPC/PDF-Files/Advisory-Guidelines/AG-on-Key-Concepts/Advisory-Guidelines-on-Key-Concepts-in-the-PDPA-17-May-2022.pdf) 核实用途告知、权限、保存、删除、跨境可比保护和事件响应。公开授权不能自动当作任意第三方处理授权。
