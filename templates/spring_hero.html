@@ -1,10 +1,15 @@
 {% load words %}
+{% if not special %}<div class="welcome">{% endif %}
 <section class="holiday">
   <div>
     <small>{% say "春节回家，采访一下妈妈" "Interview Mum this Lunar New Year" %}</small>
     <h2>{% say "妈，我没玩手机，" "Mum, I’m working." %}<br><i>{% say "我在采访您！" "You’re my cover story!" %}</i></h2>
-    <a class="btn" href="{% if user.is_authenticated %}/record/{% else %}/start/{% endif %}">{% say "领采访小抄" "Get my interview prompts" %} →</a>
-    {% if not special %}<a class="under" href="/spring/">{% say "抽个问题" "Pick a fun question" %}</a>{% endif %}
+    {% if special %}<a class="btn" href="{% if user.is_authenticated %}/record/{% else %}/start/{% endif %}">{% say "领采访小抄" "Get my interview prompts" %} →</a>{% endif %}
   </div>
   <span class="youjiang" aria-hidden="true"></span>
 </section>
+{% if not special %}
+  {% include 'questions.html' with welcome=True %}
+  <a class="under" href="/spring/">{% say "采访指南" "Interview guide" %} →</a>
+</div>
+{% endif %}

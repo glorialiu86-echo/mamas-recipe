@@ -1738,6 +1738,38 @@ class MobileTribute(StaticLiveServerTestCase):
 
 
 class GuestInterview(StaticLiveServerTestCase):
+    def test_empty_home_opener_follows_the_guest_into_the_interview(self):
+        with sync_playwright() as pw:
+            for engine in (pw.webkit, pw.chromium):
+                with self.subTest(engine=engine.name), engine.launch() as browser:
+                    page = browser.new_page(
+                        locale="zh-CN", is_mobile=True, has_touch=True, viewport=dict(width=320, height=720)
+                    )
+                    page.set_default_timeout(4000)
+                    page.add_init_script("""Object.defineProperty(navigator, 'clipboard', {
+                        value:{writeText:async text=>window.copied=text}
+                    })""")
+                    page.goto(self.live_server_url)
+                    expect(page.locator(".dinner")).to_have_count(0)
+                    current = page.locator(".welcome blockquote:visible")
+                    first = current.inner_text()
+                    page.tap(".welcome .draw")
+                    expect(current).not_to_have_text(first)
+                    chosen = current.inner_text()
+                    page.tap(".welcome .btn")
+                    expect(page.locator(".interview-intro p")).to_have_text(chosen)
+                    page.tap("#interview-copy")
+                    prompt = page.evaluate("window.copied")
+                    self.assertIn(chosen, prompt)
+                    self.assertIn("先问我家人是否同意", prompt)
+                    self.assertTrue(prompt.endswith("/start/#export-copy"))
+                    page.tap(".guide summary")
+                    page.tap(".guide .draw")
+                    self.assertNotIn(chosen, page.input_value("#interview-text"))
+                    self.assertNotIn(chosen, page.input_value("#export-text"))
+                    page.goto(self.live_server_url + "/start/#question-9")
+                    self.assertNotIn(chosen, page.input_value("#interview-text"))
+
     def test_clipboard_stall_does_not_trap_interview_or_interrupt_paste(self):
         with sync_playwright() as pw:
             for engine in (pw.webkit, pw.chromium):

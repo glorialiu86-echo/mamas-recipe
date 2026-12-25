@@ -2,11 +2,31 @@
   const labels = document.currentScript.dataset;
   for (const box of document.querySelectorAll(".question")) {
     const lines = box.querySelectorAll("blockquote");
+    const intro = document.querySelector(".interview-intro p");
+    const prompt = document.getElementById("interview-text");
+    const original = prompt?.defaultValue;
+    const picked = /^#question-([1-9])$/.exec(location.hash);
+    const links = document.querySelectorAll(".welcome .btn, .holiday .btn, .holiday + .narrow > .btn");
     let current = 0;
-    box.querySelector(".draw").onclick = () => {
+    function show(index) {
       lines[current].hidden = true;
-      current = (current + 1) % lines.length;
+      current = index;
       lines[current].hidden = false;
+      const question = lines[current].textContent;
+      if (intro && original) {
+        intro.textContent = question;
+        const instruction = document.documentElement.lang.startsWith("zh")
+          ? "征得同意后，用我选的这句开场，替代示例问题。按实际称呼调整，不当作事实。"
+          : "After consent, use this opener instead of the example. Adapt the relationship and never treat it as fact.";
+        prompt.value = original.replace("\n\n", () => "\n\n" + instruction + " " + question + "\n\n");
+      }
+      for (const link of links) link.hash = "question-" + (current + 1);
+    }
+    if (box.closest(".welcome")) show(0);
+    if (intro && picked && lines[picked[1] - 1]) show(picked[1] - 1);
+    box.querySelector(".draw").hidden = false;
+    box.querySelector(".draw").onclick = () => {
+      show((current + 1) % lines.length);
     };
   }
 
