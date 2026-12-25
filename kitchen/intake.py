@@ -358,3 +358,34 @@ def changes(before, after):
         for key, label in interview_fields().items()
         if (before.get(key) or None) != (after.get(key) or None)
     ]
+
+
+def recheck(before, after, export):
+    """Point back to the conversation, without embedding any values in the request."""
+    from collections import Counter
+
+    def details(doc):
+        # Multiple entries for one ingredient can belong to different steps.
+        return Counter(
+            (row["name"], key)
+            for row in doc.get("ingredients", [])
+            for key in measures.KEYS
+            if row.get(key)
+        )
+
+    fields = interview_fields()
+    check = [key for key in fields if before.get(key) and not after.get(key)]
+    if after.get("ingredients") and details(before) - details(after):
+        check.append("ingredients")
+    if after.get("steps") and len(after["steps"]) < len(before.get("steps", [])):
+        check.append("steps")
+    if not check:
+        return {}
+    prompt = t(
+        "新版中以下部分可能少了内容。请对照本次对话可见的旧记录和后续回答。尊重明确更正或删除，不自动恢复。检查食材、家人计量原话、实测与估算标记及步骤。若缺少旧记录，请先让我贴回，不要猜。核对后按下方协议重新输出整份文档。",
+        "Some details may be missing in the sections below. Compare the earlier notes visible in this chat with later answers. Respect explicit corrections and deletions. Do not restore anything automatically. Check ingredients, original family measurements, measured versus estimated references and steps. If earlier notes are unavailable, ask me to paste them first. Never guess. Then export the full document using the following protocol.",
+    )
+    paths = ", ".join("recipe." + key for key in check)
+    return dict(
+        recheck_labels=[fields[key] for key in check], repair=f"{prompt}\n{paths}\n\n{export}"
+    )

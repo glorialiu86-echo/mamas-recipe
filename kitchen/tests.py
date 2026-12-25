@@ -829,6 +829,58 @@ class Journey(TestCase):
         self.assertNotContains(review, "SECRET MOMENT")
         self.assertEqual(self.p.book.pages.count(), 1)
 
+    def test_recheck_partial_revision_without_sending_family_data(self):
+        from copy import deepcopy
+        from pathlib import Path
+
+        before = json.loads((Path(__file__).parent / "fixtures/chatgpt-measures.txt").read_text())[
+            "recipe"
+        ]
+        before["story"] = "SECRET STORY"
+        first = self.client.post("/record/", {"import": "", "raw": json.dumps({"recipe": before})})
+        self.client.post("/record/", {"preview": first.context["token"], "pride": "SECRET PRIDE"})
+        page = Page.objects.get()
+        path = page.book.get_absolute_url() + "edit/"
+
+        def review(doc):
+            return self.client.post(
+                path,
+                {"import": "", "raw": json.dumps({"recipe": doc})},
+                HTTP_ACCEPT_LANGUAGE="zh-CN",
+            )
+
+        changed = deepcopy(before)
+        changed["ingredients"][0] = {"name": "米饭", "amount": "1", "unit": "碗"}
+        changed["steps"].pop()
+        response = review(changed)
+        self.assertContains(response, 'data-copy-prompt="repair-text"')
+        prompt = response.context["repair"]
+        for key in ("recipe.ingredients", "recipe.steps", "mama/1"):
+            self.assertIn(key, prompt)
+        for text in ("小碗拌饭", "测试阿姨", "花碗", "SECRET STORY", "SECRET PRIDE", "熟玉米粒"):
+            self.assertNotIn(text, prompt)
+        for key in ("amount", "unit", "basis", "original"):
+            doc = deepcopy(before)
+            row = doc["ingredients"][1]
+            if key in ("amount", "unit"):
+                row[key] = ""
+                row.pop("basis")
+                row.pop("original")
+            elif key == "basis":
+                row.pop(key)
+                row.pop("original")
+            else:
+                row.pop(key)
+            self.assertContains(review(doc), 'data-copy-prompt="repair-text"')
+        clean = deepcopy(before)
+        clean["ingredients"].reverse()
+        clean["steps"].append("TEST EXTRA")
+        self.assertNotContains(review(clean), 'data-copy-prompt="repair-text"')
+        clean["ingredients"].pop()
+        self.assertContains(review(clean), 'data-copy-prompt="repair-text"')
+        self.assertEqual(Page.objects.count(), 1)
+        self.assertEqual(page.doc["ingredients"], before["ingredients"])
+
     def test_interview_measurement_revisions(self):
         from pathlib import Path
 

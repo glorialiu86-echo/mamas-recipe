@@ -555,6 +555,8 @@ def saved_page(page, asynchronous):
 
 def review_document(r, context, doc, base):
     compare = context["prev"] or context["parent"]
+    if context["prev"] and not context["branch"]:
+        context.update(intake.recheck(compare.doc, doc, context["export_prompt"]))
     if not context["form"].is_bound:
         context["form"].initial.update(tag_values(doc))
         context["form"].offer_missing(doc)

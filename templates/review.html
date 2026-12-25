@@ -15,16 +15,17 @@
 {% if changes %}<section class="revision">
 <h2>{% if parent or branch %}{% say "两家做法有什么不同？" "How do the two versions differ?" %}{% else %}{% say "和上次比，哪些地方变了？" "What changed since last time?" %}{% endif %}</h2>
 {% for label,old,new in changes %}
-<details {% if not new %}open{% endif %}><summary>{{ label }} · {% if not new %}{% say "新版没写，确认一下" "Missing this time" %}{% elif not old %}{% say "新记下的" "New" %}{% else %}{% say "有改动" "Changed" %}{% endif %}</summary>
+<details {% if not new or label in recheck_labels %}open{% endif %}><summary>{{ label }} · {% if not new %}{% say "新版没写，确认一下" "Missing this time" %}{% elif label in recheck_labels %}{% say "好像少了点，核对一下" "Something missing? Check here" %}{% elif not old %}{% say "新记下的" "New" %}{% else %}{% say "有改动" "Changed" %}{% endif %}</summary>
 {% if old %}<small>{% if parent or branch %}{{ before_family }}{% else %}{% say "上次" "Before" %}{% endif %}</small><p dir="auto">{{ old|linebreaksbr }}</p>{% endif %}
 {% if new %}<small>{% if parent or branch %}{{ after_family }}{% else %}{% say "这次" "Now" %}{% endif %}</small><p dir="auto">{{ new|linebreaksbr }}</p>{% endif %}
 </details>
 {% endfor %}</section>{% endif %}
+{% if recheck_labels %}{% include "repair.html" with retry_path=request.path %}{% endif %}
 {% if gaps %}<p class="notice">{% say "这些留到下次再问，今天可以先私藏。" "Save privately today and ask about these next time." %}<br>{{ gaps|join:" · " }}</p>{% endif %}
 <div class="paper"><h2>{% say "请家人听听，记对了吗？" "Read it back to the cook" %}</h2>
 <p>{% say "特别核对 AI 有没有认错瓶子、猜测用量，或加上家人没说过的步骤。" "Look for misidentified bottles, guessed quantities or actions the cook never mentioned." %}</p>
 {% include 'method.html' with d=doc %}</div>
-<a href="{% if resume %}/record/{% else %}{{ request.path }}{% if branch %}?import=1{% endif %}{% endif %}">← {% say "让 AI 修正后重新导入" "Import a corrected reply" %}</a>
+{% if not recheck_labels %}<a href="{% if resume %}/record/{% else %}{{ request.path }}{% if branch %}?import=1{% endif %}{% endif %}">← {% say "让 AI 修正后重新导入" "Import a corrected reply" %}</a>{% endif %}
 {% if branch %} · <a href="?manual=1">{% say "手动编辑" "Edit by hand" %}</a>{% endif %}
 {% if guest %}{% include "guest_access.html" %}{% else %}
 {% if resume %}<p class="notice" id="keep"><strong dir="auto">{{ user.family.name }}</strong>　{% say "已经打开相册。再核对一次，点下方按钮才会保存。" "Your album is open. Check the page and save it below." %}</p>{% endif %}
