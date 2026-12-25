@@ -78,7 +78,6 @@
   const preview=panel.querySelector("img"),quote=panel.querySelector("blockquote");
   if(!original || !window.Worker || !window.WebAssembly) return;
   const tip=original.previousElementSibling;
-  const zh=document.documentElement.lang.startsWith("zh");
   let job,revision=0,removeLayer,prepared;
   const radios=panel.querySelectorAll("input");
   function stop(){
@@ -124,7 +123,7 @@
       const bytes=ctx.getImageData(0,0,edge,edge).data;
       const worker=new Worker("/static/seg/worker.js");
       job={worker,timer:setTimeout(stop,12000)};
-      tip.textContent=zh?"正在做封面，也可直接保存原照。":"Making the cover. You can save the photo now.";
+      tip.textContent=panel.dataset.working;
       worker.onerror=()=>{if(current===revision) stop();};
       worker.onmessage=async ({data})=>{
         if(current!==revision) return;

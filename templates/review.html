@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% load words %}{% block navigation %}
 {% if guest %}<a href="#keep">{% say "登录或建相册" "Sign in or start an album" %}</a>
-{% else %}<a href="#save">{% say "去私藏" "Keep privately" %} ↓</a>{% endif %}
+{% else %}<a class="login-link" href="#save">{% say "去私藏" "Keep privately" %} ↓</a>{% endif %}
 {% endblock %}
 {% block main %}
 <article class="narrow">
@@ -28,6 +28,7 @@
 {% if branch %} · <a href="?manual=1">{% say "手动编辑" "Edit by hand" %}</a>{% endif %}
 {% if guest %}{% include "guest_access.html" %}{% else %}
 {% if resume %}<p class="notice" id="keep"><strong dir="auto">{{ user.family.name }}</strong>　{% say "已经打开相册。再核对一次，点下方按钮才会保存。" "Your album is open. Check the page and save it below." %}</p>{% endif %}
+{% save_messages %}
 <form id="save" method="post" enctype="multipart/form-data" class="paper"{% if resume %} action="/record/"{% endif %}>{% csrf_token %}
 <input type="hidden" name="preview" value="{{ token }}">
 {{ form.non_field_errors }}
@@ -42,7 +43,7 @@
 <small>{% say "随配方公开，方便别家找到。" "These tags will be searchable when you publish." %}</small></details>
 {% if not b %}{{ form.alignment.errors }}{% alignment_picker form.alignment.value %}{% endif %}
 <p>{{ form.image.errors }}{{ form.image.label_tag }}{{ form.image }}</p>
-<div id="cover-options" hidden>
+<div id="cover-options" hidden data-working="{% say '正在做封面，也可直接保存原照。' 'Making the cover. You can save the photo now.' %}">
   <div class="moment" id="cover-preview"><img alt=""><blockquote dir="auto" class="pride"></blockquote></div>
   <div class="row">
     <label><input type="radio" name="cover" value="comic" checked>{% say "漫画封面" "Comic cover" %}</label>

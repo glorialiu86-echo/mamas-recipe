@@ -1,6 +1,7 @@
 // Upload only canvas-encoded JPEGs. Never send the source File in direct mode.
 (() => {
-  const message = (zh,en) => document.documentElement.lang.startsWith("zh") ? zh : en;
+  const words=JSON.parse(document.getElementById("save-messages")?.textContent || "{}");
+  const message = (zh,en) => document.documentElement.lang.startsWith("zh") ? zh : words[en] || en;
   const retry = message("照片没有保存，请重试或先移除照片。","Could not save this photo. Retry or remove it.");
   // WebKit adds APP1 and APP13 even for a fresh canvas.
   async function cleanJPEG(blob) {
@@ -199,7 +200,7 @@
           if (result.existing) {
             const link=document.createElement("a");
             link.href=result.existing;
-            link.textContent=message(" 查看已保存的版本"," Open saved version");
+            link.textContent=" "+message("查看已保存的版本","Open saved version");
             status.append(link);
           }
         } else if (result.expired) {

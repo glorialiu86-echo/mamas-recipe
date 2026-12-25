@@ -2,7 +2,7 @@ from django import template
 from django.utils.translation import get_language, get_language_info
 
 from kitchen import places
-from kitchen.locales import READING
+from kitchen.locales import READING, SAVE_MESSAGES
 
 register = template.Library()
 
@@ -14,6 +14,15 @@ def say(zh, en):
         if (get_language() or "").startswith("zh")
         else READING.get(en, {}).get(get_language(), en)
     )
+
+
+@register.simple_tag
+def save_messages():
+    from django.utils.html import json_script
+
+    lang = get_language()
+    messages = {key: row[lang] for key, row in SAVE_MESSAGES.items() if lang in row}
+    return json_script(messages, "save-messages") if messages else ""
 
 
 @register.filter

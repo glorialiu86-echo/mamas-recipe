@@ -2710,3 +2710,98 @@ class MobileInterviewLanguage(StaticLiveServerTestCase):
                     expect(p.locator("#id_pride")).to_have_count(0)
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
         self.assertFalse(Page.objects.exists())
+
+
+class MobileGuestPublication(StaticLiveServerTestCase):
+    def test_continue_private_draft_and_publish(self):
+        from pathlib import Path
+
+        from .locales import LANGUAGES, READING, SAVE_MESSAGES
+
+        sample = (Path(__file__).parent / "fixtures/gemini-ja-zh.txt").read_text()
+        with sync_playwright() as tool:
+            for code, _ in LANGUAGES[2:]:
+                cache.clear()
+                engine = tool.webkit if code in ("ja", "pt", "it") else tool.chromium
+                save = READING["Save privately and review →"][code]
+                publish = READING["Publish for other families"][code]
+                with self.subTest(code=code), engine.launch() as browser:
+                    p = browser.new_page(
+                        locale=code,
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport={"width": 320, "height": 800},
+                    )
+                    p.set_default_timeout(5000)
+                    p.goto(self.live_server_url + "/start/")
+                    p.fill("#raw", sample)
+                    p.tap("button[name=import]")
+                    p.tap("details:has(button[value=signup]) summary")
+                    password = secrets.token_urlsafe(24)
+                    for key, value in dict(
+                        family="TEST",
+                        username="draft-" + code,
+                        password1=password,
+                        password2=password,
+                    ).items():
+                        p.fill("#id_" + key, value)
+                    p.select_option("#id_country", "CN")
+                    p.check("#id_authority")
+                    p.tap("button[value=signup]")
+                    expect(p.locator("#save > button")).to_have_text(save)
+                    expect(p.locator('label[for="cook-role"]')).to_have_text(
+                        READING["Who is the cook to you?"][code]
+                    )
+                    expect(p.locator("#id_pride")).to_have_value("")
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    p.tap("#save > button")
+                    expect(p.locator("#dish")).to_contain_text("拌黄瓜")
+                    expect(p.locator("#release")).to_have_count(0)
+                    p.tap(".trail a[href$='/edit/']")
+                    expect(p.locator(".follow-up")).to_contain_text(
+                        READING["Pick up where you left off"][code]
+                    )
+                    expect(p.locator(".follow-up")).to_contain_text(
+                        READING["Organize recipe"][code]
+                    )
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    prompt = p.locator("#follow-text").input_value()
+                    self.assertIn("两根手指捏一撮", prompt)
+                    self.assertIn(f"({code})", prompt)
+                    updated = json.loads(sample)
+                    updated["recipe"].update(country="CN", region="浙江", relation="外婆")
+                    p.fill("#raw", json.dumps(updated))
+                    p.tap("button[name=import]")
+                    expect(p.locator(".revision")).not_to_contain_text("What changed")
+                    p.set_input_files(
+                        "#id_image",
+                        dict(
+                            name="family.jpg", mimeType="image/jpeg", buffer=sample_image().read()
+                        ),
+                    )
+                    expect(p.locator(".upload-preview")).to_be_visible()
+                    expect(p.locator("#id_permission")).not_to_be_checked()
+                    p.tap("#save > button")
+                    expect(p.locator("#save > [role=status]")).to_have_text(
+                        SAVE_MESSAGES["Confirm photo permission first."][code]
+                    )
+                    p.check("#id_permission")
+                    p.tap("#save > button")
+                    expect(p.locator("#release [value=publish]")).to_have_text(publish)
+                    expect(p.locator("[name=consent]")).not_to_be_checked()
+                    expect(p.locator("[name=cover_release]")).not_to_be_checked()
+                    expect(p.locator("#cover-terms")).not_to_contain_text("I have permission")
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    p.fill("#id_pride", "TEST 原话！")
+                    p.check("[name=consent]")
+                    p.tap("[value=publish]")
+                    p.tap(".party-close")
+                    expect(p.locator("[value=withdraw]")).to_be_visible()
+                    guest = browser.new_page(locale=code)
+                    guest.goto(p.url)
+                    expect(guest.locator("#story")).to_contain_text("TEST 原话！")
+                    expect(guest.locator("#recipe")).to_contain_text("两根手指捏一撮")
+                    expect(guest.locator(".full-photo")).to_have_count(0)
+                    self.assertEqual(guest.request.get(p.url + "picture/?shared=1").status, 404)
+        self.assertEqual(Book.objects.filter(public=True).count(), len(LANGUAGES[2:]))
+        self.assertEqual(Page.objects.filter(number=1, approved=False).count(), len(LANGUAGES[2:]))
