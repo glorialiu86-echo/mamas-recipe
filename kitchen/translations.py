@@ -20,6 +20,10 @@ def preferred(request):
     return primary(request.LANGUAGE_CODE)
 
 
+def origin(doc):
+    return {"country": doc.get("country", ""), "region": doc.get("region", "")}
+
+
 def lines(doc):
     texts = [
         doc.get(k)
@@ -97,8 +101,8 @@ def validate_bundle(raw, doc, existing=None):
     return merged
 
 
-def prepare(page, request):
-    page.target = preferred(request)
+def prepare(page, request, *, display=None):
+    page.target = display or preferred(request)
     page.localized = {}
     if page.approved and page.book.public and not page.book.hidden:
         translated = page.translations.get(page.target)

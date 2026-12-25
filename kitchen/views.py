@@ -21,7 +21,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST
 from jsonschema import ValidationError
 
-from . import community, discovery, intake, mail, media, memories, protocol, translations
+from . import community, covers, discovery, intake, mail, media, memories, protocol, translations
 from .forms import Recipe, Reply, Review, Signup, initial, tag_values, warm_print
 from .models import Book, Family, Note, Page, Tribute
 from .templatetags.words import say as t
@@ -207,8 +207,7 @@ def shelf(r, pk=None):
         cards = Paginator(shelf_pages, 18).get_page(r.GET.get("page"))
     else:
         cards, draw_token = discovery.draw(r, books, selection)
-    for page in cards:
-        translations.prepare(page, r)
+    covers.prepare(cards, r)
     replies = []
     if family and family == me(r):
         replies = Paginator(
@@ -250,7 +249,10 @@ def detail(r, pk, v=None, reply=None):
     b = p.book
     owner = b.family == me(r)
     public = b.public and p.approved and not b.hidden
-    translations.prepare(p, r)
+    p.reader_target = translations.preferred(r)
+    choice = r.GET.get("read")
+    p.chosen = bool(public and choice in p.translations)
+    translations.prepare(p, r, display=choice if p.chosen else None)
     shared = b.memories.filter(public=True) if public else b.memories.none()
     show_photo = public_cover(p) or (p.photo and owner and not public)
     reply = reply or Reply()
@@ -884,6 +886,7 @@ def languages(r, pk, v):
             dict(
                 p=page,
                 source=source,
+                origin=translations.origin(page.doc),
                 raw=raw,
                 original=translations.primary(page.doc["language"]),
             ),

@@ -6,3 +6,7 @@ __pycache__/
 staticfiles/
 *.log
 data/
+
+# Local credentials only
+/.secrets/
+*api[Kk]ey*.csv

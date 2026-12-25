@@ -227,6 +227,8 @@ class TwoKitchens(StaticLiveServerTestCase):
         expect(english).to_be_checked()
         expect(english).to_be_disabled()
         self.assertIn("into en.", a.input_value("#notes"))
+        self.assertIn("测试省", a.input_value("#notes"))
+        self.assertIn("CN", a.input_value("#notes"))
         a.check(".target-picker input[value=it]")
         self.assertIn("into en, it.", a.input_value("#notes"))
         reply = json.dumps({k: [k.upper() + " " + s for s in rows] for k in ("it", "en")})
@@ -242,6 +244,8 @@ class TwoKitchens(StaticLiveServerTestCase):
         visitor.goto(base + "/")
         expect(visitor.locator(".pride .reading")).to_have_text("IT " + pride)
         visitor.goto(url)
+        expect(visitor.locator(".pride .reading")).to_be_hidden()
+        visitor.click("#original")
         expect(visitor.locator(".pride .reading")).to_be_visible()
         visitor.click("#original")
         expect(visitor.locator(".pride .reading")).to_be_hidden()
@@ -876,7 +880,7 @@ class MobileReading(StaticLiveServerTestCase):
                 expect(scope.locator(".reading").first).to_be_visible()
                 p.click(f"#original{note.pk}")
                 expect(scope.locator(".reading").first).to_be_hidden()
-                expect(p.locator(".pride .reading")).to_be_hidden()
+                expect(p.locator(".pride .reading")).to_be_visible()
                 self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
                 p.goto(link)
                 expect(p.locator(".reading-tools details").first).to_be_visible()
@@ -934,6 +938,15 @@ class MobileReading(StaticLiveServerTestCase):
                 book=book, kind="interview", text="NO_STORY" + str(public), public=public
             )
         url = self.live_server_url + page.get_absolute_url()
+        from . import covers
+        from .models import CoverTranslation
+
+        CoverTranslation.objects.update_or_create(
+            pk=covers.identity(page, "es"),
+            defaults=dict(
+                page=page, target="es", ready={"title": "ES 测试", "pride": "ES 原话"}
+            ),
+        )
         with sync_playwright() as pw:
             for engine in [pw.chromium, pw.webkit]:
                 browser = engine.launch()
@@ -948,7 +961,21 @@ class MobileReading(StaticLiveServerTestCase):
                 p.click("#reader-tools>summary")
                 prompt = p.input_value("#reader-prompt")
                 self.assertIn("from zh to es.", prompt)
-                self.assertNotIn("NO_", prompt)
+                self.assertIn("NO_LOCATION", prompt)
+                self.assertNotIn("NO_AMOUNT", prompt)
+                full = p.input_value("#full-request")
+                for wanted in [
+                    "NO_AMOUNT",
+                    "NO_YIELD",
+                    "NO_UNIT",
+                    "NO_LOCATION",
+                    "CN",
+                    "原话",
+                    "−12°C",
+                ]:
+                    self.assertIn(wanted, full)
+                for forbidden in ["NO_STORY", "NO_BYLINE", "NO_NAME"]:
+                    self.assertNotIn(forbidden, full)
                 payload = json.loads(prompt.splitlines()[-1])
                 self.assertIn("原话", payload["lines"])
                 answer = [("ES " + s) for s in payload["lines"]]
@@ -983,18 +1010,17 @@ class MobileReading(StaticLiveServerTestCase):
                 p.add_init_script("""Object.defineProperty(window,'Translator',{value:{
                 availability:async()=>'available',create:async()=>({translate:async s=>'ES '+s,destroy(){}})}});""")
                 p.goto(url)
-                expect(p.locator(".pride .reading")).to_have_text("ES 原话")
-                expect(p.locator(".pride .source")).to_have_text("原话")
-                for path in ["/", family.get_absolute_url()]:
+                expect(p.locator(".pride .reading")).to_have_count(0)
+                for path in ["/", family.get_absolute_url(), "/search/"]:
                     p.goto(self.live_server_url + path)
                     expect(p.locator(".pride .reading")).to_have_text("ES 原话")
                     expect(p.locator(".device-label")).to_be_visible()
-                    expect(p.locator(".caption .reading")).to_have_text("ES 测试")
+                    expect(p.locator(".card-title .reading")).to_have_text("ES 测试")
                     p.click("#shelf-switch")
                     expect(p.locator(".pride .reading")).to_be_hidden()
                     expect(p.locator(".pride .source")).to_be_visible()
                     p.click("#shelf-switch")
-                    expect(p.locator(".caption .reading")).to_be_visible()
+                    expect(p.locator(".card-title .reading")).to_be_visible()
                 browser.close()
         page.refresh_from_db()
         self.assertEqual(page.translations, {})

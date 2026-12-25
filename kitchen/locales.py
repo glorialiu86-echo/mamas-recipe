@@ -185,3 +185,16 @@ Showing close matches|Resultados similares|Risultati simili|Résultats proches|�
 No matches. Try another word?|¿Probamos otra palabra?|Proviamo un’altra parola?|Essayer un autre mot ?|別の言葉で探しますか？|Tentar outra palavra?|Ein anderes Wort versuchen?|다른 단어로 찾아볼까요?
 """)
 )
+
+READING.update(
+    labels("""
+Read|Ver|Vedi|Voir|確認|Ver|Ansehen|보기
+Mom|Mamá|Mamma|Maman|お母さん|Mãe|Mama|엄마
+Dad|Papá|Papà|Papa|お父さん|Pai|Papa|아빠
+Grandma|Abuela|Nonna|Mamie|おばあちゃん|Avó|Oma|할머니
+Grandpa|Abuelo|Nonno|Papi|おじいちゃん|Avô|Opa|할아버지
+Machine translated|Traducción automática|Traduzione automatica|Traduction automatique|機械翻訳|Tradução automática|Maschinell übersetzt|기계 번역
+Copy translation request|Copiar instrucción|Copia istruzioni|Copier la consigne|翻訳指示をコピー|Copiar instruções|Übersetzungsauftrag kopieren|번역 요청 복사
+Side by side|En paralelo|A confronto|Côte à côte|対訳|Lado a lado|Parallel lesen|나란히 보기
+""")
+)
