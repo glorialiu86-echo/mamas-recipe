@@ -74,6 +74,21 @@ def keys(page):
     return main, role
 
 
+def usable(page, ready):
+    # Earlier caches could miss a changed unit after a fraction glyph. Fall
+    # back to the source without replacing the cache or queuing another call.
+    if not ready:
+        return False
+    for key in ("title", "pride", "relation"):
+        if key in ready and translations.numbers(page.doc.get(key, "")) != translations.numbers(
+            ready[key]
+        ):
+            return False
+    return "highlights" not in ready or translations.matching_measures(
+        page.doc.get("highlights", []), ready["highlights"]
+    )
+
+
 def prepare(cards, r):
     requests = {}
     for page in cards:
@@ -94,7 +109,7 @@ def prepare(cards, r):
             if not key:
                 continue
             row = cached.get(key)
-            if row and row.ready:
+            if row and usable(page, row.ready):
                 if key == main:
                     page.machine = row.ready
                 else:
@@ -150,7 +165,7 @@ def updates(r):
                 queued.setdefault(key, CoverTranslation(pk=key, page=p, target=target, due=now))
                 output = None
                 break
-            if row and row.ready:
+            if row and usable(p, row.ready):
                 output.update(row.ready)
             elif row and row.due and row.due <= now + timedelta(minutes=2):
                 output = None

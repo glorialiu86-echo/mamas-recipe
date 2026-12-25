@@ -144,6 +144,34 @@ class ShortCards(TestCase):
         self.assertEqual(CoverUsage.objects.filter(status="failed").count(), 2)
         self.assertFalse(CoverTranslation.objects.exclude(ready={}).exists())
 
+    def test_fractional_unit_survives_public_reading_and_sharing(self):
+        self.p.doc["highlights"] = ["测试 ½ kg"]
+        lines = translations.lines(self.p.doc)
+        good = ["TEST " + line for line in lines]
+        bad = [line.replace("½ kg", "½ g") for line in good]
+        with self.assertRaises(ValueError):
+            translations.validate_bundle(json.dumps({"en": bad}), self.p.doc)
+        caption = dict(title="TEST", pride="TEST!", highlights=["BAD ½ g"])
+        with self.assertRaises(ValueError):
+            covers.validated(json.dumps(caption), self.p.doc)
+        # Old saved replies and cached highlights predate the stricter check.
+        self.p.translations = {"es": bad, "en": good}
+        self.p.save()
+        key = covers.identity(self.p, "fr")
+        CoverTranslation.objects.create(pk=key, page=self.p, target="fr", ready=caption)
+        path = self.p.get_absolute_url()
+        self.assertNotContains(self.client.get(path + "?read=es"), 'href="?read=es"')
+        self.assertNotContains(self.client.get(path + "?read=es"), "½ g")
+        self.assertFalse(self.p.search_tags.filter(kind="title", value="test").exists())
+        for target in ("es", "fr"):
+            card = self.client.get(path + "card/", {"lang": target})
+            self.assertNotContains(card, "½ g")
+            self.assertContains(card, "½ kg")
+        exported = self.client.get(path + "export/").json()
+        self.assertEqual(exported["translations"], [{"language": "en", "lines": good}])
+        self.assertEqual(self.ask("fr"), {})
+        self.assertFalse(CoverUsage.objects.exists())
+
     def test_bad_responses(self):
         for raw in [
             "{}",

@@ -67,6 +67,17 @@ class MemoryReading(TestCase):
         self.assertContains(preview, "ENGLISH-ONLY")
         self.assertNotContains(self.anon.get(self.url), "TEST STORY")
 
+    def test_mismatched_old_units_remain_editable_but_never_shared(self):
+        self.item.text = "测试 ½ kg"
+        self.item.translations = {"en": ["BAD ½ g"], "es": ["OK ½ kg"]}
+        self.item.save()
+        self.assertContains(self.client.get(self.editor), "BAD ½ g")
+        response = self.anon.get(self.link + "?read=en")
+        self.assertNotContains(response, "BAD ½ g")
+        self.assertNotContains(response, 'href="?read=en"')
+        self.assertContains(response, "测试 ½ kg")
+        self.assertContains(self.anon.get(self.link + "?read=es"), "OK ½ kg")
+
     def test_no_stale_or_unchecked_translation(self):
         for bad in (
             dict(reviewed=""),

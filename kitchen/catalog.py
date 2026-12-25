@@ -56,10 +56,12 @@ def entries(page, *, include_covers=False):
             fields["ingredient"].extend(lookup.get(name) for name in names)
     # Migration 0015 runs before the translation table exists.
     if include_covers:
-        from .covers import LANGS
+        from .covers import LANGS, usable
 
         keys = dict(pair for target in LANGS for pair in caption_keys(page, target))
         for key, row in CoverTranslation.objects.in_bulk(keys).items():
+            if not usable(page, row.ready):
+                continue
             kind, field = keys[key]
             fields.setdefault(kind, []).append(row.ready.get(field))
     for kind, items in fields.items():
@@ -69,9 +71,11 @@ def entries(page, *, include_covers=False):
 
 @receiver(post_save, sender=CoverTranslation)
 def caption_ready(sender, instance, raw, **kwargs):
-    from .covers import LANGS
+    from .covers import LANGS, usable
 
     if raw or not instance.ready or not instance.page_id or instance.target not in LANGS:
+        return
+    if not usable(instance.page, instance.ready):
         return
     pair = dict(caption_keys(instance.page, instance.target)).get(instance.pk)
     if not pair:

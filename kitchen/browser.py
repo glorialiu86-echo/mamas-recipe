@@ -2476,7 +2476,7 @@ class MobileReading(StaticLiveServerTestCase):
                 language="zh",
                 pride="原话",
                 ingredients=[dict(name="样本", amount="NO_AMOUNT", unit="NO_UNIT")],
-                steps=["测试符号 −12°C", "测试 1/2"],
+                steps=["测试符号 −12°C", "测试 1/2", "测试 ½ kg", "测试 1½ tsp"],
                 cues="未知",
                 conditions="未知",
                 yield_text="NO_YIELD",
@@ -2555,6 +2555,8 @@ class MobileReading(StaticLiveServerTestCase):
                     raw.replace("−12", "12"),
                     raw.replace("°C", "°F"),
                     raw.replace("1/2", "1:2"),
+                    raw.replace("½ kg", "½ g"),
+                    raw.replace("1½ tsp", "1½ tbsp"),
                     raw.replace(payload["ref"], "wrong"),
                 ]:
                     p.fill("#reader-answer", invalid)

@@ -56,7 +56,7 @@ def info(request, page, card=None):
         if not role and doc.get("relation"):
             key = covers.role_key(page, lang)
             cached = CoverTranslation.objects.filter(pk=key).first() if key else None
-            if cached and cached.ready:
+            if cached and covers.usable(page, cached.ready):
                 role = cached.ready["relation"]
                 machine = True
         role = role or raw
@@ -74,13 +74,17 @@ def info(request, page, card=None):
     fallback = False
     title = doc["title"]
     if source != lang:
-        manual = dict(zip(translations.lines(doc), page.translations.get(lang, [])))
+        manual = translations.family_lines(page, lang)
         if title in manual and all(line in manual for line in highlights):
             highlights = [manual[line] for line in highlights]
             title = manual.get(title, title)
         else:
             cached = CoverTranslation.objects.filter(pk=covers.identity(page, lang)).first()
-            if cached and cached.ready and (not highlights or cached.ready.get("highlights")):
+            if (
+                cached
+                and covers.usable(page, cached.ready)
+                and (not highlights or cached.ready.get("highlights"))
+            ):
                 highlights = cached.ready.get("highlights", [])
                 title = cached.ready["title"]
                 translated = True
