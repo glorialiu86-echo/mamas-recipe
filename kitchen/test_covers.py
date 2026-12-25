@@ -2,7 +2,7 @@ import json
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
-from django.test import TestCase, override_settings
+from django.test import TestCase, TransactionTestCase, override_settings
 
 from . import covers, places, translations
 from .models import Book, CoverTranslation, CoverUsage, Family, Page
@@ -192,3 +192,159 @@ class ShortCards(TestCase):
                 )
         self.p.doc["highlights"] = ["对折"]
         self.assertNotEqual(key, covers.identity(self.p, "es"))
+
+    def test_batch_queries_do_not_grow_per_card(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        pages = [self.p]
+        for i in range(17):
+            book = Book.objects.create(public=True, family=self.book.family)
+            pages.append(
+                Page.objects.create(
+                    book=book,
+                    number=1,
+                    approved=True,
+                    doc={**self.p.doc, "title": f"TEST-{i}", "relation": "街角的小姨"},
+                )
+            )
+        ids = ",".join(str(p.pk) for p in pages)
+
+        def poll():
+            with CaptureQueriesContext(connection) as queries:
+                result = self.client.get(
+                    "/cards/translation/", {"ids": ids}, HTTP_ACCEPT_LANGUAGE="es"
+                ).json()
+            return result, len(queries)
+
+        first, cold = poll()
+        pending, waiting = poll()
+        self.assertEqual(first, pending)
+        self.assertEqual(len(first), 18)
+        self.assertTrue(all(v is None for v in first.values()))
+        self.assertEqual(CoverTranslation.objects.count(), 18)
+        self.assertFalse(CoverUsage.objects.exists())
+        CoverTranslation.objects.update(ready={"title": "Test", "pride": "Test!"}, due=None)
+        CoverTranslation.objects.create(
+            pk=covers.role_key(pages[-1], "es"),
+            page=pages[-1],
+            target="es",
+            ready={"relation": "TEST ROLE"},
+        )
+        result, warm = poll()
+        self.assertEqual(sum("relation" in v for v in result.values()), 17)
+        self.assertLessEqual((cold + waiting + warm), 12, (cold, waiting, warm))
+
+    def test_method_update_during_translation_uses_one_call(self):
+        key = covers.identity(self.p, "es")
+        self.ask()
+
+        def respond(data):
+            self.book.pages.create(
+                number=2, approved=True, doc={**self.p.doc, "steps": ["updated"]}
+            )
+            return self.reply
+
+        with patch("kitchen.short_provider.translate", side_effect=respond) as call:
+            self.assertTrue(covers.run_one())
+            self.assertEqual(self.ask(), {})
+            self.assertEqual(self.ask(page=self.book.latest)[key], json.loads(self.reply[0]))
+            self.assertFalse(covers.run_one())
+            call.assert_called_once()
+
+    def test_changed_caption_or_withdrawal_during_translation_discards_reply(self):
+        self.ask()
+
+        def change(data):
+            self.book.pages.create(number=2, approved=True, doc={**self.p.doc, "pride": "新原话！"})
+            return self.reply
+
+        def withdraw(data):
+            self.book.public = False
+            self.book.save()
+            return self.reply
+
+        for callback in (change, withdraw):
+            with patch("kitchen.short_provider.translate", side_effect=callback):
+                self.assertTrue(covers.run_one())
+                self.assertFalse(CoverTranslation.objects.exists())
+                self.ask(page=self.book.latest)
+        self.assertFalse(CoverTranslation.objects.exists())
+
+    def test_same_caption_new_custom_credit_does_not_reuse_old_label(self):
+        self.p.doc["relation"] = "街角的小姨"
+        self.p.save()
+        self.ask()
+
+        def respond(data):
+            self.book.pages.create(
+                number=2, approved=True, doc={**self.p.doc, "relation": "楼下的干妈"}
+            )
+            return json.dumps({**json.loads(self.reply[0]), "relation": "Old role"}), 90, 30
+
+        with patch("kitchen.short_provider.translate", side_effect=respond):
+            self.assertTrue(covers.run_one())
+        self.assertFalse(CoverTranslation.objects.filter(pk=covers.role_key(self.p, "es")).exists())
+        self.ask(page=self.book.latest)
+        with patch(
+            "kitchen.short_provider.translate", return_value=('{"relation":"New role"}', 60, 20)
+        ) as call:
+            self.assertTrue(covers.run_one())
+            call.assert_called_once_with(dict(source="zh", target="es", relation="楼下的干妈"))
+        data = list(self.ask(page=self.book.latest).values())[0]
+        self.assertEqual(data["relation"], "New role")
+        self.assertEqual(data["title"], "jiaozi")
+
+
+@override_settings(COVER_QUEUE=True, COVER_DAILY_FEN=1, COVER_RPM=2)
+class ConcurrentCards(TransactionTestCase):
+    def test_shared_cold_card(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from threading import Barrier
+
+        from django.db import connections
+        from django.test import Client
+
+        family = Family.objects.create(manager=User.objects.create_user("batch"), name="TEST")
+        page = Book.objects.create(family=family, public=True).pages.create(
+            number=1,
+            approved=True,
+            doc=dict(
+                title="TEST",
+                pride="TEST!",
+                language="zh",
+                country="CN",
+                region="浙江",
+                relation="街角的小姨",
+                ingredients=[],
+                steps=[],
+            ),
+        )
+        barrier = Barrier(8, timeout=5)
+
+        def read(_):
+            try:
+                client = Client()
+                barrier.wait()
+                return client.get(
+                    "/cards/translation/", {"ids": page.pk}, HTTP_ACCEPT_LANGUAGE="es"
+                ).json()
+            finally:
+                connections.close_all()
+
+        reply = json.dumps(dict(title="Test", pride="¡Test!", relation="Test role"))
+        with patch("kitchen.short_provider.translate", return_value=(reply, 50, 20)) as provider:
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                answers = list(pool.map(read, range(8)))
+                self.assertEqual(CoverTranslation.objects.count(), 1)
+                self.assertEqual(
+                    answers, [{covers.identity(page, "es") + covers.role_key(page, "es"): None}] * 8
+                )
+                provider.assert_not_called()
+                self.assertTrue(covers.run_one())
+                cached = list(pool.map(read, range(8)))
+            self.assertFalse(covers.run_one())
+            self.assertEqual(CoverUsage.objects.count(), 1)
+            provider.assert_called_once()
+            for answer in cached:
+                self.assertEqual(list(answer.values()), [json.loads(reply)])

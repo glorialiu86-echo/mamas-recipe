@@ -1504,6 +1504,97 @@ class MobileReading(StaticLiveServerTestCase):
                     expect(letter.locator("summary").first).to_be_visible(timeout=2000)
                 browser.close()
 
+    def test_first_visit_recovers_without_duplicate_translation(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from unittest.mock import patch
+
+        from django.contrib.auth.models import User
+        from django.db import connections
+
+        from . import covers
+        from .models import CoverUsage, Family
+
+        family = Family.objects.create(
+            name="TEST FAMILY", manager=User.objects.create_user("cover-test")
+        )
+        book = Book.objects.create(public=True, family=family)
+        page = book.pages.create(
+            number=1,
+            approved=True,
+            doc=dict(
+                title="测试",
+                cook="测试署名",
+                relation="街角的小姨",
+                pride="测试原话！",
+                country="CN",
+                region="浙江",
+                language="zh",
+                ingredients=[],
+                steps=["PRIVATE_METHOD"],
+            ),
+        )
+        book.memories.create(kind="story", text="PRIVATE_MEMORY")
+
+        def work():
+            try:
+                return covers.run_one()
+            finally:
+                connections.close_all()
+
+        with (
+            self.settings(COVER_QUEUE=True, COVER_DAILY_FEN=1, COVER_RPM=2),
+            sync_playwright() as pw,
+            ThreadPoolExecutor(max_workers=1) as pool,
+        ):
+            for engine, locale in [(pw.chromium, "es"), (pw.webkit, "fr")]:
+                with self.subTest(locale=locale), engine.launch() as browser:
+                    options = dict(
+                        locale=locale,
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport=dict(width=320, height=760),
+                    )
+                    first = browser.new_page(**options)
+                    second = browser.new_page(**options)
+                    endpoint = "**/cards/translation/?*"
+                    first.route(endpoint, lambda route: route.abort(), times=1)
+                    first.goto(self.live_server_url + "/")
+                    expect(first.locator(".pride")).to_have_text("测试原话！")
+                    with second.expect_response(endpoint, timeout=3000):
+                        second.goto(self.live_server_url + family.get_absolute_url())
+                    result = dict(
+                        title=locale + " TEST", pride=locale + " TEST!", relation=locale + " ROLE"
+                    )
+                    with patch(
+                        "kitchen.short_provider.translate",
+                        return_value=(json.dumps(result), 90, 30),
+                    ) as provider:
+                        self.assertTrue(pool.submit(work).result(timeout=5))
+                        for p in [first, second]:
+                            expect(p.locator(".pride .reading")).to_have_text(
+                                result["pride"], timeout=4000
+                            )
+                            expect(p.locator(".card-title .reading")).to_have_text(result["title"])
+                            expect(p.locator(".card-role .reading")).to_have_text(
+                                result["relation"]
+                            )
+                            expect(p.locator(".device-label")).to_be_visible()
+                            p.tap("#shelf-switch")
+                            expect(p.locator(".pride .source")).to_have_text("测试原话！")
+                            expect(p.locator(".device-label")).to_be_hidden()
+                            p.tap("#shelf-switch")
+                            expect(p.locator(".pride .reading")).to_be_visible()
+                        first.reload()
+                        expect(first.locator(".pride .reading")).to_have_text(result["pride"])
+                        expect(first.locator("[data-cover-key]")).to_have_count(0)
+                        self.assertFalse(pool.submit(work).result(timeout=5))
+                        provider.assert_called_once()
+                        self.assertNotIn("PRIVATE", str(provider.call_args))
+                        self.assertEqual(
+                            provider.call_args.args[0]["relation"], page.doc["relation"]
+                        )
+        self.assertEqual(CoverUsage.objects.filter(status="ok").count(), 2)
+
     def test_personal_translation(self):
         from django.contrib.auth.models import User
 

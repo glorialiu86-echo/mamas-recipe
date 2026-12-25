@@ -117,23 +117,26 @@ def updates(r):
     pages = catalog.current_pages(
         Page.objects.select_related("book").filter(pk__in=ids.split(","))
     ).exclude(book__family_id__in=community.ignored(me(r)))
-    result = {}
-    now = timezone.now()
+    pairs = {}
     for p in pages:
         translations.prepare(p, r)
-        main, role = keys(p)
-        if not (main or role):
-            continue
-        # Queue the caption first. The worker includes an uncached nickname in that call.
+        pairs.setdefault(keys(p), p)
+    cached = CoverTranslation.objects.in_bulk({key for pair in pairs for key in pair if key})
+    queued = {}
+    result = {}
+    now = timezone.now()
+    for (main, role), p in pairs.items():
+        # An uncached caption already includes the role. Don't schedule a
+        # separate role job while the caption is being translated.
         output = {}
         for key in (main, role):
             if not key:
                 continue
-            row = CoverTranslation.objects.filter(pk=key).first()
+            row = cached.get(key)
             if not row and settings.COVER_QUEUE:
-                row, _ = CoverTranslation.objects.get_or_create(
-                    pk=key, defaults=dict(page=p, target=target, due=now)
-                )
+                queued.setdefault(key, CoverTranslation(pk=key, page=p, target=target, due=now))
+                output = None
+                break
             if row and row.ready:
                 output.update(row.ready)
             elif row and row.due and row.due <= now + timedelta(minutes=2):
@@ -141,6 +144,10 @@ def updates(r):
                 break
         if output is None or output:
             result[main + role] = output
+    if queued:
+        # Another reader or the worker can win between lookup and insert.
+        # Never overwrite its result or its reservation. The next poll reads it.
+        CoverTranslation.objects.bulk_create(queued.values(), ignore_conflicts=True)
     return JsonResponse(result)
 
 
@@ -174,7 +181,10 @@ def validated(raw, source):
 
 
 def public(row):
-    p = catalog.current_pages(Page.objects.select_related("book").filter(pk=row.page_id)).first()
+    # The family may publish a new method while a caption is pending. Only
+    # accept the current public version of this book with the same input key.
+    book = Page.objects.filter(pk=row.page_id).values("book_id")
+    p = catalog.current_pages(Page.objects.select_related("book").filter(book_id__in=book)).first()
     if (
         p
         and row.target in LANGS
@@ -248,9 +258,11 @@ def run_one():
         use.save()
         current = CoverTranslation.objects.filter(pk=row.pk, due=row.due).first()
         if current:
-            if not public(current):
+            page = public(current)
+            if not page:
                 current.delete()
             else:
+                current.page = page
                 if use.status == "ok":
                     if "relation" in output and role != current.pk:
                         text = output.pop("relation")
