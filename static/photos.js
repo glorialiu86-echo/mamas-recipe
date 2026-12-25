@@ -128,6 +128,28 @@
     const reset=()=>{receipts=[];};
     input.addEventListener("change",reset);
     form.addEventListener("reset",reset);
+    const clear=document.createElement("button");
+    clear.type="button";
+    clear.className="plain clear-selection";
+    clear.textContent=input.dataset.clear;
+    const slot=document.createElement("span");
+    slot.append(clear);
+    (input.closest("label") || input).after(slot);
+    const syncChoice=()=>{clear.hidden=!input.files.length;};
+    input.addEventListener("change",()=>{
+      syncChoice();
+      if (status.dataset.photo) {
+        status.replaceChildren();
+        delete status.dataset.photo;
+      }
+    });
+    syncChoice();
+    clear.onclick=()=>{
+      if (input.disabled) return;
+      input.value="";
+      input.dispatchEvent(new Event("change",{bubbles:true}));
+      input.focus();
+    };
     const preview=form.id==="save" && form.elements.preview;
     if (preview) form.lastElementChild.before(status);
     else input.after(status);
@@ -221,6 +243,7 @@
       const files=Array.from(input.files);
       if (!files.length && !preview) return;
       event.preventDefault();
+      status.dataset.photo="1";
       if (files.length && !form.elements.permission.checked) {
         status.textContent=message("请先确认照片授权。","Confirm photo permission first.");
         form.elements.permission.focus();
@@ -236,7 +259,7 @@
       const warm=!!form.elements.warm?.checked;
       try {
         const keys=[];
-        input.disabled=true;
+        input.disabled=clear.disabled=true;
         for (const file of files) {
           status.textContent=message("正在压缩并保存照片","Preparing photos")+" "+(keys.length+1)+"/"+files.length;
           keys.push(await send(form,file,warm,receipts,keys.length));
@@ -247,6 +270,7 @@
           hidden.type="hidden";hidden.name="photo_key";hidden.value=key;
           form.append(hidden);
         }
+        delete status.dataset.photo;
         if (preview) return await saveDraft();
         prepared=true;
         form.requestSubmit(event.submitter || undefined);
@@ -255,7 +279,7 @@
         status.textContent=error instanceof TypeError || error instanceof DOMException || error instanceof SyntaxError ? retry : error.message || retry;
       } finally {
         form.querySelectorAll('input[name=photo_key]').forEach(el=>el.remove());
-        input.disabled=prepared=busy=false;
+        input.disabled=clear.disabled=prepared=busy=false;
         if (preview) form.dispatchEvent(new Event("cover-release"));
       }
     });

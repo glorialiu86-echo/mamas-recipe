@@ -509,16 +509,18 @@ for (const input of document.querySelectorAll('input[type=file][name=image]')) {
   input.after(tip,preview);
   input.onchange = () => {
     if (preview.src) URL.revokeObjectURL(preview.src);
+    preview.removeAttribute("src");
     preview.hidden = true;
     tip.textContent = "";
     const file = input.files[0];
     if (!file) return;
     function reject() {
       input.value = "";
+      input.dispatchEvent(new Event("change",{bubbles:true}));
       tip.textContent = input.dataset.invalid;
     }
     if (file.size > 10000000) return reject();
-    preview.onerror = reject;
+    preview.onerror = () => { if (input.files.length) reject(); };
     preview.onload = () => {
       if (preview.naturalWidth*preview.naturalHeight>24000000) return reject();
       preview.hidden = false;
@@ -561,6 +563,7 @@ if (photos) photos.onchange = () => {
   const files = Array.from(photos.files);
   if (files.length > 10 || files.reduce((n,f)=>n+f.size,0)>10000000) {
     photos.value = "";
+    photos.dispatchEvent(new Event("change",{bubbles:true}));
     grid.textContent = local("请分批选择，每次最多 10 张，合计 10 MB。","Choose up to 10 photos and 10 MB per batch.");
     return;
   }
