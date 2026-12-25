@@ -320,7 +320,57 @@ if (publicLetters.length) {
     publicLetters.forEach(letter=>observer.observe(letter));
   } else publicLetters.forEach(prepare);
 }
-document.querySelector(".locale")?.addEventListener("change",event=>event.target.form.requestSubmit());
+// Reloading a POST preview loses its body. Leave edited forms and file
+// inputs in the live document, including uploads awaiting confirmation.
+const localePicker=document.querySelector(".locale");
+if (localePicker) {
+  const form=localePicker.form, status=byId("language-status");
+  let keepPage=form.hasAttribute("data-preview"), previous=localePicker.value;
+  const markEdit=event=>{
+    const field=event.target;
+    if (field.form?.method==="post" && field.form!==form && !field.readOnly) keepPage=true;
+  };
+  document.addEventListener("input",markEdit);
+  document.addEventListener("change",markEdit);
+  localePicker.onchange=()=>form.requestSubmit();
+  form.addEventListener("submit",async event=>{
+    // A paste or file selection can precede this deferred script.
+    const earlyEdit=field=>field.form?.method==="post" && !field.readOnly &&
+      (field.type==="file" ? field.files.length : field.value!==field.defaultValue);
+    if (!keepPage && !Array.from(document.querySelectorAll(
+      'textarea,input[type="file"],input[type="text"],input:not([type])'
+    )).some(earlyEdit)) return;
+    event.preventDefault();
+    if (localePicker.disabled) return;
+    const option=localePicker.selectedOptions[0];
+    localePicker.disabled=true;
+    let timer;
+    try {
+      const controller=new AbortController();
+      timer=setTimeout(()=>controller.abort(),10000);
+      // Omit next and request a 204 from Django's language view.
+      const body=new URLSearchParams({
+        language:option.value, csrfmiddlewaretoken:form.elements.csrfmiddlewaretoken.value
+      });
+      const response=await fetch(form.action,{
+        method:"POST",body,headers:{Accept:"application/json"},credentials:"same-origin",
+        signal:controller.signal,redirect:"error"
+      });
+      if (response.status!==204) throw Error();
+      previous=option.value;
+      status.lang=previous;
+      status.textContent=option.dataset.next;
+    } catch {
+      localePicker.value=previous;
+      status.lang=document.documentElement.lang;
+      status.textContent=form.dataset.failed;
+    } finally {
+      clearTimeout(timer);
+      status.hidden=false;
+      localePicker.disabled=false;
+    }
+  });
+}
 
 // The plain text area remains the portable no-script editor.
 function ingredientRows(field) {

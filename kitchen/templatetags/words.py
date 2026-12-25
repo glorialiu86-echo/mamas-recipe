@@ -2,7 +2,7 @@ from django import template
 from django.utils.translation import get_language, get_language_info
 
 from kitchen import places
-from kitchen.locales import READING, SAVE_MESSAGES
+from kitchen.locales import LANGUAGE_NEXT, READING, SAVE_MESSAGES
 
 register = template.Library()
 
@@ -14,6 +14,11 @@ def say(zh, en):
         if (get_language() or "").startswith("zh")
         else READING.get(en, {}).get(get_language(), en)
     )
+
+
+@register.simple_tag
+def next_language(code):
+    return LANGUAGE_NEXT[code]
 
 
 @register.simple_tag
