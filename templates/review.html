@@ -9,6 +9,7 @@
 <h3>{{ doc.cook }}　{{ doc.country|country }} {{ doc.region }} {{ doc.city }}　{{ doc.language|language_name }}</h3>
 {% if parent or branch %}{% include "adapted.html" %}{% endif %}
 {% if branch %}<p>{% say "核对两家做法。保留自家署名和来处，只存私稿。" "Compare both methods. Keep your family credit and origin. Save privately." %}</p>{% endif %}
+{% if guest %}<small>{{ doc.relation }} {{ doc.festivals|join:" · " }}</small>{% endif %}
 {% if entries %}<details><summary>{% say "另存到私人相册" "Save separately in the private album" %} · {{ entries|length }}</summary>{% for entry in entries %}<p>{{ entry.text|linebreaksbr }}</p>{% endfor %}</details>{% endif %}
 {% if prev and not branch %}<p class="notice">{% say "这份文档会成为完整的新版本。旧版没写进来的内容不会自动补上。" "This is a complete replacement. Missing details are not carried over." %} <a href="{{ prev.get_absolute_url }}" target="_blank">{% say "对照上一版" "Compare previous" %} ↗</a></p>{% endif %}
 {% if changes %}<section class="revision">
@@ -31,6 +32,10 @@
 <input type="hidden" name="preview" value="{{ token }}">
 {{ form.non_field_errors }}
 <p class="pridefield">{{ form.pride.errors }}{{ form.pride.label_tag }}<span>{% say "不讲文采，怎么夸都行。今天可以先空着，公开前再亲手写。" "This line is yours. What’s the first thing you’d tell a friend?" %}</span>{{ form.pride }}</p>
+<details class="optional-place" {% if form.festivals.value or form.relation.value or form.festivals.errors or form.relation.errors %}open{% endif %}><summary>{% say "节日与亲属关系 · 可选" "Festivals and relationship · optional" %}</summary>
+<p>{{ form.festivals.errors }}{{ form.festivals.label_tag }}{{ form.festivals }}</p>
+<p>{{ form.relation.errors }}{{ form.relation.label_tag }}{{ form.relation }}</p>
+<small>{% say "随配方公开，方便别家找到。" "These tags will be searchable when you publish." %}</small></details>
 <p>{{ form.image.errors }}{{ form.image.label_tag }}{{ form.image }}</p>
 <div id="cover-options" hidden>
   <div class="moment" id="cover-preview"><img alt=""><blockquote dir="auto" class="pride"></blockquote></div>

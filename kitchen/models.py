@@ -216,3 +216,15 @@ class Tribute(models.Model):
             and item.revision == self.revision
         ):
             return item
+
+
+class SearchTag(models.Model):
+    """One normalized public value per field and revision, independent of private data."""
+
+    page = models.ForeignKey(Page, on_delete=models.CASCADE, related_name="search_tags")
+    kind = models.CharField(max_length=12)
+    value = models.TextField()
+    tokens = models.TextField()
+
+    class Meta:
+        indexes = [models.Index(fields=["kind", "value", "page"], name="catalog_value")]

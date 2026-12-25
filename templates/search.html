@@ -1,0 +1,42 @@
+{% extends "base.html" %}{% load words %}
+{% block title %}{% say "探索" "Explore" %} · Mama’s Recipe{% endblock %}
+{% block main %}
+<section class="explore">
+<h1 class="sr-only">{% say "探索" "Explore" %}</h1>
+<form action="/search/" method="get" role="search" id="explore">
+<div class="find-bar">
+<label><span class="sr-only">{% say "搜索" "Search" %}</span><input name="q" type="search" maxlength="100" value="{{ filters.q }}" placeholder="{% say '菜名、食材、家庭…' 'Dish, ingredient, family…' %}" dir="auto" enterkeyhint="search"></label>
+<button aria-label="{% say '搜索' 'Search' %}" title="{% say '搜索' 'Search' %}">{% include "icon.html" with name="search" only %}</button>
+</div>
+<details class="refine" {% if advanced %}open{% endif %}>
+<summary>{% include "icon.html" with name="filter" only %} {% say "筛选" "Filters" %}</summary>
+<div class="filters">
+<label>{% say "菜名" "Dish" %}<input name="title" maxlength="100" value="{{ filters.title }}" dir="auto"></label>
+<label>{% say "食材" "Ingredients" %}<input name="ingredient" maxlength="100" value="{{ filters.ingredient }}" dir="auto"></label>
+<label>{% say "节日" "Festival" %}<input name="festival" maxlength="100" value="{{ filters.festival }}" dir="auto"></label>
+<label>{% say "亲属关系" "Relationship" %}<input name="relation" maxlength="100" value="{{ filters.relation }}" dir="auto"></label>
+<label>{% say "国家或地区" "Country or territory" %}<input name="country" maxlength="100" value="{{ filters.country }}" dir="auto"></label>
+<label>{% say "省或州" "Region" %}<input name="region" maxlength="100" value="{{ filters.region }}" dir="auto"></label>
+<label>{% say "家庭" "Family" %}<input name="family" maxlength="100" value="{{ filters.family }}" dir="auto"></label>
+<label>{% say "大厨" "Cook" %}<input name="cook" maxlength="100" value="{{ filters.cook }}" dir="auto"></label>
+</div>
+<button>{% say "搜索" "Search" %} →</button>
+</details>
+<button class="dice" name="random" value="1" aria-label="{% say '随机发现' 'Surprise me' %}" title="{% say '随机发现' 'Surprise me' %}">{% include "icon.html" with name="dice" only %} <span>{% say "随机发现" "Surprise me" %}</span></button>
+{% if query %}<a class="reset-search" href="/search/" aria-label="{% say '清空' 'Clear' %}" title="{% say '清空' 'Clear' %}">{% include "icon.html" with name="clear" only %}</a>{% endif %}
+</form>
+{% if fuzzy %}<small role="status">{% say "找到了相近的写法" "Showing close matches" %}</small>{% endif %}
+</section>
+{% include "shelf_switch.html" %}
+<div class="snapshots">
+{% for p in cards %}{% include "pride.html" %}
+{% empty %}<div class="empty"><span class="youjiang read" aria-hidden="true"></span>
+<h2>{% say "没找到，换个词试试？" "No matches. Try another word?" %}</h2>
+{% if query %}<a href="/search/?random=1">{% say "随机发现" "Surprise me" %} →</a>{% else %}<a href="/start/">{% say "开始采访" "Start interviewing" %} →</a>{% endif %}</div>{% endfor %}
+</div>
+{% if cards.has_other_pages %}<div class="row turnpage">
+{% if cards.has_previous %}<a href="?{{ query }}&amp;page={{ cards.previous_page_number }}">← {% say "上一页" "Previous" %}</a>{% endif %}
+{{ cards.number }} / {{ cards.paginator.num_pages }}
+{% if cards.has_next %}<a href="?{{ query }}&amp;page={{ cards.next_page_number }}">{% say "下一页" "Next" %} →</a>{% endif %}
+</div>{% endif %}
+{% endblock %}

@@ -44,12 +44,6 @@
 {% endif %}
 </section>
 {% if user.is_authenticated %}
-<details><summary>{% say "已经有自己的 API Key？直接整理笔记" "Use your own API key" %}</summary>
-<p>{% say "仅向指定服务商发送采访笔记和指令，可能收费。请先移除隐私信息。" "Only notes and instructions are sent to the chosen provider. Charges may apply. Remove personal details." %}</p>
-<label>HTTPS<input id="endpoint" type="url" placeholder="https://…/v1/chat/completions"></label>
-<label>Model<input id="model"></label><label>API key<input id="key" type="password" autocomplete="off"></label>
-<label>{% say "采访笔记" "Interview notes" %}<textarea id="notes" rows="4"></textarea></label>
-<button type="button" id="organize">{% say "确认并整理到上方" "Confirm and fill reply above" %}</button><p id="status" role="status"></p></details>
 <a href="?manual=1">{% say "需要自己动笔？手动编辑" "Prefer to edit by hand?" %}</a>
 {% endif %}
 <details><summary>{% say "开放工具与格式" "Open tools and formats" %}</summary><a href="{% static 'SKILL.md' %}" download>SKILL.md</a>　<a href="/schema.json">mama/1</a></details>

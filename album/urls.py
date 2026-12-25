@@ -5,7 +5,7 @@ from django.urls import path
 from django.views.generic import TemplateView
 from django.views.i18n import set_language
 
-from kitchen import community, mail, media, memories, protocol, tribute
+from kitchen import community, mail, media, memories, protocol, search, tribute
 from kitchen import views as k
 
 item = "r/<int:pk>/v/<int:v>/"
@@ -19,6 +19,7 @@ urlpatterns = [
     path("photos/upload/", media.upload),
     path("admin/", admin.site.urls),
     path("", k.shelf, name="home"),
+    path("search/", search.explore, name="search"),
     path("language/", set_language),
     path("signup/", k.signup),
     path("login/", auth.LoginView.as_view(template_name="form.html")),

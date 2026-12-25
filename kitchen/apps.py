@@ -8,6 +8,8 @@ class KitchenConfig(AppConfig):
     name = "kitchen"
 
     def ready(self):
+        from . import catalog  # noqa: F401
+
         connection_created.connect(limit_database)
 
 

@@ -57,6 +57,15 @@ schema = {
     ),
 }
 
+# Optional extension. Keep old documents valid without adding blank tags.
+doc["festivals"] = {
+    "type": "array",
+    "items": {**string(50, 1), "pattern": r"^[^,，;；、\r\n]+$"},
+    "maxItems": 8,
+    "uniqueItems": True,
+}
+doc["relation"] = string(50, 1)
+
 memory_kinds = ("first", "why", "story", "interview")
 memory_schema = {
     "type": "array",

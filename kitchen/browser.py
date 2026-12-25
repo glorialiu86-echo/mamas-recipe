@@ -89,37 +89,11 @@ class TwoKitchens(StaticLiveServerTestCase):
                 pride="DO NOT AUTOFILL",
             ),
         }
-        requests = []
-
-        def provider(route):
-            requests.append(route.request)
-            route.fulfill(
-                json={"choices": [{"message": {"content": json.dumps(fake)}}]},
-                headers={"Access-Control-Allow-Origin": "*"},
-            )
-
-        a.route("https://provider.invalid/**", provider)
+        expect(a.locator("#key, #endpoint, #model, #organize")).to_have_count(0)
         a.on("dialog", lambda d: d.accept())
-        a.locator("details:has(#key)").evaluate("(el)=>el.open=true")
-        outbound = []
-        a.on("request", lambda r: outbound.append(r))
-        for name, value in dict(
-            endpoint="https://provider.invalid/v1/chat/completions",
-            key="test-only-BYOK",
-            model="stub",
-            notes="test-only-notes",
-        ).items():
-            a.fill("#" + name, value)
-        a.click("#organize")
-        expect(a.locator("#raw")).not_to_have_value("")
-        self.assertEqual(requests[-1].headers.get("authorization"), "Bearer test-only-BYOK")
-        self.assertEqual(a.input_value("#key"), "")
+        a.fill("#raw", json.dumps(fake))
         a.click("button[name=import]")
         expect(a.locator("#id_pride")).to_have_value("")
-        for req in outbound:
-            if req.url.startswith(base):
-                self.assertNotIn(b"test-only-BYOK", req.post_data_buffer or b"")
-                self.assertNotIn(b"test-only-notes", req.post_data_buffer or b"")
         pride = "这句话是我自己写下来的。"
         expect(a.locator("#id_pride")).not_to_have_attribute("required", "")
         a.fill("#id_pride", pride)
@@ -248,7 +222,18 @@ class TwoKitchens(StaticLiveServerTestCase):
         expect(b.locator("textarea[name=body]")).to_have_count(0)
         a.goto(url + "languages/")
         rows = json.loads(a.locator("#lines").text_content())
-        a.fill("#raw", json.dumps({"it": ["IT " + s for s in rows]}))
+        expect(a.locator("#key, #endpoint, #model, #organize")).to_have_count(0)
+        english = a.locator(".target-picker input[value=en]")
+        expect(english).to_be_checked()
+        expect(english).to_be_disabled()
+        self.assertIn("into en.", a.input_value("#notes"))
+        a.check(".target-picker input[value=it]")
+        self.assertIn("into en, it.", a.input_value("#notes"))
+        reply = json.dumps({k: [k.upper() + " " + s for s in rows] for k in ("it", "en")})
+        a.set_input_files(
+            "#reply-file", {"name": "reply.txt", "mimeType": "text/plain", "buffer": reply.encode()}
+        )
+        expect(a.locator("#review")).to_contain_text("IT " + pride)
         a.check("input[name=reviewed]")
         a.locator("form:has(#raw) button").click()
         expect(a).to_have_url(url)
@@ -841,7 +826,7 @@ class MobileReading(StaticLiveServerTestCase):
                     "Object.defineProperty(window, 'Translator', {value:undefined});Object.defineProperty(navigator,'clipboard',{value:undefined})"
                 )
                 p.goto(url + "languages/")
-                expect(p.locator(".target-picker input[value=en]")).to_have_count(0)
+                expect(p.locator(".target-picker input[value=en][data-original]")).to_be_checked()
                 p.check(".target-picker input[value=zh]")
                 p.click("#copy-prompt")
                 expect(p.locator("#notes")).to_be_visible()
@@ -1419,3 +1404,69 @@ class MobileAdaptation(StaticLiveServerTestCase):
             self.assertEqual(draft.parent, page)
             self.assertEqual(draft.latest.doc["pride"], "测试亲笔")
             self.assertEqual(draft.proposal, draft.latest)
+
+
+class MobileSearch(StaticLiveServerTestCase):
+    def test_search_filters_and_discovery(self):
+        from django.contrib.auth.models import User
+
+        from .models import Family
+
+        family = Family.objects.create(name="测试家庭", manager=User.objects.create_user("search"))
+        book = Book.objects.create(family=family, public=True)
+        doc = dict(
+            title="测试饺子",
+            cook="小梅",
+            country="CN",
+            region="四川",
+            language="zh",
+            pride="手写测试",
+            ingredients=[dict(name="番茄", amount="", unit="")],
+            steps=["测试"],
+            cues="未知",
+            conditions="未知",
+            festivals=["春节"],
+            relation="妈妈",
+        )
+        page = Page.objects.create(book=book, number=1, approved=True, doc=doc)
+        for i in range(19):
+            Page.objects.create(
+                book=Book.objects.create(family=family, public=True),
+                number=1,
+                approved=True,
+                doc={**doc, "title": f"TEST {i}", "region": "广东", "festivals": []},
+            )
+        with sync_playwright() as pw:
+            for engine, lang in [(pw.chromium, "zh-CN"), (pw.webkit, "es-MX")]:
+                browser = engine.launch()
+                p = browser.new_page(
+                    viewport={"width": 360, "height": 760},
+                    locale=lang,
+                    is_mobile=True,
+                    has_touch=True,
+                )
+                p.set_default_timeout(4500)
+                p.goto(self.live_server_url + "/")
+                p.click(".find-link")
+                p.fill("input[name=q]", "tomatto")
+                p.press("input[name=q]", "Enter")
+                expect(p.locator(".snapshot")).to_have_count(18)
+                expect(p.locator(".explore small")).to_be_visible()
+                p.click(".turnpage a")
+                expect(p.locator(".snapshot")).to_have_count(2)
+                expect(p.locator("input[name=q]")).to_have_value("tomatto")
+                p.click(".refine summary")
+                for key, word in dict(
+                    relation="madre", festival="lunar new year", region="sichuan", country="China"
+                ).items():
+                    p.fill(f"input[name={key}]", word)
+                p.click(".refine button")
+                expect(p.locator(".snapshot")).to_have_count(1)
+                self.assertGreater(p.locator("input[name=title]").bounding_box()["width"], 140)
+                self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                p.click(".dice")
+                expect(p).to_have_url(self.live_server_url + page.get_absolute_url())
+                p.click(".tag-links a[href*=festival]")
+                expect(p.locator(".snapshot")).to_have_count(1)
+                expect(p.locator("input[name=festival]")).to_have_value("春节")
+                browser.close()

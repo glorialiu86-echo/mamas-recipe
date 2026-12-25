@@ -1,0 +1,209 @@
+import json
+
+from django.contrib.auth.models import User
+from django.core.management import call_command
+from django.test import TestCase
+
+from . import community, translations
+from .models import Book, Family, Memory, Page, SearchTag
+
+
+class Search(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user("private-user")
+        cls.family = Family.objects.create(manager=cls.user, name="小满家")
+        cls.it = Family.objects.create(
+            manager=User.objects.create_user("it"), name="Famiglia Bianchi"
+        )
+        cls.base = dict(
+            title="手工饺子",
+            cook="小梅",
+            country="CN",
+            region="四川省",
+            city="成都",
+            language="zh",
+            festivals=["春节"],
+            relation="妈妈",
+            ingredients=[dict(name=s, amount="", unit="") for s in ("西红柿", "鸡蛋")],
+            pride="NOTSEARCHABLE",
+            steps=["私房测试步骤"],
+            cues="未知",
+            conditions="未知",
+            story="",
+            no_region=False,
+        )
+        cls.cn = cls.make(cls.family)
+        cls.pasta = cls.make(
+            cls.it,
+            title="Lasagne al forno",
+            cook="Nonna Rosa",
+            country="IT",
+            region="Toscana",
+            festivals=["Natale"],
+            relation="",
+            language="it",
+            ingredients=[
+                dict(name="pomodori", amount="", unit=""),
+                dict(name="zucchine", amount="", unit=""),
+            ],
+        )
+        cls.mx = cls.make(
+            cls.it,
+            title="Tamal de maíz",
+            country="MX",
+            region="Oaxaca",
+            language="es",
+            festivals=["Día de Muertos"],
+            ingredients=[dict(name="maíz", amount="", unit="")],
+            cook="María",
+            relation="abuela",
+        )
+
+    @classmethod
+    def make(cls, family, **changes):
+        return Page.objects.create(
+            book=Book.objects.create(public=True, family=family),
+            number=1,
+            approved=True,
+            doc={**cls.base, **changes},
+        )
+
+    def found(self, **kwargs):
+        response = self.client.get("/search/", kwargs)
+        self.assertEqual(response.status_code, 200)
+        return {p.pk for p in response.context["cards"]}
+
+    def test_combined(self):
+        for query in [
+            dict(q="春节 饺子 番茄"),
+            dict(q="春节番茄鸡蛋"),
+            dict(q="mom Szechuan tomato egg"),
+            dict(
+                q="小满",
+                title="饺",
+                ingredient="tomato, huevOS",
+                festival="lunar new year",
+                relation="Mamá",
+                region="sichuan",
+                country="中国",
+                cook="梅",
+            ),
+            dict(ingredient="西紅柿、雞蛋", relation="お母さん"),
+            dict(ingredient="トマト 卵", country="China"),
+            dict(q="dumplings", family="满"),
+            dict(ingredient="토마토 계란", region="四川"),
+            dict(title="dumplngs"),
+            dict(ingredient="西红市", country="CN"),
+        ]:
+            with self.subTest(query=query):
+                self.assertEqual(self.found(**query), {self.cn.pk})
+        for query in [
+            dict(q="lasagna"),
+            dict(q="lasanga"),
+            dict(title="千层面"),
+            dict(q="lasaña nonna"),
+            dict(festival="Noel", relation="奶奶", country="意大利", region="Tuscany"),
+            dict(family="Bianci", cook="rosa"),
+            dict(title="forn", ingredient="tomatto"),
+        ]:
+            with self.subTest(query=query):
+                self.assertEqual(self.found(**query), {self.pasta.pk})
+        for query in [
+            dict(q="maiz"),
+            dict(country="México", ingredient="とうもろこし"),
+            dict(cook="maria", festival="亡灵节"),
+            dict(q="día de muertos 玉米"),
+        ]:
+            with self.subTest(query=query):
+                self.assertEqual(self.found(**query), {self.mx.pk})
+        self.assertEqual(self.found(ingredient="西红市"), {self.cn.pk, self.pasta.pk})
+        self.assertEqual(self.found(ingredient="tomato"), {self.cn.pk, self.pasta.pk})
+        self.assertEqual(self.found(festival="春节", country="IT"), set())
+        self.assertEqual(self.found(ingredient="饺子"), set())
+        self.assertEqual(self.found(q="NOTSEARCHABLE"), set())
+
+    def test_translation_visibility_and_latest_revision(self):
+        p = self.cn
+        Memory.objects.create(book=p.book, kind="story", text="PRIVATEALBUM")
+        p.translations = {
+            "en": [
+                {
+                    "手工饺子": "Signature parcels",
+                    "西红柿": "heirloom fruit",
+                    "妈妈": "whisper",
+                }.get(line, "EN " + line)
+                for line in translations.lines(p.doc)
+            ]
+        }
+        p.save(update_fields=["translations"])
+        self.assertEqual(self.found(title="signature", ingredient="heirloom"), {p.pk})
+        self.assertEqual(self.found(ingredient="parcels"), set())
+        self.assertEqual(self.found(q="PRIVATEALBUM"), set())
+        p.translations = {}
+        p.save(update_fields=["translations"])
+        self.assertFalse(self.found(q="heirloom"))
+        newer = Page.objects.create(
+            book=p.book, number=2, doc={**p.doc, "title": "FUTURE", "festivals": []}
+        )
+        self.assertFalse(self.found(title="future"))
+        self.assertEqual(self.found(festival="春节"), {p.pk})
+        newer.approved = True
+        newer.save(update_fields=["approved"])
+        self.assertFalse(self.found(festival="春节"))
+        self.assertEqual(self.found(title="future"), {newer.pk})
+        community.take_down(newer)
+        self.assertEqual(self.found(title="饺子"), {p.pk})
+        self.assertFalse(self.found(title="future"))
+        Book.objects.filter(pk=p.book_id).update(hidden=True)
+        self.assertFalse(self.found(title="饺子"))
+        call_command("rebuild_search")
+        self.assertFalse(SearchTag.objects.filter(page__book=p.book).exists())
+
+    def test_block_and_random(self):
+        self.client.force_login(self.user)
+        self.family.blocked.add(self.it)
+        for i in range(3):
+            self.assertEqual(
+                self.client.get("/search/", {"random": 1}).url, self.cn.get_absolute_url()
+            )
+        self.assertFalse(self.found(country="MX"))
+        self.client.logout()
+        self.assertEqual(
+            self.client.get("/search/", {"random": 1, "country": "MX"}).url,
+            self.mx.get_absolute_url(),
+        )
+        self.assertEqual(
+            self.client.get("/search/", {"random": 1, "q": "noresults"}).status_code, 200
+        )
+        self.assertEqual(
+            self.client.get("/search/", {"q": " ".join(str(i) for i in range(14))}).status_code, 400
+        )
+        for q in ['* " : ()', '" OR title:* --', "<script>"]:
+            self.assertEqual(self.found(q=q), set())
+
+    def test_import_tags_and_permission(self):
+        self.client.force_login(self.user)
+        raw = json.dumps(
+            {"format": "mama/1", "recipe": {**self.base, "festivals": ["端午节", "中秋节"]}}
+        )
+        response = self.client.post("/record/", {"import": "", "raw": raw})
+        self.assertContains(response, "端午节, 中秋节")
+        self.client.post(
+            "/record/",
+            dict(
+                preview=response.context["token"],
+                relation="舅舅",
+                festivals="端午节、端午节，元宵节",
+                pride="家庭测试",
+            ),
+        )
+        new = Page.objects.last()
+        self.assertEqual(new.doc["festivals"], ["端午节", "元宵节"])
+        self.assertFalse(self.found(festival="端午"))
+        self.client.post(new.get_absolute_url() + "action/", dict(action="publish", consent="on"))
+        self.assertEqual(self.found(festival="dragon boat festival", relation="uncle"), {new.pk})
+        self.assertFalse(self.found(festival="中秋"))
+        self.client.post(new.get_absolute_url() + "action/", dict(action="withdraw"))
+        self.assertFalse(self.found(festival="端午"))
+        self.assertFalse(SearchTag.objects.filter(page=new).exists())

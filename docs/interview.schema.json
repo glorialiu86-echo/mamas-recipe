@@ -117,6 +117,22 @@
         "no_region": {
           "type": "boolean"
         },
+        "festivals": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "maxLength": 50,
+            "minLength": 1,
+            "pattern": "^[^,，;；、\\r\\n]+$"
+          },
+          "maxItems": 8,
+          "uniqueItems": true
+        },
+        "relation": {
+          "type": "string",
+          "maxLength": 50,
+          "minLength": 1
+        },
         "memories": {
           "type": "array",
           "maxItems": 20,
