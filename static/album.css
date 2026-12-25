@@ -363,8 +363,14 @@ main {padding-top:0}
   nav form[action="/language/"]:focus-within {outline:2px solid var(--rust)}
   nav form[action="/language/"]:before {content:"";position:absolute;inset:0;pointer-events:none;background:center/22px no-repeat url(globe.svg)}
   nav .storylink {display:none}
-  nav:has(.mail-link) .logo {flex:1 0 55%;justify-content:start}
-  nav:has(.mail-link) .record {order:-1}
+  nav:has(.mail-link) {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:0 16px}
+  nav:has(.mail-link) .logo {justify-content:start}
+  nav:has(.mail-link) .record {grid-row:1;grid-column:3}
+  nav:has(.mail-link) form[action="/language/"] {grid-row:1;grid-column:2}
+  nav:has(.mail-link) a[href="/mine/"] {justify-self:start}
+  nav:has(.mail-link) .mail-link {justify-self:center}
+  nav:has(.mail-link) form[action="/logout/"] {justify-self:end}
+  nav:has(.mail-link) form[action="/logout/"] button {color:var(--faint);font-weight:400}
   .snapshots,.family-story {grid-template-columns:minmax(0,1fr);gap:20px}
   .family-story {gap:0}
   .family-story>div {padding:18px}
@@ -398,3 +404,11 @@ main {padding-top:0}
 .shared-reel .photo img {aspect-ratio:4/3;object-fit:cover}
 .shared-reel .photo:only-child img {aspect-ratio:auto;object-fit:contain}
 .shared-reel .entry:hover {text-decoration:none}
+
+.facts {margin:20px 0}
+.facts dt,.revision small {color:var(--faint);font-size:14px;font-weight:600}
+.facts dd,.revision p {margin:3px 0 14px}
+.next-question {font-weight:600;font-size:18px;line-height:1.6}
+.revision details {padding:14px 18px;margin:10px 0}
+.revision summary {color:var(--ink)}
+.revision small {margin-top:12px}

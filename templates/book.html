@@ -8,7 +8,7 @@
 <section class="family-story" id="story">
 {% if show_photo %}<a class="full-photo" href="{{ p.get_absolute_url }}picture/"><img fetchpriority="high" src="{{ p.get_absolute_url }}picture/" alt="{{ d.cook }} · {{ d.title }}"></a>{% endif %}
 <div>
-<small>{{ d.country|country }}　{{ d.region }} {{ d.city }}　 /　 v{{ p.number }} · {{ d.language }}</small>
+<small>{{ d.country|country }}　{{ d.region }} {{ d.city }}　 /　 v{{ p.number }} · {{ d.language|language_name }}</small>
 <h1>{% if d.title %}{% line p d.title %}{% else %}{% say "还没取名的家常菜" "An unnamed family dish" %}{% endif %}</h1><h3>{% if d.cook %}{% say "手艺来自" "By" %} {{ d.cook }} · {% endif %}{{ b.family }}</h3>
 {% if d.pride %}<blockquote class="pride">{% line p d.pride %}</blockquote>{% endif %}
 
@@ -27,7 +27,7 @@
 </section>{% endif %}
 <article class="paper narrow">
 {% include 'method.html' %}
-<div class="row"><button class="plain" id="original">{% say "原文" "Original" %} · {{ d.language }}</button>
+<div class="row"><button class="plain" id="original">{% say "原文" "Original" %} · {{ d.language|language_name }}</button>
 <button class="plain" id="copy">{% say "复制原文" "Copy original" %}</button>
 <a href="{{ p.get_absolute_url }}export/">↓ JSON</a>
 {% if owner %}<a href="{{ p.get_absolute_url }}languages/">{% say "添加或校对译文" "Add or review translations" %}</a>{% endif %}

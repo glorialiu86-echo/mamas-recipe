@@ -8,6 +8,8 @@
 
 A noncommercial, self-hostable family cookbook. Each household keeps an album. Each dish credits the person who makes it. The recorder writes one line about what makes them proud. Ask before recording and again before sharing. Keep the cook’s words, even when measurements are unknown.
 
+A returning recorder can review the previous facts before copying them with the interview instructions into a new conversation. The follow-up excludes the pride statement, memories, photos, correspondence and translations. Check names, locations and free text before pasting into another service. The update preview shows changed and omitted fields. A corrected import always creates a new draft and never overwrites the earlier page.
+
 ## Finding a family dish
 
 The home page shuffles confirmed public recipes without replacement. Stars and past popularity have no influence. Useful notes, open questions, public photos and stories are alternative ways to add context. Repetition gives no extra credit. The first few spots include chances for new and less frequently shown dishes. The counter belongs to the dish across revisions, never to a visitor. Family albums keep their own ordering.

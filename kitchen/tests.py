@@ -535,3 +535,50 @@ class Journey(TestCase):
         self.assertEqual(self.p.translations["it"], ["it " + text for text in lines(self.p.doc)])
         self.assertFalse(self.p.book.memories.get().public)
         self.assertNotContains(self.anon.get(self.url + "export/"), "MIGRATION SECRET")
+
+    def test_follow_up_limits_and_changes(self):
+        self.save(story="SECRET MOMENT", unknown="CHECK LABEL", pride="MY WORDS")
+        path = self.p.book.get_absolute_url() + "edit/"
+        r = self.client.get(path, HTTP_ACCEPT_LANGUAGE="zh-CN")
+        prompt = r.context["follow_prompt"]
+        self.assertIn("CHECK LABEL", prompt)
+        self.assertIn("少许", prompt)
+        self.assertNotIn("MY WORDS", prompt)
+        self.assertNotIn("SECRET MOMENT", prompt)
+        self.assertNotIn("private-login", prompt)
+        self.assertEqual(self.guest.get(path).status_code, 404)
+        updated = {
+            **self.p.doc,
+            "steps": ["TEST changed"],
+            "ingredients": [],
+            "storage": "TEST new",
+        }
+        review = self.client.post(
+            path,
+            {"raw": json.dumps({"recipe": updated}), "import": ""},
+            HTTP_ACCEPT_LANGUAGE="zh-CN",
+        )
+        self.assertContains(review, "新版没写")
+        self.assertContains(review, "TEST changed")
+        self.assertContains(review, "TEST new")
+        self.assertContains(review, "待家人示范")
+        self.assertNotContains(review, "MY WORDS")
+        self.assertNotContains(review, "SECRET MOMENT")
+        self.assertEqual(self.p.book.pages.count(), 1)
+
+    def test_repair_does_not_relay_data(self):
+        for raw in (
+            '{"recipe":{"title":"SECRET DRAFT"',
+            '{"recipe":{"country":"SECRET DRAFT","title":"TEST"}}',
+        ):
+            response = self.client.post("/record/", {"raw": raw, "import": ""})
+            self.assertIn("mama/1", response.context["repair"])
+            self.assertNotIn("SECRET DRAFT", response.context["repair"])
+        for case in [
+            {},
+            {"document": SimpleUploadedFile("draft.txt", b"X" * 500001)},
+            {"raw": "same", "document": SimpleUploadedFile("draft.txt", b"same")},
+        ]:
+            r = self.client.post("/record/", {**case, "import": ""})
+            self.assertNotIn("repair", r.context)
+        self.assertFalse(Page.objects.exists())

@@ -242,13 +242,13 @@ function languagePicker(field) {
   };
 }
 if (byId("id_language")) languagePicker(byId("id_language"));
-if(byId("interview-copy")) byId("interview-copy").onclick=async function(){
-  const prompt=byId("interview-text");
+for (const button of document.querySelectorAll("[data-copy-prompt]")) button.onclick=async function(){
+  const prompt=byId(this.dataset.copyPrompt);
   try {
     await navigator.clipboard.writeText(prompt.value);
     this.textContent=local("已复制，去新对话粘贴吧","Copied · paste into a new chat");
   } catch {
-    byId("instructions").open=true;
+    prompt.closest("details").open=true;
     prompt.focus();
     prompt.select();
     this.textContent=local("已经选好，请复制","Selected · copy now");

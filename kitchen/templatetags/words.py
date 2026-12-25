@@ -1,5 +1,5 @@
 from django import template
-from django.utils.translation import get_language
+from django.utils.translation import get_language, get_language_info
 from django_countries import countries
 
 from kitchen.locales import READING
@@ -80,3 +80,15 @@ def memory_label(kind):
     from kitchen.memories import labels
 
     return labels().get(kind, say("家里的照片", "Family photo"))
+
+
+@register.filter
+def language_name(code):
+    if not code:
+        return ""
+    if code.lower() == "zh":
+        return "中文"
+    try:
+        return get_language_info(code.lower())["name_local"]
+    except KeyError:
+        return code

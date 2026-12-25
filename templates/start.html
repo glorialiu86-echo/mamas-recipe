@@ -1,21 +1,39 @@
 {% extends 'base.html' %}{% load words static %}{% block main %}
 <article class="narrow journal">
+{% if repair %}<section class="paper repair"><button type="button" data-copy-prompt="repair-text">{% say "复制修正指令" "Copy correction request" %}</button>
+<details><summary>{% say "只复制这段话，不含家庭资料" "Only this instruction is copied, without family data" %}</summary>
+<textarea id="repair-text" readonly rows="6" aria-label="Correction">{{ repair }}</textarea></details>
+<a href="#raw">{% say "直接粘贴修正后的回复" "Paste the corrected reply" %} ↓</a></section>{% endif %}
 <small>FROM OUR FAMILY TO YOURS</small>
 <h1>{% if prev %}{% say "又问到了一点？" "Learned a little more?" %}{% else %}{% say "春节回家，采访一下妈妈。" "Interview Mum this Lunar New Year." %}{% endif %}</h1>
 {% if not prev %}<p>{% say "「妈，我今天申请不洗碗，改当您的随身记者，行吗？」她要是说不行，碗还是得洗。采访可以接着玩。" "“Mum, can I be your personal reporter instead of doing the dishes?” She might still hand you the sponge. You can do the interview anyway." %}</p>
 <details class="guide"><summary>{% say "手机当话筒，先试一句" "Try a question with your phone as the mic" %}</summary>
 {% include 'questions.html' %}{% include 'guide.html' %}</details>{% endif %}
 {% if prev %}<p><a href="{{ prev.get_absolute_url }}">← {{ prev.doc.title }} · v{{ prev.number }}</a>　<a href="{{ prev.get_absolute_url }}export/">{% say "下载上一版" "Download previous version" %}</a></p>
-<p>{% say "继续上次的对话，或把旧版给自己的 AI。请它合并补充内容，再发一份完整记录。旧版仍会保留。" "Continue the conversation or give your AI the previous version. Ask for a complete updated document. Earlier versions stay intact." %}</p>{% endif %}
+{% if previous_facts %}
+<section class="paper follow-up">
+<h2>{% say "把上次记下的，带回对话里" "Pick up where you left off" %}</h2>
+{% if prev.doc.unknown %}<p class="next-question" dir="auto">{{ prev.doc.unknown|linebreaksbr }}</p>{% endif %}
+<p>{% say "还在原来的对话里？直接说新发现，再让它发整份草稿。换了对话，就把采访指令和下方旧记录一起复制过去。" "In the same chat, add what you learned and ask for the whole draft again. For a new chat, copy the instructions with the previous notes below." %}</p>
+<details><summary>{% say "先看看会带上哪些内容" "Check the included notes" %}</summary>
+<dl class="facts">{% for label,value in previous_facts %}<dt>{{ label }}</dt><dd dir="auto">{{ value|linebreaksbr }}</dd>{% endfor %}</dl>
+<p>{% say "请先问过家人。只复制上面的配方记录和采访指令，不含相册、宣言、来信或译文。粘贴到外部 AI 前，请再核对署名与地域。" "Ask your family first. Only the notes above and interview instructions are copied. Photos, memories, pride, letters and translations stay out. Check names and locations before pasting into another service." %}</p>
+<button type="button" data-copy-prompt="follow-text">{% say "复制旧记录和采访指令" "Copy notes and interview instructions" %}</button>
+<details><summary>{% say "查看完整指令" "Read the full prompt" %}</summary><textarea id="follow-text" readonly rows="10" aria-label="Interview">{{ follow_prompt }}</textarea></details>
+</details>
+</section>
+{% endif %}{% endif %}
+{% if previous_facts %}<details><summary>{% say "只取采访指令，不带旧记录" "Get prompts without previous notes" %}</summary>{% endif %}
 <section class="paper prompt-card">
 <small>01　{% say "先去聊一聊" "Start a conversation" %}</small>
 <h2>{% say "把这段话交给你常用的 AI" "Paste this into a new chat" %}</h2>
 <p>{% say "新开一个普通对话。它会一次问一句，告诉你该拍哪里、怎么问家人。照片、视频或录音只在家人同意后交给你信任的 AI。" "Any ordinary chat will do. It will ask one question at a time and tell you what to photograph or ask. Share photos, videos or recordings with a trusted AI only with permission." %}</p>
-<button type="button" id="interview-copy">{% say "复制完整采访指令" "Copy interview instructions" %}</button>
+<button type="button" id="interview-copy" data-copy-prompt="interview-text">{% if prev %}{% say "不带旧记录 · " "Without previous notes · " %}{% endif %}{% say "复制完整采访指令" "Copy interview instructions" %}</button>
 <details id="instructions"><summary>{% say "读一读这段话" "Read the instructions" %}</summary>
 <textarea id="interview-text" readonly rows="10" aria-label="Interview">{{ prompt }}</textarea></details>
 <p>{% say "还没问完也没关系。对它说「先出草稿」，把最后一条回复整段复制回来。" "It's okay to stop early. Say “Give me the draft” and copy the entire last reply back here." %}</p>
 </section>
+{% if previous_facts %}</details><p>{% say "说「先出草稿」，再把整段回复贴到下面。" "Ask for the full draft and paste the entire reply below." %}</p>{% endif %}
 <section class="paper">
 <small>02　{% say "带回家人说的话" "Bring their words home" %}</small>
 <h2>{% say "看看这一页长什么样" "Preview your page" %}</h2>

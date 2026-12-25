@@ -2,9 +2,17 @@
 <article class="narrow">
 <small>{% say "只有你能看到 · 还没有保存" "Private preview · not saved yet" %}</small>
 <h1>{% if doc.title %}{{ doc.title }}{% else %}{% say "还没取名的家常菜" "An unnamed family dish" %}{% endif %}</h1>
-<h3>{{ doc.cook }}　{{ doc.country|country }} {{ doc.region }} {{ doc.city }}　{{ doc.language }}</h3>
+<h3>{{ doc.cook }}　{{ doc.country|country }} {{ doc.region }} {{ doc.city }}　{{ doc.language|language_name }}</h3>
 {% if entries %}<details><summary>{% say "另存到私人相册" "Save separately in the private album" %} · {{ entries|length }}</summary>{% for entry in entries %}<p>{{ entry.text|linebreaksbr }}</p>{% endfor %}</details>{% endif %}
 {% if prev %}<p class="notice">{% say "这份文档会成为完整的新版本。旧版没写进来的内容不会自动补上。" "This is a complete replacement. Missing details are not carried over." %} <a href="{{ prev.get_absolute_url }}" target="_blank">{% say "对照上一版" "Compare previous" %} ↗</a></p>{% endif %}
+{% if changes %}<section class="revision">
+<h2>{% say "和上次比，哪些地方变了？" "What changed since last time?" %}</h2>
+{% for label,old,new in changes %}
+<details {% if not new %}open{% endif %}><summary>{{ label }} · {% if not new %}{% say "新版没写，确认一下" "Missing this time" %}{% elif not old %}{% say "新记下的" "New" %}{% else %}{% say "有改动" "Changed" %}{% endif %}</summary>
+{% if old %}<small>{% say "上次" "Before" %}</small><p dir="auto">{{ old|linebreaksbr }}</p>{% endif %}
+{% if new %}<small>{% say "这次" "Now" %}</small><p dir="auto">{{ new|linebreaksbr }}</p>{% endif %}
+</details>
+{% endfor %}</section>{% endif %}
 {% if gaps %}<p class="notice">{% say "这些留到下次再问，今天可以先私藏。" "Save privately today and ask about these next time." %}<br>{{ gaps|join:" · " }}</p>{% endif %}
 <div class="paper"><h2>{% say "请家人听听，记对了吗？" "Read it back to the cook" %}</h2>
 <p>{% say "特别核对 AI 有没有认错瓶子、猜测用量，或加上家人没说过的步骤。" "Look for misidentified bottles, guessed quantities or actions the cook never mentioned." %}</p>
