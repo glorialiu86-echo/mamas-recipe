@@ -1900,3 +1900,77 @@ class MobilePride(StaticLiveServerTestCase):
                         p.close()
                 finally:
                     browser.close()
+
+
+class MobileLike(StaticLiveServerTestCase):
+    def test_reaction_preserves_letter_and_respects_cooldown(self):
+        from django.contrib.auth.models import User
+
+        from .models import Family
+        from .test_discovery import BASE
+
+        cache.clear()
+        home = Family.objects.create(name="TEST", manager=User.objects.create_user("cook"))
+        recipe = home.books.create(public=True).pages.create(
+            number=1,
+            approved=True,
+            doc={**BASE, "relation": "爸爸", "country": "CN", "region": "浙江"},
+        )
+        url = self.live_server_url + recipe.get_absolute_url()
+        for name, reduce in [("chromium", False), ("webkit", True)]:
+            user = User.objects.create_user(name)
+            Family.objects.create(name="TEST", manager=user)
+            self.client.force_login(user)
+            with sync_playwright() as pw:
+                b = getattr(pw, name).launch()
+                try:
+                    p = b.new_page(
+                        viewport={"width": 320, "height": 720},
+                        is_mobile=True,
+                        has_touch=True,
+                        locale="zh-CN",
+                        reduced_motion="reduce" if reduce else "no-preference",
+                    )
+                    p.context.add_cookies(
+                        [
+                            dict(
+                                name="sessionid",
+                                value=self.client.cookies["sessionid"].value,
+                                url=self.live_server_url,
+                            )
+                        ]
+                    )
+                    p.set_default_timeout(5500)
+                    p.goto(url + "?write=1#write")
+                    p.fill("#id_result", "未发送的复现记录")
+                    toast = p.locator("#star-thanks")
+                    star = p.locator("#star button")
+                    p.route("**/action/", lambda r: r.fulfill(status=429), times=1)
+                    star.tap()
+                    expect(p.locator(".share-result")).to_contain_text("未能确认")
+                    expect(star).to_have_attribute("aria-pressed", "false")
+                    expect(toast).not_to_have_class("arrived")
+                    if reduce:
+                        p.tap("#star-place summary")
+                        p.select_option("#star-place select", "FR")
+                        p.check("#star-place input[name=aggregate]")
+                        p.tap("button[value=star_with_place]")
+                        expect(toast).to_contain_text("8,000公里")
+                        expect(toast.locator("i")).to_have_css("animation-name", "none")
+                    else:
+                        star.tap()
+                        expect(toast).to_contain_text("谢谢你的喜欢")
+                    expect(toast).to_have_css("pointer-events", "none")
+                    expect(toast).to_have_class("arrived")
+                    expect(p.locator("#id_result")).to_have_value("未发送的复现记录")
+                    if reduce:
+                        expect(toast).not_to_have_class("arrived", timeout=4600)
+                    star.tap()
+                    expect(star).to_have_attribute("aria-pressed", "false")
+                    expect(toast).not_to_have_class("arrived")
+                    star.tap()
+                    expect(star).to_have_attribute("aria-pressed", "true")
+                    expect(toast).not_to_have_class("arrived")
+                    self.assertEqual(p.url, url + "?write=1#write")
+                finally:
+                    b.close()

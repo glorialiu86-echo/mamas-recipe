@@ -17,12 +17,15 @@
 {% if public %}<div class="story-actions">
 <a class="method-link" href="#recipe">{% include "icon.html" with name="dish" only %}{% say "做法" "Method" %}</a>
 {% if not user.is_authenticated %}<a href="/login/?next={{ p.get_absolute_url }}%23star" aria-label="{% say '登录后送星' 'Leave a Star' %} · {{ b.stars.count }}">{% include "icon.html" with name="star" only %}{{ b.stars.count }}</a>
-{% elif not owner %}<form id="star" action="{{ p.get_absolute_url }}action/" method="post">{% csrf_token %}<button class="plain" name="action" aria-pressed="{{ starred|yesno:'true,false' }}" aria-label="{% if starred %}{% say '收回星星' 'Remove my Star' %}{% else %}{% say '送星' 'Leave a Star' %}{% endif %} · {{ b.stars.count }}" value="{% if starred %}unstar{% else %}star{% endif %}">{% include "icon.html" with name="star" filled=starred only %}{{ b.stars.count }}</button></form>
+{% elif not owner %}<form id="star" data-on="{% say '收回星星' 'Remove my Star' %}" data-off="{% say '送星' 'Leave a Star' %}" data-failed="{% say '未能确认，刷新后再试。' 'Could not confirm. Refresh and try again.' %}" action="{{ p.get_absolute_url }}action/" method="post">{% csrf_token %}<button class="plain" name="action" aria-pressed="{{ starred|yesno:'true,false' }}" aria-label="{% if starred %}{% say '收回星星' 'Remove my Star' %}{% else %}{% say '送星' 'Leave a Star' %}{% endif %} · {{ b.stars.count }}" value="{% if starred %}unstar{% else %}star{% endif %}">{% include "icon.html" with name="star" filled=starred only %}<span>{{ b.stars.count }}</span></button></form>
 {% else %}<span>{% include "icon.html" with name="star" filled=True only %}{{ b.stars.count }}</span>{% endif %}
 <a href="/fork/{{ p.id }}/">{% include "icon.html" with name="fork" only %}{% say "我家版" "Make my version" %}</a>
 <a class="quick-share" href="#postcard" title="{% say '分享' 'Share' %}" aria-label="{% say '分享' 'Share' %}">{% include "icon.html" with name="share" only %}</a>
 </div><small class="share-result" role="status"></small>
-{% include "support_choice.html" %}
+{% if user.is_authenticated and not owner and not blocked %}
+<div id="star-place">{% include "support_choice.html" %}</div>
+<div id="star-thanks" role="status" aria-atomic="true" translate="no"><i class="crew" aria-hidden="true"></i><div><strong></strong><span></span></div></div>
+{% endif %}
 {% else %}<strong>{% say "私藏 · 只有管理员可见" "Private · manager only" %}</strong>{% endif %}
 </div></section>
 {% if public %}{% include 'reader.html' %}{% endif %}
@@ -49,7 +52,7 @@
 <small>{{ d.cook }}　/　{{ d.title }} · v{{ p.number }}</small>
 {% include "poster_actions.html" %}
 {% if owner and tribute %}<a class="under" href="{{ p.get_absolute_url }}thanks/setup/">{% say "管理家人版" "Manage family edition" %}</a>{% endif %}
-{% include 'honors.html' %}
+<div id="recipe-honors">{% include 'honors.html' %}</div>
 <a class="permalink" href="{{ p.get_absolute_url }}card/">{% say "分享卡" "Open recipe card" %} →</a>
 </section>{% endif %}
 

@@ -16,6 +16,7 @@
     const response=await fetch(check,{cache:"no-store",redirect:"error"});
     if(!response.ok) throw Error();
     const latest=await response.json();
+    if(refresh && info.kind==="recorder") info.honors=latest.content.honors;
     if(refresh && info.kind==="cook"){
       info.awards=latest.content.awards;
       info.reach=latest.content.reach;

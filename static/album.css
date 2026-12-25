@@ -497,3 +497,24 @@ nav .login-link {white-space:nowrap}
 #pride-mark:hover,#pride-mark:focus-visible {transform:rotate(16deg) scale(1.4,1.09)}
 .pridefield>small {display:block;text-align:right;color:var(--rust);margin:9px 0 0;font:750 14px/1.4 var(--display)}
 @media (prefers-reduced-motion:reduce) {#pride-mark {transition:none}}
+
+#star-place details {margin:0;border:0;padding:0}
+#star-place summary {font-size:14px;color:var(--faint);font-weight:550;padding:7px 0}
+#star-place form label {display:block;margin:10px 0}
+#star-thanks {
+  position:fixed;bottom:calc(22px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);
+  width:min(398px,94vw);display:flex;align-items:center;pointer-events:none;user-select:none;
+  z-index:30;opacity:0;color:var(--ink);line-height:1.32;transition:opacity .16s;
+}
+#star-thanks.arrived {opacity:1}
+#star-thanks .crew {width:24%;background-position:50% 0;z-index:1;filter:drop-shadow(0 3px 0 #41231c33)}
+#star-thanks>div {background:var(--paper);margin-left:-4%;flex:1;border:var(--frame);
+ border-radius:22px 22px 22px 9px;box-shadow:var(--lift);padding:12px 12px 12px 6%}
+#star-thanks strong {display:block;color:var(--rust);font:900 clamp(16px,4.7vw,19px)/1.25 var(--display);text-wrap:balance}
+#star-thanks span {display:block;margin-top:4px;font-size:14px;font-weight:650;text-wrap:pretty}
+@media(prefers-reduced-motion:no-preference) {
+  #star-thanks.arrived .crew {animation:cheer .44s ease-out}
+  #star-thanks.arrived>div {animation:star-rise .28s ease-out}
+  @keyframes star-rise {from {transform:translateY(8px) rotate(2deg) scale(.96)}}
+}
+@media(prefers-reduced-motion:reduce) {#star-thanks {transition:none}}
