@@ -448,3 +448,20 @@ nav .login-link {white-space:nowrap}
 .support-reach {margin:1.25rem auto;text-align:center;color:var(--ink);line-height:1.45;overflow-wrap:anywhere}
 .support-reach p {margin:0 0 .25em;font-size:1em}
 .support-reach strong {display:block;color:var(--rust);font-size:clamp(1.35rem,5.4vw,2rem);text-wrap:balance}
+
+/* The short letter stays usable without opening the comparison editor. */
+#write details.practice,#write .practice-import,#diff-editor {margin:12px 0;padding:0 10px}
+#write .adjustment {min-inline-size:0;margin:12px 0;padding:12px;border:1px solid var(--ink);border-radius:16px}
+#write .adjustment label {display:block;margin:6px 0}
+#write .adjustment select {max-width:100%;text-overflow:ellipsis}
+#write [data-amount] {display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px}
+.practice-diff {margin:1em 0;overflow-wrap:anywhere}
+.diff-change {padding:12px 0;border-top:1px solid #532f2430}
+.diff-change strong {display:block;color:var(--rust);margin-bottom:6px}
+.diff-change strong span {font-size:1.28em;line-height:1}
+.diff-change div {display:grid;grid-template-columns:minmax(3em,24%) 1fr;gap:8px;align-items:baseline}
+.diff-change p {margin:.3em 0}
+#write .adjustment details {border:0;padding:0;margin:0;overflow-wrap:anywhere}
+#write select {min-height:44px}
+#write .adjustment details:not([open]) summary {color:var(--ink)}
+#write .practice-preview {white-space:pre-line;overflow-wrap:anywhere}

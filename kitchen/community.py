@@ -86,7 +86,15 @@ def scope(obj):
             obj.page.book,
             obj.family,
             obj.page.doc.get("language", ""),
-            [obj.kind, obj.result, obj.changes, obj.country, obj.region, obj.city],
+            [
+                obj.kind,
+                obj.result,
+                obj.changes,
+                obj.country,
+                obj.region,
+                obj.city,
+                *([obj.practice] if obj.practice else []),
+            ],
             obj.picture,
         )
     # Never infer or disclose the language of a private recipe.

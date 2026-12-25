@@ -106,6 +106,7 @@ class Note(models.Model):
     page = models.ForeignKey(Page, on_delete=models.CASCADE, related_name="notes")
     family = models.ForeignKey(Family, on_delete=models.PROTECT)
     kind = models.CharField(max_length=15)
+    practice = models.JSONField(default=dict, blank=True)
     share_origin = models.BooleanField(default=False)
     country = models.CharField(max_length=2, blank=True)
     region = models.CharField(max_length=80, blank=True)

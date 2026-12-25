@@ -30,6 +30,7 @@ from . import (
     media,
     memories,
     places,
+    practice,
     protocol,
     translations,
 )
@@ -286,6 +287,10 @@ def detail(r, pk, v=None, reply=None):
     from . import posters
 
     reply = reply or Reply()
+    if public and not owner and me(r):
+        reply.prompt = practice.prompt(p)
+        if not hasattr(reply, "diffs"):
+            reply.diffs = practice.formset(p.doc)
     if owner:
         reply.fields["kind"].choices = [
             (value, label)
@@ -716,9 +721,9 @@ def action(r, pk, v):
     if not f:
         raise Http404
     a = r.POST.get("action")
-    if a in ("publish", "note") and community.limited(f"contribute:{f.pk}", 30, 600):
+    if a in ("publish", "note", "practice") and community.limited(f"contribute:{f.pk}", 30, 600):
         return HttpResponse(status=429)
-    if a in ("star", "propose", "note") and community.blocked(f, b.family):
+    if a in ("star", "propose", "note", "practice") and community.blocked(f, b.family):
         raise Http404
     if b.family == f:
         if a == "withdraw":
@@ -836,17 +841,66 @@ def action(r, pk, v):
                 f"Version {p.number} shared with the original family.",
             ),
         )
+    elif a == "practice":
+        if b.family == f:
+            raise Http404
+        try:
+            values, items = practice.parse(intake.read_input(r), p)
+        except (ValueError, RecursionError) as error:
+            form = Reply()
+            form.import_error = t(
+                "请粘贴一份完整回复，或上传 500 KB 以内的文本。",
+                "Paste one complete reply or upload a text file up to 500 KB.",
+            )
+            hint = (
+                intake.repair_hint(error)
+                if isinstance(error, (json.JSONDecodeError, protocol.FieldError, UnicodeError))
+                else ""
+            )
+            form.repair = (
+                t(
+                    "只修正上次回复的格式，不增加任何事实。",
+                    "Correct the last response without adding facts.",
+                )
+                + " "
+                + (hint or form.import_error)
+                + "\n"
+                + practice.prompt(p)
+            )
+        else:
+            form = Reply(initial=values)
+            form.diffs = practice.formset(p.doc, initial=items)
+            form.preview = True
+            form.preview_fields = [
+                (form.fields[k].label, v)
+                for k, v in values.items()
+                if k not in ("actual_yield", "result") and v
+            ]
+        return detail(r, pk, v, form)
     elif a == "note":
         form = Reply(r.POST, r.FILES)
-        if not form.is_valid():
+        has_rows = any(k.startswith("diff-") for k in r.POST)
+        form.diffs = practice.formset(p.doc, r.POST if has_rows else None)
+        valid = form.is_valid()
+        if has_rows and not form.diffs.is_valid():
+            form.add_error(None, t("请检查食材变化。", "Check the ingredient changes."))
+        if not valid or form.errors:
             return detail(r, pk, v, form)
         d = form.cleaned_data
+        details = practice.collect(form)
+        if form.errors:
+            return detail(r, pk, v, form)
         if d["kind"] in ("success", "attempt") and f == b.family:
             return HttpResponse("Independent households only", status=400)
         try:
             with transaction.atomic():
                 if Note.objects.filter(
-                    family=f, page=p, result=d["result"], changes=d["changes"], kind=d["kind"]
+                    family=f,
+                    page=p,
+                    result=d["result"],
+                    changes=d["changes"],
+                    kind=d["kind"],
+                    practice=details,
                 ).exists():
                     messages.info(
                         r, t("这封信已收到，无需重复发送。", "This letter was already received.")
@@ -855,6 +909,7 @@ def action(r, pk, v):
                 note = Note.objects.create(
                     page=p,
                     family=f,
+                    practice=details,
                     share_origin=bool(
                         d["share_origin"] and d["country"] and d["kind"] == "success"
                     ),
@@ -935,6 +990,7 @@ def export(r, pk, v):
         responses=[
             dict(
                 family=n.family.name,
+                **({"practice": n.practice} if n.practice else {}),
                 **{k: getattr(n, k) for k in ("kind", "changes", "result", "city")},
                 country=places.canonical(n.country, n.region)[0],
                 region=places.canonical(n.country, n.region)[1],

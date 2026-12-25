@@ -3,7 +3,7 @@
 {% block social %}{% include 'social.html' with path=request.path headline=p.doc.title summary=note.result %}{% endblock %}
 {% block main %}
 <article class="narrow paper">
-<small>{% location note.country note.region %}{% if note.city %} · <bdi translate="no">{{ note.city }}</bdi>{% endif %} · {{ note.created|date:"Y.m.d" }}</small>
+<small>{% if note.country %}{% location note.country note.region %}{% if note.city %} · <bdi translate="no">{{ note.city }}</bdi>{% endif %} · {% endif %}{{ note.created|date:"Y.m.d" }}</small>
 <h1>{{ note.family }} · {% line p p.doc.title %}</h1>
 <b>{% if note.kind == "success" %}{% say "我做出来了" "I made it" %}{% else %}{% say "尝试记录" "Attempt" %}{% endif %}</b>
 {% if note.picture_id %}<img src="{{ p.get_absolute_url }}picture/{{ note.pk }}/" alt="{{ p.doc.title }}">{% endif %}
