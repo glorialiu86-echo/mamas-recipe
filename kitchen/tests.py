@@ -168,9 +168,9 @@ class Journey(TestCase):
             country="FR",
             region="Île-de-France",
         )
-        self.guest.post(self.url + "action/", letter)
+        # Public text needs only the send action. A photo always requires explicit permission.
+        self.guest.post(self.url + "action/", {**letter, "image": sample_image()})
         self.assertFalse(Note.objects.exists())
-        letter["consent"] = "on"
         self.assertEqual(self.client.post(self.url + "action/", letter).status_code, 400)
         self.guest.post(
             self.url + "action/", {**letter, "image": sample_image(), "permission": "on"}
