@@ -2,13 +2,24 @@
 {% block title %}★ {% if album %}{{ album }}{% else %}{{ poster_info.title }}{% endif %} · Mama’s Recipe{% endblock %}
 {% block social %}{% if album %}{% say "家庭荣誉卡" "Family honors" as label %}{% include 'social.html' with path=request.path headline=album summary=label %}{% else %}{% include 'social.html' with path=poster_info.path headline=poster_info.title summary=d.pride %}{% endif %}{% endblock %}
 {% block main %}
+{% if album %}
 <section class="honor narrow">
-{% if album %}<small>{% say "家庭荣誉卡" "Family honors" %}</small><h1>{{ album }}</h1>
-{% else %}<small><bdi translate="no">{{ b.family }}</bdi>{% if poster_info.location %} · {{ poster_info.location }}{% endif %}{% if poster_info.show_role %} · {{ poster_info.role }}{% endif %}</small><h1 class="pride" dir="auto" translate="no">{{ d.pride }}</h1>{% if show_photo %}<img class="honor-photo" src="{{ poster_info.photo }}" alt="{{ d.cook }}">{% endif %}<h2 dir="auto">{{ poster_info.title }}</h2>{% endif %}
+<small>{% say "家庭荣誉卡" "Family honors" %}</small><h1>{{ album }}</h1>
 {% include 'honors.html' %}
-{% if album %}{% include 'card_controls.html' with kind='family' path=request.path %}
+{% include 'card_controls.html' with kind='family' path=request.path %}
 <a href="{{ album.get_absolute_url }}">{% say "翻开这家人的相册" "Visit the family album" %} →</a>
-{% else %}{% include 'poster_actions.html' %}
-<a href="{{ p.get_absolute_url }}">{% say "看看这道菜" "See the recipe" %} →</a>{% endif %}
 </section>
+{% else %}
+<article class="scan-card narrow">
+<h1 dir="auto">{{ poster_info.title }}</h1>
+<small><a href="{{ b.family.get_absolute_url }}"><bdi translate="no">{{ b.family }}</bdi></a>{% if poster_info.location %} · {{ poster_info.location }}{% endif %}{% if poster_info.show_role %} · {{ poster_info.role }}{% endif %}</small>
+<a class="{% if show_photo %}moment{% else %}scan-words{% endif %}" href="{{ p.get_absolute_url }}">
+{% if show_photo %}<img class="honor-photo" src="{{ poster_info.photo }}" alt="{{ d.cook }}" fetchpriority="high"{% if poster_info.mask %} data-cut="{{ poster_info.mask }}"{% endif %}>{% endif %}
+<blockquote class="pride" dir="auto" translate="no">{{ d.pride }}</blockquote>
+</a>
+<a class="scan-open btn" href="{{ p.get_absolute_url }}">{% include "icon.html" with name="dish" only %}{% say "看看这道菜" "See the recipe" %} →</a>
+{% include 'poster_actions.html' %}
+{% if stars or success %}<section class="honor">{% include 'honors.html' %}</section>{% endif %}
+</article>
+{% endif %}
 {% endblock %}

@@ -188,6 +188,9 @@ class SameOriginJourney(StaticLiveServerTestCase):
             expect(guest.locator("body")).to_contain_text("测试家庭的手写宣言")
             self.assertEqual(guest.goto(link).status, 200)
             picture = photo(guest)
+            expect(guest.locator(".scan-open")).to_be_in_viewport()
+            guest.tap(".honor-photo")
+            expect(guest).to_have_url(book)
             a.tap("button[value=withdraw]")
             expect(a.locator("button[value=publish]")).to_be_visible()
             for path in [link, picture]:

@@ -17,3 +17,17 @@
 .poster-picks strong {display:inline-block;transform:rotate(-3deg);font-weight:950;color:var(--rust)}
 .poster-picks div {font-weight:700;margin-top:8px;padding-inline-start:1.35em}
 .poster-picks div::before {content:"★";display:inline-block;margin-inline-start:-1.35em;width:1.35em;color:var(--hair)}
+
+/* A poster scan opens a specific edition, including without scripting. */
+.scan-card {max-width:540px;text-align:center;overflow-wrap:anywhere}
+.scan-card h1 {font:950 clamp(36px,9vw,54px)/1.12 var(--display);letter-spacing:-.03em;text-wrap:balance;margin:0 0 6px}
+.scan-card>small {display:block;color:var(--faint);margin-block:6px 14px}
+.scan-card .honor-photo {max-height:none}
+.scan-words {display:block;padding:20px 4%;color:var(--rust);text-wrap:balance}
+.scan-card .scan-open {display:flex;margin:16px auto 22px;font-size:19px;min-height:52px}
+.scan-card .voices button {background:var(--cream);color:var(--ink)}
+.scan-card .fan-kit {border-top:1px solid var(--line);padding-top:20px}
+@media (scripting:none) {
+  .scan-card .fan-kit :is(button,.poster-lang,.send-options) {display:none}
+  .scan-card .fan-kit:not(:has(.family-side)) {display:none}
+}
