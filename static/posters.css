@@ -3,9 +3,10 @@
 .voices a,.voices strong,.voices button {display:inline-flex;width:auto;align-items:center;justify-content:center;gap:7px;min-height:48px;padding:10px 15px;box-sizing:border-box;border:var(--frame);border-radius:var(--control);box-shadow:1px 3px var(--ink);font:850 1em/1.35 var(--face);text-decoration:none}
 .voices a {background:var(--cream);color:var(--ink)}
 .voices strong {background:var(--ink);color:var(--cream)}
-.fan-kit .poster-lang {display:inline-flex;align-items:center;gap:10px;margin:16px auto 2px;color:var(--faint);font-size:.92em}
-.fan-kit .poster-lang select {width:auto;max-width:65vw;min-height:42px;margin:0;border:1px solid var(--line);border-radius:12px;color:var(--ink);font:inherit;padding:7px;background:var(--paper)}
+.fan-kit .poster-lang {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 10px;margin:16px auto 2px;color:var(--faint);font-size:.92em}
+.fan-kit .poster-lang select {width:auto;max-width:65vw;height:44px;margin:0;border:1px solid var(--line);border-radius:12px;color:var(--ink);font:inherit;font-size:16px;padding:7px;background:var(--paper)}
 .fan-kit .send-options .plain {background:none;border:0;color:var(--rust);box-shadow:none;cursor:pointer;width:auto;font:700 1em var(--face);margin:0;padding:11px}
+.fan-kit #poster-source {display:block;color:var(--faint);margin:8px auto}
 .fan-kit #message {display:block;overflow-wrap:anywhere}
 .fan-kit #message input {width:100%;font-size:16px;display:block}
 .fan-kit #output small {display:block}

@@ -2222,6 +2222,96 @@ class MobilePride(StaticLiveServerTestCase):
                     browser.close()
 
 
+class MobilePosterLanguage(StaticLiveServerTestCase):
+    def test_poster_switch_keeps_unsent_recreation(self):
+        import re
+
+        from django.contrib.auth.models import User
+
+        from . import covers, translations
+        from .models import CoverTranslation, CoverUsage, Family, Tribute
+        from .test_discovery import BASE
+
+        cache.clear()
+        home = Family.objects.create(name="TEST", manager=User.objects.create_user("cook"))
+        doc = dict(BASE, title="TEST dish", highlights=["TEST step"], steps=["TEST step"])
+        page = home.books.create(public=True).pages.create(
+            number=1,
+            approved=True,
+            doc=doc,
+            translations={"fr": ["TEST FR " + line for line in translations.lines(doc)]},
+        )
+        Tribute.objects.create(page=page, enabled=True, relation="daughter")
+        CoverTranslation.objects.create(
+            fingerprint=covers.identity(page, "es"),
+            page=page,
+            target="es",
+            ready=dict(title="TEST ES", pride="TEST ES quote", highlights=["TEST ES step"]),
+        )
+        reader = User.objects.create_user("reader")
+        Family.objects.create(name="Reader", manager=reader)
+        self.client.force_login(reader)
+        url = self.live_server_url + page.get_absolute_url()
+        with sync_playwright() as pw:
+            for engine in (pw.chromium, pw.webkit):
+                with self.subTest(browser=engine.name), engine.launch() as browser:
+                    p = browser.new_page(
+                        is_mobile=True,
+                        has_touch=True,
+                        locale="en",
+                        viewport=dict(width=320, height=780),
+                    )
+                    p.set_default_timeout(4000)
+                    p.context.add_cookies(
+                        [
+                            dict(
+                                name="sessionid",
+                                value=self.client.cookies["sessionid"].value,
+                                url=self.live_server_url,
+                            )
+                        ]
+                    )
+                    p.goto(url + "?write=1#write")
+                    p.fill("#id_result", "TEST draft")
+                    p.select_option("#poster-lang", "fr")
+                    expect(p.locator(".poster-picks")).to_contain_text("TEST FR TEST step")
+                    expect(p.locator("#id_result")).to_have_value("TEST draft")
+                    expect(p.locator("#postcard .family-side")).to_have_attribute(
+                        "href", url + "thanks/?lang=fr"
+                    )
+                    p.tap("#save")
+                    expect(p.locator("#poster")).to_be_visible(timeout=8000)
+                    p.select_option("#poster-lang", "es")
+                    expect(p.locator(".poster-picks")).to_contain_text("TEST ES step")
+                    expect(p.locator("#poster")).not_to_be_visible()
+                    expect(p.locator("#download")).not_to_have_attribute("href", re.compile(".+"))
+                    expect(p.locator("#poster-auto")).to_be_visible()
+                    expect(p.locator("#poster-title")).to_have_text("TEST ES")
+                    expect(p.locator("#poster-source")).not_to_be_visible()
+                    expect(p.locator("#postcard .card-quote")).to_have_text(doc["pride"])
+                    p.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
+                    p.tap("#copy-link")
+                    expect(p.locator("#message input")).to_have_value(url + "card/?lang=es")
+                    p.route("**/card/**", lambda route: route.abort(), times=1)
+                    p.select_option("#poster-lang", "fr")
+                    expect(p.locator("#poster-lang")).to_have_value("es")
+                    expect(p.locator("#message")).to_contain_text("Try again")
+                    p.select_option("#poster-lang", "ja")
+                    expect(p.locator("#poster-source")).to_be_visible()
+                    self.assertGreaterEqual(p.locator("#poster-lang").bounding_box()["height"], 44)
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    expect(p.locator("#poster-title")).to_have_text(doc["title"])
+                    p.select_option("#poster-lang", "original")
+                    expect(p.locator("#poster-source")).not_to_be_visible()
+                    expect(p.locator(".poster-picks div")).to_have_text("TEST step")
+                    expect(p.locator("#poster-auto")).not_to_be_visible()
+                    expect(p.locator("#id_result")).to_have_value("TEST draft")
+                    expect(p).to_have_url(url + "?write=1#write")
+        self.assertFalse(Note.objects.exists())
+        self.assertFalse(CoverUsage.objects.exists())
+        self.assertEqual(CoverTranslation.objects.count(), 1)
+
+
 class MobileLike(StaticLiveServerTestCase):
     def test_reaction_preserves_letter_and_respects_cooldown(self):
         from django.contrib.auth.models import User

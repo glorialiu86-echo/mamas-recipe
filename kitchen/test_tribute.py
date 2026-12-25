@@ -207,6 +207,27 @@ class TributeTest(TestCase):
         self.client.post(self.setup, dict(action="withdraw"))
         self.assertNotContains(self.anon.get(child + "?art=1&lang=en"), "Mentor next door")
 
+    def test_poster_previews_keep_only_explicit_share_language(self):
+        from . import translations
+
+        self.confirm(self.preview())
+        self.p.translations = {"fr": ["FR " + line for line in translations.lines(self.p.doc)]}
+        self.p.save()
+        for path in (self.url + "card/", self.link):
+            for lang, suffix in [("fr", "?lang=fr"), ("original", "?lang=original"), ("xx", "")]:
+                response = self.anon.get(path, {"lang": lang, "ref": "private-filter"})
+                self.assertContains(
+                    response, f'property="og:url" content="http://testserver{path}{suffix}"'
+                )
+                self.assertNotIn(b"private-filter", response.content.split(b"</head>")[0])
+                self.assertEqual(response.context["poster_info"]["path"], path + suffix)
+                self.assertContains(response, self.words)
+                if path.endswith("/card/") and lang == "fr":
+                    self.assertContains(response, 'property="og:title" content="FR ')
+                    self.assertContains(
+                        response, f'property="og:description" content="{self.words}"'
+                    )
+
     def test_teacher_student_and_independent_photo_authorization(self):
         self.p.doc.update(relation="老师")
         self.p.save()
