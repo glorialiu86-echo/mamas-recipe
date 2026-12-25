@@ -2,6 +2,7 @@ import json
 
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase, TestCase
+from django.utils.translation import override
 
 from . import practice, protocol, tests
 from .models import Note
@@ -20,14 +21,24 @@ class PortionMath(SimpleTestCase):
         return practice.compare(doc, {**data, **changes})[0]
 
     def test_normalize_whole_batch_first(self):
-        same = self.row(("0.5", "kg"), ("1000", "克"))
-        self.assertEqual(
-            (same["symbol"], same["delta"], same["label"]), ("", "", "Same proportion")
-        )
-        more = self.row(("100", "g"), ("0.25", "kg"))
-        self.assertEqual((more["symbol"], more["delta"]), ("↑", "25%"))
-        less = self.row(("1/2", "L"), ("750", "毫升"))
-        self.assertEqual((less["symbol"], less["delta"]), ("↓", "25%"))
+        for locale, label in [
+            ("zh-hans", "比例不变"),
+            ("en", "Same proportion"),
+            ("es", "Misma proporción"),
+            ("it", "Stessa proporzione"),
+            ("fr", "Même proportion"),
+            ("ja", "同じ割合"),
+            ("pt", "Mesma proporção"),
+            ("de", "Gleiches Verhältnis"),
+            ("ko", "같은 비율"),
+        ]:
+            with self.subTest(locale=locale), override(locale):
+                same = self.row(("0.5", "kg"), ("1000", "克"))
+                self.assertEqual((same["symbol"], same["delta"], same["label"]), ("", "", label))
+                more = self.row(("100", "g"), ("0.25", "kg"))
+                self.assertEqual((more["symbol"], more["delta"]), ("↑", "25%"))
+                less = self.row(("1/2", "L"), ("750", "毫升"))
+                self.assertEqual((less["symbol"], less["delta"]), ("↓", "25%"))
 
     def test_unknowns_only_display_facts(self):
         for amount, unit, opts in [
