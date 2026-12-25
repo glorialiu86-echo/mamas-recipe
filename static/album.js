@@ -47,13 +47,24 @@ async function translatePride() {
     if (polling) return;
     polling = true;
     let delay = 750;
+    let failures = 0;
     while (pending.size) {
+      for (const [card,until] of pending) {
+        if (!card.isConnected || Date.now() >= until) pending.delete(card);
+      }
+      if (!pending.size) break;
       const cards = [...pending.keys()];
       try {
         const res = await fetch("/cards/translation/?ids="+cards.map(c=>c.dataset.page).join(","),
           {cache:"no-store",signal:window.AbortSignal?.timeout?.(7000)});
-        if (!res.ok) break;
+        if (!res.ok) {
+          if (res.status >= 500 || res.status === 408) throw Error();
+          // Respect rate limits and permanent refusals for this group.
+          cards.forEach(card=>pending.delete(card));
+          continue;
+        }
         const data = await res.json();
+        failures = 0;
         for (const card of cards) {
           const answer = data[card.dataset.coverKey];
           if (answer === null && Date.now() < pending.get(card)) continue;
@@ -66,7 +77,14 @@ async function translatePride() {
           }
           badge(card);
         }
-      } catch { break; }
+      } catch {
+        // A brief mobile handoff must not leave the shelf stuck in the source
+        // language. Retry only the public cache lookup, never the provider.
+        if (++failures >= 3) {
+          cards.forEach(card=>pending.delete(card));
+          failures = 0;
+        }
+      }
       if (pending.size) await new Promise(done=>setTimeout(done,delay));
       delay = Math.min(4000,delay*1.5);
     }
