@@ -17,7 +17,9 @@ class IngredientPolicy(TestCase):
         tests.Journey.setUp(self)
 
     def post(self, **extra):
-        return self.client.post(self.url + "action/", dict(action="publish", consent="on", **extra))
+        return self.client.post(
+            self.url + "action/", {"action": "publish", "consent": "on", **extra}
+        )
 
     def test_food_not_title(self):
         for title, food in [
@@ -53,7 +55,7 @@ class IngredientPolicy(TestCase):
         ]:
             self.assertEqual(ingredients.name_rule(name), Rule.PRIVATE, name)
         self.save(ingredients="狗肉", relation="爸爸")
-        self.post(ingredients_checked="yes")
+        self.post(consent="reviewed")
         self.assertContains(
             self.client.get(self.url, HTTP_ACCEPT_LANGUAGE="zh-CN"),
             "Mama’s Recipe 不支持公开发布使用猫肉或狗肉作为食材的食谱。你可以选择保留为私人记录。",
@@ -84,10 +86,10 @@ class IngredientPolicy(TestCase):
 
     def test_ambiguity(self):
         self.save(ingredients="地羊")
-        self.assertContains(self.client.get(self.url), 'name="ingredients_checked"')
+        self.assertContains(self.client.get(self.url), 'id="ingredient-hint"')
         self.post()
         self.assertFalse(Book.objects.get().public)
-        self.post(ingredients_checked="yes")
+        self.post(consent="reviewed")
         self.assertTrue(Book.objects.get().public)
         self.assertTrue(Confirmation.objects.filter(purpose="ingredients").exists())
 
@@ -213,5 +215,5 @@ class IngredientPolicy(TestCase):
             call_command("check_ingredients")
         Page.objects.filter(pk=self.p.pk).update(approved=False)
         self.save(ingredients="地羊")
-        self.post(ingredients_checked="yes")
+        self.post(consent="reviewed")
         call_command("check_ingredients")

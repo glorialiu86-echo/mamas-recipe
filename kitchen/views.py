@@ -870,7 +870,7 @@ def action(r, pk, v):
                     )
                 rule = ingredients.assess(p.doc, p.translations)
                 if rule >= ingredients.Rule.PRIVATE or (
-                    rule == ingredients.Rule.CHECK and r.POST.get("ingredients_checked") != "yes"
+                    rule == ingredients.Rule.CHECK and r.POST.get("consent") != "reviewed"
                 ):
                     messages.error(r, ingredients.notice(rule))
                     return redirect(p)

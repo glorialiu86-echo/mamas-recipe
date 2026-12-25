@@ -599,4 +599,3 @@ label[for=id_authority] a{display:inline-block;text-decoration:underline;text-un
 #preferences form{padding:.35rem .5rem}
 #preferences input{margin:.6rem 0}
 #preferences small{margin-bottom:.7rem}
-#release label:has([name=ingredients_checked]){display:block;margin-bottom:.85rem}
