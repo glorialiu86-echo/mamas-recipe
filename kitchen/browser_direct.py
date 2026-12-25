@@ -18,6 +18,68 @@ class SameOriginJourney(StaticLiveServerTestCase):
     def test_webkit(self):
         self.journey("webkit")
 
+    def test_publish_and_hide_without_scripts(self):
+        from django.contrib.auth.models import User
+
+        from .models import Family
+
+        base = self.live_server_url
+        for name in ("chromium", "webkit"):
+            user = User.objects.create_user(name)
+            Family.objects.create(manager=user, name="TEST", home_country="CN")
+            self.client.force_login(user)
+            with sync_playwright() as tool:
+                browser = getattr(tool, name).launch()
+                try:
+                    options = dict(
+                        java_script_enabled=False,
+                        locale="zh-CN",
+                        is_mobile=True,
+                        viewport={"width": 360, "height": 780},
+                    )
+                    owner = browser.new_page(**options)
+                    visitor = browser.new_page(**options)
+                    owner.context.add_cookies(
+                        [
+                            dict(
+                                name="sessionid",
+                                value=self.client.cookies["sessionid"].value,
+                                url=base,
+                            )
+                        ]
+                    )
+                    owner.set_default_timeout(5000)
+                    owner.goto(base + "/record/")
+                    owner.fill("#raw", (Path(__file__).parent / "fixtures/direct.txt").read_text())
+                    owner.click("button[name=import]")
+                    owner.fill("#id_pride", "测试家庭的手写宣言")
+                    owner.set_input_files(
+                        "#id_image",
+                        dict(name="test.jpg", mimeType="image/jpeg", buffer=sample_image().read()),
+                    )
+                    owner.check("#id_permission")
+                    owner.click("#save button")
+                    link = owner.url
+                    self.assertEqual(visitor.request.get(link).status, 404)
+                    owner.click('a[href="#release"]')
+                    expect(owner.locator("[name=cover_release]")).not_to_be_checked()
+                    owner.check("[name=cover_release]")
+                    owner.check("[name=consent]")
+                    owner.click("[value=publish]")
+                    expect(owner.locator(".party-close")).to_be_visible()
+                    self.assertEqual(visitor.goto(link).status, 200)
+                    self.assertEqual(visitor.request.get(link + "picture/?shared=1").status, 200)
+                    expect(visitor.locator(".full-photo img")).to_be_visible()
+                    owner.goto(link)
+                    owner.click('a[href$="/memories/"]')
+                    owner.click("[value=hide]")
+                    expect(owner.locator("[value=preview]")).to_be_visible()
+                    self.assertEqual(visitor.request.get(link + "picture/?shared=1").status, 404)
+                    self.assertEqual(visitor.goto(link).status, 200)
+                    expect(visitor.locator(".full-photo img")).to_have_count(0)
+                finally:
+                    browser.close()
+
     def journey(self, engine):
         cache.clear()
         base = self.live_server_url
