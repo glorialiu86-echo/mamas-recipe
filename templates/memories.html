@@ -26,6 +26,7 @@
 {% include "repair.html" %}
 <label>{% say "粘贴完整回复" "Paste the full reply" %}<textarea id="raw" name="raw" rows="4" maxlength="500000" autocapitalize="none" spellcheck="false">{{ request.POST.raw }}</textarea></label>
 <label>{% say "或者选择文档" "Or choose a document" %}<input type="file" name="document" accept=".json,.md,.txt,text/plain,application/json,text/markdown"></label>
+{% include "import_source.html" with private_album=True %}
 <button name="import">{% say "只把记忆放进私人相册" "Save only memories privately" %}</button>
 </form></details>
 <div class="reel">

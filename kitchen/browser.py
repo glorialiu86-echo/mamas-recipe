@@ -814,6 +814,67 @@ def check_recovered_covers():
 
 
 class MobilePrivateAlbum(StaticLiveServerTestCase):
+    def test_only_selected_memories_enter_private_album(self):
+        from unittest.mock import patch
+
+        from django.contrib.auth.models import User
+
+        from . import intake
+        from .models import Family
+
+        cache.clear()
+        home = Family.objects.create(manager=User.objects.create_user("owner"), name="TEST")
+        book = Book.objects.create(family=home, public=True)
+        doc = dict(
+            title="TEST", pride="ORIGINAL", language="zh", cook="家人", ingredients=[], steps=[]
+        )
+        page = book.pages.create(number=1, approved=True, doc=doc)
+        self.client.force_login(home.manager)
+        url = self.live_server_url + book.get_absolute_url() + "memories/"
+        draft = json.dumps(
+            {"recipe": {"memories": [{"kind": "interview", "text": "PRIVATE_SELECTED"}]}}
+        )
+        with sync_playwright() as pw:
+            for engine in (pw.chromium, pw.webkit):
+                with engine.launch() as browser:
+                    p = browser.new_page(
+                        locale="zh-CN", is_mobile=True, viewport={"width": 320, "height": 740}
+                    )
+                    p.set_default_timeout(3500)
+                    p.context.add_cookies(
+                        [
+                            dict(
+                                name="sessionid",
+                                value=self.client.cookies["sessionid"].value,
+                                url=self.live_server_url,
+                            )
+                        ]
+                    )
+                    p.goto(url)
+                    p.locator("details:has(#raw)>summary").click()
+                    p.fill("#raw", draft)
+                    p.set_input_files(
+                        "[name=document]",
+                        dict(
+                            name="story.txt",
+                            mimeType="text/plain",
+                            buffer=draft.replace("SELECTED", "OTHER").encode(),
+                        ),
+                    )
+                    p.click("button[name=import]")
+                    expect(p.locator("#import-note")).to_contain_text("二选一", timeout=1200)
+                    expect(p.locator("#import-choice")).to_contain_text("私藏")
+                    p.select_option("#import-source", "text")
+                    with patch.object(intake, "read_input", wraps=intake.read_input) as received:
+                        p.click("button[name=import]")
+                        expect(p.locator("#raw")).to_have_value("")
+                    received.assert_called_once()
+                    self.assertNotIn("document", received.call_args.args[0].FILES)
+        page.refresh_from_db()
+        self.assertEqual(page.doc, doc)
+        self.assertEqual(book.memories.get().text, "PRIVATE_SELECTED")
+        self.assertFalse(book.memories.get().public)
+
     def test_shared_memory_returns_to_public_recipe(self):
         from io import BytesIO
 
@@ -2920,9 +2981,11 @@ class PosterQR(StaticLiveServerTestCase):
 class MobilePractice(StaticLiveServerTestCase):
     def test_gemini_coach_return_on_webkit(self):
         from pathlib import Path
+        from unittest.mock import patch
 
         from django.contrib.auth.models import User
 
+        from . import intake
         from .models import Family
 
         cache.clear()
@@ -2969,9 +3032,24 @@ class MobilePractice(StaticLiveServerTestCase):
             p.tap("#coach-return")
             raw = p.locator("#write textarea[name=raw]")
             expect(raw).to_be_focused()
-            raw.fill(text)
+            raw.fill("UNSELECTED")
+            p.set_input_files(
+                ".practice-import [name=document]",
+                dict(name="cooking.txt", mimeType="text/plain", buffer=text.encode()),
+            )
             p.tap("[value=practice]")
-            expect(p.locator("#id_result")).to_have_value(data["result"])
+            expect(p.locator("#import-note")).to_contain_text("二选一", timeout=1200)
+            p.select_option("#import-source", "file")
+            p.context.set_offline(True)
+            p.tap("[value=practice]")
+            expect(p.locator("#import-note")).to_contain_text("联网")
+            expect(raw).to_have_value("UNSELECTED")
+            p.context.set_offline(False)
+            with patch.object(intake, "read_input", wraps=intake.read_input) as received:
+                p.tap("[value=practice]")
+                expect(p.locator("#id_result")).to_have_value(data["result"])
+            received.assert_called_once()
+            self.assertNotIn("raw", received.call_args.args[0].POST)
             expect(p.locator("#id_kind")).to_have_value("")
             expect(p.locator("#write [value=note]")).to_be_visible()
             p.select_option("#id_kind", "success")
@@ -3064,6 +3142,10 @@ class MobilePractice(StaticLiveServerTestCase):
             p.fill(".practice-import textarea[name=raw]", text)
             p.tap("[value=practice]")
             expect(p.locator("#practice-return")).to_contain_text("Ver con la versión original")
+            p.tap("#coach")
+            p.tap("#coach-return")
+            expect(p.locator(".practice-import textarea[name=raw]:visible")).to_be_focused()
+            expect(p.locator("#practice-origin textarea")).to_have_value(text.strip())
             self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
             p.tap("#practice-return")
             # A preview is a POST response. Reloading its action URL would lose
