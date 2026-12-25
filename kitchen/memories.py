@@ -49,7 +49,12 @@ def visible(request):
 
 
 def show(r, pk):
-    item = get(visible(r), pk=pk)
+    item = get(visible(r).select_related("book__family"), pk=pk)
+    shared = item.public and not item.book.hidden
+    # Memory consent is independent. Even the owner must not share a newer draft.
+    recipe = None
+    if shared and item.book.public:
+        recipe = item.book.pages.filter(approved=True).order_by("-number").first()
     chosen = r.GET.get("read")
     reading = item.translations.get(chosen) if item.public and item.text else None
     return render(
@@ -57,6 +62,8 @@ def show(r, pk):
         "memory.html",
         dict(
             item=item,
+            shared=shared,
+            recipe=recipe,
             chosen=chosen if reading else None,
             reading=reading[0] if reading else None,
             target=translations.preferred(r),
