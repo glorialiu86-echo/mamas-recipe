@@ -1,0 +1,31 @@
+{% load words static %}{% qr_link poster_info.path as qr %}
+{% if not poster_info.highlights and poster_info.machine_highlights %}<small>{% say "机翻" "Machine translated" %}</small>{% endif %}
+{% if poster_info.highlights %}<aside class="poster-picks" translate="no"><strong>{% say "看这招！" "The trick!" %}</strong>{% if poster_info.machine_highlights %}<small> · {% say '机翻' 'Machine translated' %}</small>{% endif %}
+{% for fact in poster_info.highlights %}<div dir="auto">{{ fact }}</div>{% endfor %}</aside>{% endif %}
+{{ poster_info|json_script:"poster-info" }}
+<section class="postcard fan-kit" id="actions" data-path="{{ p.get_absolute_url }}" data-public="{{ poster_info.path }}" data-qr="{{ qr }}" data-logo="{% static 'masthead.svg' %}" data-star="{% static 'spark.svg' %}" data-copy="{% say '链接已复制' 'Link copied' %}" data-failed="{% say '请刷新页面，核对最新公开内容。' 'Please refresh to check the latest public version.' %}" data-auto="{% say '机翻' 'Machine translated' %}">
+{% if not cook_view %}<div hidden><span class="card-quote">{{ d.pride }}</span><span class="card-stats">{% if stars %}{{ stars }} Star{{ stars|pluralize }}{% endif %}</span></div>{% endif %}
+<div class="voices">
+{% if cook_view %}<a href="{{ p.get_absolute_url }}card/{{ poster_info.suffix }}">{% say "我来炫耀" "Show it off" %}</a><strong aria-current="page">{% say "发给家人" "Send to family" %}</strong>
+{% else %}<button type="button" class="make-card" id="save">{% include "icon.html" with name="star" filled=True only %}{% say "我来炫耀" "Show it off" %}</button>
+{% if tribute or owner %}<a class="family-side" href="{{ p.get_absolute_url }}thanks/{% if not tribute %}setup/{% else %}{{ poster_info.suffix }}{% endif %}">{% include "icon.html" with name="share" only %}{% say "发给家人" "Send to family" %}</a>{% endif %}{% endif %}
+</div>
+<label class="poster-lang">{% say "海报语言" "Poster language" %}
+<select id="poster-lang">
+<option value="original">{% say "原文" "Original" %}</option>
+{% for code,name in LANGUAGES %}{% with lang=code|slice:":2" %}{% if lang != poster_info.source %}<option value="{{ lang }}" {% if poster_info.lang == lang %}selected{% endif %}>{{ name }}</option>{% endif %}{% endwith %}{% endfor %}
+</select></label>
+{% if cook_view %}<button type="button" id="save">{% say "保存高清海报" "Save HD poster" %}</button>{% endif %}
+<div class="send-options"><button type="button" class="plain share" id="copy-link">{% say "复制链接" "Copy link" %}</button>
+<button type="button" class="plain" id="send">{% say "分享链接 ↗" "Share link ↗" %}</button></div>
+<small id="wechat" hidden>{% say "也可以点微信右上角「…」转发。" "You can also share from the WeChat menu." %}</small>
+<small id="message" class="card-status" role="status"></small>
+<div id="output" class="card-output" hidden>
+<img id="poster" alt="{% say '应援海报预览' 'Fan poster preview' %}">
+<a id="download" download="mamas-recipe-{{ poster_info.kind }}.png">{% say "保存高清图片 ↓" "Save HD image ↓" %}</a>
+<button type="button" class="plain" id="send-image" hidden>{% say "分享图片 ↗" "Share image ↗" %}</button>
+<small>{% say "可长按保存，已保存的图片无法收回。" "Press and hold to save. Saved copies cannot be recalled." %}{% if not qr %} {% say "本地预览没有公网二维码。" "Local previews have no public QR code." %}{% endif %}</small>
+</div>
+</section>
+<link rel="stylesheet" href="{% static 'posters.css' %}">
+<script defer src="{% static 'posters.js' %}"></script>

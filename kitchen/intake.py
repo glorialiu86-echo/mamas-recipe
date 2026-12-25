@@ -245,6 +245,7 @@ def interview_fields():
     return {
         "title": t("菜名", "Dish"),
         "cook": t("家人署名", "Cook’s credit"),
+        "highlights": t("菜谱亮点", "Recipe highlights"),
         "relation": t("与大厨的关系", "Relationship"),
         "festivals": t("节日", "Festivals"),
         "language": t("原话语言", "Original language"),
@@ -271,6 +272,8 @@ def display_fact(key, value):
             " · ".join(filter(None, [item.get("name"), item.get("amount"), item.get("unit")]))
             for item in value
         )
+    if key == "highlights":
+        return "\n".join(value)
     if key == "festivals":
         return ", ".join(value)
     if key == "steps":

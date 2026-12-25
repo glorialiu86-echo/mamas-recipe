@@ -147,3 +147,76 @@ class TributeTest(TestCase):
         )
         self.assertEqual(self.anon.get(self.link).status_code, 404)
         self.assertEqual(self.anon.get(self.url).status_code, 200)
+
+    def test_dual_posters_keep_origins_and_confirm_both_names(self):
+        from unittest.mock import patch
+
+        self.p.doc.update(relation="隔壁的师傅", cook="王师傅")
+        self.p.save()
+        child = self.url + "card/"
+        self.assertEqual(self.anon.get(self.link + "?art=1").status_code, 404)
+        self.assertNotContains(self.client.get(child + "?art=1"), "private-login")
+        self.assertNotContains(
+            self.client.post(
+                self.setup, dict(relation="custom", custom="学生", reverse_en="https://example.org")
+            ),
+            'name="token"',
+            status_code=400,
+        )
+        token = self.preview(
+            "custom", custom="小徒弟", forward_en="Mentor next door", reverse_en="apprentice"
+        )
+        self.assertNotContains(self.anon.get(child), "Mentor next door")
+        self.confirm(token)
+
+        def poster(path, lang):
+            return self.anon.get(path, dict(lang=lang, art=1)).json()["content"]
+
+        with patch("kitchen.short_provider.translate") as model:
+            for path in [child, self.link]:
+                data = poster(path, "en")
+                self.assertEqual(data["role"], "Mentor next door")
+                self.assertEqual(data["show_role"], path == child)
+                self.assertEqual(data["path"], path + "?lang=en")
+                self.assertEqual(data["quote"], self.words)
+                self.assertEqual(data["family"], self.home.name)
+                self.assertEqual(data["honors"], "")
+                self.assertEqual(data["photo"], "")
+                self.assertEqual(poster(path, "original")["role"], "隔壁的师傅")
+            self.assertEqual(poster(child, "en")["prefix"], "")
+            self.assertEqual(poster(self.link, "en")["prefix"], "My apprentice says: ")
+            self.assertEqual(poster(self.link, "original")["prefix"], "我小徒弟说：")
+            model.assert_not_called()
+        self.client.post(self.setup, dict(action="withdraw"))
+        self.assertNotContains(self.anon.get(child + "?art=1&lang=en"), "Mentor next door")
+
+    def test_teacher_student_and_independent_photo_authorization(self):
+        self.p.doc.update(relation="老师")
+        self.p.save()
+        self.picture.public = True
+        self.picture.save()
+        self.confirm(self.preview("student"))
+
+        def facts(path):
+            return self.client.get(path + "?lang=en&art=1").json()["content"]
+
+        self.assertEqual(facts(self.link)["prefix"], "My student says: ")
+        self.assertEqual(facts(self.link)["role"], "Teacher")
+        self.assertEqual(facts(self.link)["photo"], "")
+        self.assertTrue(facts(self.url + "card/")["photo"])
+        self.confirm(self.preview("neighbor", photo=self.picture.pk))
+        link = facts(self.link)["photo"]
+        self.assertEqual(facts(self.link)["prefix"], "My neighbor says: ")
+        self.assertEqual(self.anon.get(link).status_code, 200)
+        self.client.post(self.picture.get_absolute_url() + "change/", dict(action="hide"))
+        for visitor in (self.client, self.anon):
+            self.assertEqual(visitor.get(link).status_code, 404)
+        self.assertEqual(facts(self.link)["photo"], "")
+        self.assertEqual(facts(self.url + "card/")["photo"], "")
+
+    def test_poster_avoids_repeating_short_role(self):
+        self.p.doc.update(relation="爸爸", pride="我爸最棒！")
+        self.p.save()
+        data = self.anon.get(self.url + "card/?art=1&lang=en").json()["content"]
+        self.assertFalse(data["show_role"])
+        self.assertEqual(data["quote"], "我爸最棒！")

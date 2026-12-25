@@ -70,7 +70,7 @@ def scope(obj):
             page.book,
             page.book.family,
             page.doc["language"],
-            [obj.relation, obj.custom, page.doc["pride"], page.doc["title"]],
+            [obj.relation, obj.custom, obj.labels, page.doc["pride"], page.doc["title"]],
             item.portrait if item else None,
         )
     if isinstance(obj, Page):

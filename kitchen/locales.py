@@ -209,3 +209,17 @@ See our family’s fan club|Ver el club de mi familia|Il fan club di famiglia|Vo
 View recipe|Ver receta|Vedi ricetta|Voir la recette|レシピを見る|Ver receita|Rezept ansehen|레시피 보기
 """)
 )
+
+READING.update(
+    labels("""
+Recipe highlights|Lo especial|Punti forti|Les petits plus|こだわり|Destaques|Besonderheiten|요리 포인트
+The trick!|¡El truco!|Il trucco!|Le truc !|ここがコツ！|O truque!|Der Trick!|비법!
+Poster language|Idioma del cartel|Lingua del poster|Langue de l’affiche|ポスターの言語|Idioma do cartaz|Postersprache|포스터 언어
+Send to family|Enviar a mi familia|Invia alla famiglia|Envoyer à mes proches|家族に送る|Enviar à família|An Familie senden|가족에게 보내기
+Copy link|Copiar enlace|Copia link|Copier le lien|リンクをコピー|Copiar link|Link kopieren|링크 복사
+Names|Tratamiento|Appellativi|Appellations|呼び方|Tratamento|Anrede|호칭
+Save HD poster|Guardar póster HD|Salva poster HD|Enregistrer l’affiche HD|高画質で保存|Salvar pôster HD|HD-Poster speichern|고화질 포스터 저장
+Save HD image ↓|Guardar imagen HD ↓|Salva immagine HD ↓|Enregistrer l’image HD ↓|高画質で保存 ↓|Salvar imagem HD ↓|HD-Bild speichern ↓|고화질 이미지 저장 ↓
+family likes|familias a las que les gusta|famiglie a cui piace|familles qui aiment|家族がいいね|famílias curtiram|Familien gefällt das|가족의 좋아요
+""")
+)

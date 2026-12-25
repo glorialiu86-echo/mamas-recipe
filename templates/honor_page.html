@@ -4,11 +4,11 @@
 {% block main %}
 <section class="honor narrow">
 {% if album %}<small>{% say "家庭荣誉卡" "Family honors" %}</small><h1>{{ album }}</h1>
-{% else %}<small>{{ b.family }} · {{ d.cook }} · {{ d.title }}</small><h1 class="pride" dir="auto">{{ d.pride }}</h1>{% if show_photo %}<img class="honor-photo" src="{{ p.get_absolute_url }}picture/?shared=1" alt="{{ d.cook }}">{% endif %}{% endif %}
+{% else %}<small><bdi translate="no">{{ b.family }}</bdi>{% if poster_info.location %} · {{ poster_info.location }}{% endif %}{% if poster_info.show_role %} · {{ poster_info.role }}{% endif %}</small><h1 class="pride" dir="auto" translate="no">{{ d.pride }}</h1>{% if show_photo %}<img class="honor-photo" src="{{ poster_info.photo }}" alt="{{ d.cook }}">{% endif %}<h2 dir="auto">{{ poster_info.title }}</h2>{% endif %}
 {% include 'honors.html' %}
 {% if album %}{% include 'card_controls.html' with kind='family' path=request.path %}
 <a href="{{ album.get_absolute_url }}">{% say "翻开这家人的相册" "Visit the family album" %} →</a>
-{% else %}{% include 'card_controls.html' with kind='recipe' path=request.path %}
+{% else %}{% include 'poster_actions.html' %}
 <a href="{{ p.get_absolute_url }}">{% say "看看这道菜" "See the recipe" %} →</a>{% endif %}
 </section>
 {% endblock %}

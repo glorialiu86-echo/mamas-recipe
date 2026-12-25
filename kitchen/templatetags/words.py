@@ -60,19 +60,15 @@ def mailbox_alert(family):
 @register.simple_tag(takes_context=True)
 def qr_link(context, path):
     """Build scan targets locally. Keep development machines out of posters."""
-    import base64
-    import io
     from urllib.parse import urlsplit
 
-    import qrcode
+    from ..print_qr import artwork
 
     request = context["request"]
     target = request.build_absolute_uri(path)
     if not request.is_secure() or urlsplit(target).hostname in {"localhost", "127.0.0.1", "::1"}:
         return ""
-    buffer = io.BytesIO()
-    qrcode.make(target, box_size=6, border=4).save(buffer, format="PNG")
-    return "data:image/png;base64," + base64.b64encode(buffer.getvalue()).decode()
+    return artwork(target)
 
 
 @register.filter

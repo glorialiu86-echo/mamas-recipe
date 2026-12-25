@@ -2,3 +2,4 @@
 playwright==1.66.1
 ruff==0.17.8
 moto[server]==5.2.7
+zxing-cpp==3.2.2

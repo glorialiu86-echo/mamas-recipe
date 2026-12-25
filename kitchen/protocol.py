@@ -65,6 +65,13 @@ doc["festivals"] = {
     "uniqueItems": True,
 }
 doc["relation"] = string(50, 1)
+doc["highlights"] = {
+    "type": "array",
+    "minItems": 1,
+    "maxItems": 3,
+    "uniqueItems": True,
+    "items": {**string(80, 1), "pattern": r"^[^\r\n]+$"},
+}
 
 memory_kinds = ("first", "why", "story", "interview")
 memory_schema = {
@@ -110,4 +117,17 @@ def parse(raw, *, interview=False):
     for i, step in enumerate(d.get("steps", [])):
         if len(step.splitlines()) > 1:
             raise FieldError(f"recipe.steps[{i}] · one action per string, no line breaks")
+    if "highlights" in d:
+        # Match whole quantities and qualifications, never excerpts of a longer number.
+        facts = [*d.get("steps", [])]
+        for key in ("cues", "conditions", "yield_text"):
+            facts.extend(d.get(key, "").splitlines())
+        for item in d.get("ingredients", []):
+            facts.append(" ".join(v for v in (item["name"], item["amount"], item["unit"]) if v))
+        allowed = {fact.strip() for fact in facts}
+        for i, line in enumerate(d["highlights"]):
+            if not line.strip() or line != line.strip() or line not in allowed:
+                raise FieldError(
+                    f"recipe.highlights[{i}] · copy one complete confirmed step, cue, condition, yield line or ingredient (name amount unit), or omit"
+                )
     return obj

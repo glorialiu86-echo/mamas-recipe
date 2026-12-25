@@ -10,6 +10,11 @@
 {% for key,label in choices %}<option value="{{ key }}" {% if key == chosen %}selected{% endif %}>{{ label }}</option>{% endfor %}
 <option value="custom" {% if chosen == "custom" %}selected{% endif %}>{% say "自定义称呼" "Custom name" %}</option></select></label>
 <label>{% say "选了其他称呼？只写称呼，比如「外孙女」" "For a custom name, enter just the relationship" %}<input type="text" name="custom" value="{{ custom }}" maxlength="32"></label>
+<details><summary>{% say "补充双向称呼译文 · 可选" "Translate custom names · optional" %}</summary>
+<small>{% say "常用称呼已有译文。自定义称呼只填需要的语言。译文会用于两张公开海报。" "Common labels are translated. Both posters may display these names publicly." %}</small>
+{% for lang,pair in label_rows %}<details {% if pair %}open{% endif %}><summary>{{ lang|language_name }}</summary>
+{% if p.doc.relation %}<label>{% say "我叫大厨" "I call the cook" %} · {{ p.doc.relation }}<input name="forward_{{ lang }}" value="{{ pair.forward }}" maxlength="50"></label>{% endif %}
+<label>{% say "大厨叫我 · 仅自定义" "The cook calls me · custom only" %}<input name="reverse_{{ lang }}" value="{{ pair.reverse }}" maxlength="50"></label></details>{% endfor %}</details>
 <h2>{% say "选一张大厨本人的照片" "Choose a photo of the cook" %}</h2>
 <p>{% say "这里只显示已单独公开的照片。没有合适的照片，也可以只送这句话。" "Only photos already shared publicly appear here. You can also share just the words." %}</p>
 <label><input type="radio" name="photo" value="" {% if not selected %}checked{% endif %}> {% say "不放照片" "No photo" %}</label>

@@ -6,7 +6,7 @@ from django.core import signing
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404 as get
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
@@ -55,6 +55,10 @@ def show(r, pk):
 
 def image(r, pk):
     item = get(visible(r), pk=pk, portrait__isnull=False)
+    if "shared" in r.GET and (
+        not item.public or item.book.hidden or str(item.revision) != r.GET.get("rev")
+    ):
+        raise Http404
     return media.serve(r, item.portrait, public=item.public and not item.book.hidden)
 
 

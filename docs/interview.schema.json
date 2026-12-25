@@ -133,6 +133,18 @@
           "maxLength": 50,
           "minLength": 1
         },
+        "highlights": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 3,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "pattern": "^[^\\r\\n]+$"
+          }
+        },
         "memories": {
           "type": "array",
           "maxItems": 20,

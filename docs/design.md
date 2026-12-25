@@ -34,6 +34,6 @@
 
 ## First public recipe
 
-One celebration per family, after a successful public release. The primary action shares the public recipe URL. The secondary action opens the original family page. Never display invented popularity counts. Preserve the cook’s relationship to the recorder, or the exact cook credit if unspecified. Chinese headline lines break after 创立了, with 一个全球后援会！ kept together. Other locales define their own semantic lines and wrapping units. Keep the same type sizes for long names and respect reduced motion.
+One celebration per family, after a successful public release. The primary action opens the recorder and cook sharing choices. The secondary action opens the original family page. Never display invented popularity counts. Preserve the cook’s relationship to the recorder, or the exact cook credit if unspecified. Chinese headline lines break after 创立了, with 一个全球后援会！ kept together. Other locales define their own semantic lines and wrapping units. Keep the same type sizes for long names and respect reduced motion.
 
 Migration 0017 marks albums with evidence of past publication, including surviving public activity. A historical withdrawal that left no evidence cannot be distinguished from an unpublished draft. Future withdrawals retain the milestone.

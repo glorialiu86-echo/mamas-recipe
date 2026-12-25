@@ -164,3 +164,31 @@ class ShortCards(TestCase):
             self.assertContains(response, "ES 饺子")
             self.assertContains(response, "Maestro Wang")
             self.assertContains(response, "secret family")
+
+    def test_highlights_use_same_translation_and_cache(self):
+        self.p.doc.update(steps=["对折2次"], highlights=["对折2次"])
+        self.p.save()
+        result = dict(title="Jiaozi", pride="¡Mi mamá!", highlights=["Doblar 2 veces"])
+        key = covers.identity(self.p, "es")
+        with patch(
+            "kitchen.short_provider.translate", return_value=(json.dumps(result), 340, 58)
+        ) as call:
+            self.assertEqual(self.ask(), {key: None})
+            self.assertTrue(covers.run_one())
+            self.assertEqual(self.ask()[key], result)
+            self.assertEqual(call.call_args.args[0]["highlights"], ["对折2次"])
+            for _ in range(2):
+                poster = self.client.get(self.p.get_absolute_url() + "card/?art=1&lang=es").json()[
+                    "content"
+                ]
+                self.assertEqual(poster["highlights"], result["highlights"])
+                self.assertEqual(poster["quote"], self.p.doc["pride"])
+            self.assertFalse(covers.run_one())
+            call.assert_called_once()
+        for invalid in [[], ["Doblar 3 veces"], "Doblar 2 veces", ["Doblar 2 veces", "extra"]]:
+            with self.assertRaises(ValueError):
+                covers.validated(
+                    json.dumps({**result, "highlights": invalid}), covers.payload(self.p, "es")
+                )
+        self.p.doc["highlights"] = ["对折"]
+        self.assertNotEqual(key, covers.identity(self.p, "es"))
