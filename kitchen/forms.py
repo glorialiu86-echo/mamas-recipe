@@ -144,6 +144,19 @@ class PhotoForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["image"].widget.attrs.update(
+            {
+                "data-preview": t("上传前预览", "Photo preview"),
+                "data-invalid": t(
+                    "请选择 10 MB、2400 万像素以内的 JPG、PNG 或 WebP 照片。",
+                    "Choose JPG, PNG or WebP up to 10 MB and 24 MP.",
+                ),
+                "data-check": t(
+                    "确认照片和家人同意后再保存。",
+                    "Check your photo and family’s permission before saving.",
+                ),
+            }
+        )
         self.fields["image"].label = t(
             "照片 · 可选，只保留压缩版", "Photo · optional, compressed copies only"
         )
@@ -208,7 +221,7 @@ class TaggedPhoto(PhotoForm):
     alignment = forms.ChoiceField(
         choices=Book.Alignment.choices, initial=Book.Alignment.GOOD, required=False
     )
-    relation = forms.CharField(required=False, max_length=50)
+    relation = forms.CharField(required=False, max_length=50, label_suffix="")
     festivals = forms.CharField(required=False, max_length=420)
 
     def __init__(self, *args, **kwargs):

@@ -453,7 +453,7 @@ for (const input of document.querySelectorAll('input[type=file][name=image]')) {
   const preview = document.createElement("img");
   const tip = document.createElement("small");
   tip.setAttribute("role","status");
-  preview.alt = local("上传前预览", "Photo preview");
+  preview.alt = input.dataset.preview;
   preview.hidden = true;
   preview.className = "upload-preview";
   input.after(tip,preview);
@@ -465,14 +465,14 @@ for (const input of document.querySelectorAll('input[type=file][name=image]')) {
     if (!file) return;
     function reject() {
       input.value = "";
-      tip.textContent = local("请选择 10 MB、2400 万像素以内的 JPG、PNG 或 WebP 照片。","Choose JPG, PNG or WebP up to 10 MB and 24 MP.");
+      tip.textContent = input.dataset.invalid;
     }
     if (file.size > 10000000) return reject();
     preview.onerror = reject;
     preview.onload = () => {
       if (preview.naturalWidth*preview.naturalHeight>24000000) return reject();
       preview.hidden = false;
-      tip.textContent = local("确认照片和家人同意后再保存。","Check your photo and family’s permission before saving.");
+      tip.textContent = input.dataset.check;
     };
     preview.src = URL.createObjectURL(file);
   };
