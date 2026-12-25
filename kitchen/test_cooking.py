@@ -3,7 +3,7 @@ import re
 
 from django.test import TestCase
 
-from . import practice, tests
+from . import practice, tests, translations
 from .models import TERMS_VERSION, Confirmation, Note
 
 
@@ -14,6 +14,30 @@ class PublicCooking(TestCase):
 
     def setUp(self):
         tests.Journey.setUp(self)
+
+    def test_personal_request_keeps_original_when_reading_a_family_translation(self):
+        self.save()
+        self.assertNotContains(self.client.get(self.url), 'id="full-request"')
+        self.publish()
+        d = self.p.doc
+        d["pride"] = "原话 </textarea> & ！"
+        d["ingredients"] = [
+            dict(name="样本", original="一撮", amount="10", unit="g", basis="estimated")
+        ]
+        self.p.translations = {"fr": ["FR " + line for line in translations.lines(d)]}
+        self.p.save(update_fields=["doc", "translations"])
+        response = self.anon.get(self.url + "?read=fr", HTTP_ACCEPT_LANGUAGE="es-MX")
+        self.assertTrue(response.context["p"].localized)
+        self.assertContains(response, "原话 &lt;/textarea&gt; &amp; ！")
+        prompt = response.context["translation_request"]
+        self.assertIn("from zh into es", prompt)
+        self.assertNotIn("FR ", prompt)
+        recipe = json.loads(prompt.splitlines()[-1])
+        self.assertEqual(recipe["pride"], d["pride"])
+        self.assertEqual(recipe["ingredients"], d["ingredients"])
+        self.assertFalse({"cook", "family", "credits", "city", "relation", "source"} & recipe.keys())
+        same = self.anon.get(self.url, HTTP_ACCEPT_LANGUAGE="zh-CN")
+        self.assertIn("First ask which language", same.context["translation_request"])
 
     def test_guide_and_markup_are_versioned_public_only(self):
         self.save(

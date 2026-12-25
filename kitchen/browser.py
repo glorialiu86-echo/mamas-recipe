@@ -270,7 +270,15 @@ class TwoKitchens(StaticLiveServerTestCase):
         visitor.add_init_script("Object.defineProperty(window,'Translator',{value:undefined});")
         visitor.goto(base + "/")
         expect(visitor.locator(".pride .reading")).to_have_text("IT " + pride)
+        manual = browser.new_page(locale="it-IT", java_script_enabled=False)
+        manual.goto(url)
+        manual.click("#family-reading-link a")
+        expect(manual.locator(".pride .reading")).to_have_text("IT " + pride)
+        manual.click("#family-reading-link a")
+        expect(manual.locator(".pride .reading")).to_be_hidden()
+        manual.close()
         visitor.goto(url)
+        expect(visitor.locator("#family-reading-link")).to_be_hidden()
         expect(visitor.locator(".pride .reading")).to_be_hidden()
         visitor.click("#original")
         expect(visitor.locator(".pride .reading")).to_be_visible()
@@ -2048,7 +2056,30 @@ class MobileReading(StaticLiveServerTestCase):
                 p.add_init_script("Object.defineProperty(window,'Translator',{value:undefined});")
                 posted = []
                 p.on("request", lambda r: posted.append(r.url) if r.method != "GET" else None)
+                manual = browser.new_page(
+                    java_script_enabled=False,
+                    locale="es-MX",
+                    is_mobile=True,
+                    viewport={"width": 320, "height": 760},
+                )
+                manual.goto(url)
+                manual.locator("details:has(#full-request) > summary").click()
+                handoff = manual.input_value("#full-request")
+                self.assertIn("into es", handoff)
+                expect(manual.locator("#full-request")).to_be_visible()
+                expect(manual.locator("#coach")).to_be_hidden()
+                self.assertTrue(manual.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                manual.close()
+                p.add_init_script("Object.defineProperty(navigator,'clipboard',{value:undefined});")
                 p.goto(url)
+                p.click("#copy-recipe")
+                field = p.locator("#full-request")
+                expect(field).to_be_focused()
+                self.assertEqual(field.input_value(), handoff)
+                self.assertTrue(
+                    field.evaluate("e=>!e.selectionStart && e.selectionEnd===e.value.length")
+                )
+                p.locator("details:has(#full-request) > summary").click()
                 p.click("#reader-tools>summary")
                 prompt = p.input_value("#reader-prompt")
                 self.assertIn("from zh to es.", prompt)

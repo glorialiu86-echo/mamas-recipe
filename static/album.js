@@ -207,7 +207,7 @@ function prepareReader(letter=null) {
   const tools = control("reader-tools");
   const scopes = letter ? [letter] : [byId("story"),byId("recipe")];
   let personal = false;
-  function activate(message) {
+  function activate(message, language="") {
     status.textContent = message;
     scopes.forEach(el => el.classList.remove("original-only"));
     toggle.hidden = false;
@@ -215,28 +215,23 @@ function prepareReader(letter=null) {
     toggle.onclick = function(){
       const original = !scopes[0].classList.contains("original-only");
       scopes.forEach(el => el.classList.toggle("original-only",original));
-      this.textContent = original ? toggle.dataset.switch : label;
+      this.textContent = original ? toggle.dataset.switch + language : label;
     };
   }
   if (info.prepared === "yes") {
-    activate(info.family);
+    const link = control("family-reading-link");
+    activate(info.family, " · " + link.dataset.language);
     if (info.chosen !== "yes") toggle.click();
-    toggle.textContent += " · "+document.querySelector("#story .reading").lang;
+    link.hidden = true;
   }
   let context = "";
   if (!letter) {
     const doc = JSON.parse(byId("doc").textContent);
     context = originRule+JSON.stringify({country:doc.country,region:doc.region})+". ";
-    const recipe = {};
-    for (const field of ["language","country","region","title","pride","festivals","highlights","ingredients","steps","cues","conditions","yield_text","substitutes","storage","unknown"]) {
-      if (doc[field]) recipe[field]=doc[field];
+    if (sourceLanguage === targetLanguage) {
+      const button = control("copy-recipe");
+      button.querySelector("span").textContent = button.dataset.translate;
     }
-    const sameLanguage=sourceLanguage===targetLanguage;
-    if(sameLanguage) control("copy-recipe").querySelector("span").textContent=control("copy-recipe").dataset.translate;
-    const request=sameLanguage ? "First ask which language I need. Then translate this complete family recipe from "+sourceLanguage+" into that language. " :
-      "Translate this complete family recipe from "+sourceLanguage+" into "+targetLanguage+" (or another language I specify). ";
-    control("full-request").value = request+context+"Return a readable recipe, not JSON. Translate original household measures alongside references. Mark estimated as approximate AI estimates, distinct from measured. Preserve the family's voice, all quantities, units, conditions, uncertainties, ingredient order and every step. Never fill gaps, add advice, or invent family memories. If a name has no close equivalent retain it.\n"+JSON.stringify(recipe);
-    control("copy-recipe").hidden=false;
   }
   if (sourceLanguage === targetLanguage) return;
   // The recipe and each letter have separate, explicit lists of public text.
@@ -559,6 +554,11 @@ if (keepGuest) {
 }
 
 for (const button of document.querySelectorAll("[data-copy-prompt]")) button.onclick=copyPrompt;
+const manualCopy = byId("manual-copy");
+if (manualCopy) {
+  byId("coach").hidden = byId("copy-recipe").hidden = false;
+  manualCopy.textContent = manualCopy.dataset.ready;
+}
 const coachReturn = byId("coach-return");
 coachReturn?.addEventListener("click", event => {
   const raw = document.querySelector("#write .practice-import textarea[name=raw]");
