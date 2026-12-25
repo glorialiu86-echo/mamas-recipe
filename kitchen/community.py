@@ -18,10 +18,10 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import media
-from .models import Family, Memory, Note, Page, Portrait, Report, Steward
+from .models import Family, Memory, Note, Page, Portrait, Report, Steward, Tribute
 from .templatetags.words import say as t
 
-MODELS = {"page": Page, "memory": Memory, "note": Note}
+MODELS = {"page": Page, "memory": Memory, "note": Note, "tribute": Tribute}
 OPEN = ("held", "reported", "escalated", "appealed")
 TRAFFIC = re.compile(
     r"https?://|www\.|(?:t\.me|wa\.me|bit\.ly)/|[\w.+-]{1,64}@[\w.-]{1,128}\.[a-z]{2,}|(?:\+?\d[ -]?){11,15}\b|加微[信号]?|私聊返现|刷单返利|buy followers|guaranteed returns|send crypto|<script\b",
@@ -63,6 +63,16 @@ def ignored(family):
 
 
 def scope(obj):
+    if isinstance(obj, Tribute):
+        page = obj.page
+        item = obj.shared_photo
+        return (
+            page.book,
+            page.book.family,
+            page.doc["language"],
+            [obj.relation, obj.custom, page.doc["pride"], page.doc["title"]],
+            item.portrait if item else None,
+        )
     if isinstance(obj, Page):
         return (
             obj.book,
@@ -91,6 +101,8 @@ def fingerprint(obj):
 
 
 def public(obj):
+    if isinstance(obj, Tribute):
+        return obj.enabled and public(obj.page)
     if isinstance(obj, Memory):
         return obj.public and not obj.book.hidden
     page = obj if isinstance(obj, Page) else obj.page
@@ -172,6 +184,8 @@ def close_submission(request, obj):
 def target(case):
     cls = MODELS.get(case.kind)
     obj = cls.objects.filter(pk=case.target).first() if cls else None
+    if isinstance(obj, Tribute) and not public(obj.page):
+        return None
     if obj and scope(obj)[1].pk == case.owner_id and fingerprint(obj) == case.fingerprint:
         return obj
 
@@ -342,7 +356,12 @@ def evidence(request, pk):
 
 
 def take_down(obj):
+    if isinstance(obj, Tribute):
+        obj.enabled = False
+        obj.save(update_fields=["enabled"])
+        return
     if isinstance(obj, Page):
+        Tribute.objects.filter(page=obj).update(enabled=False)
         obj.approved = False
         obj.save(update_fields=["approved"])
         if not obj.book.pages.filter(approved=True).exists():

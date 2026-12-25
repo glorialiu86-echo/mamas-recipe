@@ -38,6 +38,8 @@
 {% if public %}<a href="/about/#terms">Family Share / 1</a>{% endif %}</article>
 {% if public %}<section class="honor narrow" id="postcard">
 <small>{{ d.cook }}　/　{{ d.title }} · v{{ p.number }}</small>
+{% if tribute %}<p><a class="permalink" href="{{ p.get_absolute_url }}thanks/">{% say "看看大厨想分享的那句话" "See the cook’s keepsake" %} ↗</a></p>{% endif %}
+{% if owner %}<p><a class="btn" href="{{ p.get_absolute_url }}thanks/setup/">{% if tribute %}{% say "管理长辈分享页" "Manage the cook’s keepsake" %}{% else %}{% say "给家里大厨做一张夸夸照" "Make a keepsake for the cook" %}{% endif %}</a></p>{% endif %}
 {% include 'honors.html' %}
 <a class="permalink" href="{{ p.get_absolute_url }}card/">{% say "打开拿手菜分享卡" "Open recipe card" %} →</a>
 {% include 'card_controls.html' with kind="recipe" path=p.get_absolute_url %}

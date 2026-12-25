@@ -17,7 +17,7 @@ from jsonschema import ValidationError
 
 from . import community, discovery, intake, mail, media, memories, protocol, translations
 from .forms import Recipe, Reply, Review, Signup, initial, warm_print
-from .models import Book, Family, Note, Page
+from .models import Book, Family, Note, Page, Tribute
 from .templatetags.words import say as t
 
 
@@ -78,9 +78,9 @@ def milestones(family, page=None):
         reports = reports.filter(page=page)
         books = books.filter(pk=page.book_id)
     return dict(
-        stars=books.annotate(total_stars=Count("stars", distinct=True)).aggregate(
-            total=Sum("total_stars")
-        )["total"]
+        stars=books.annotate(
+            total_stars=Count("stars", distinct=True, filter=~Q(stars=family))
+        ).aggregate(total=Sum("total_stars"))["total"]
         or 0,
         success=reports.count(),
         latest_success=reports.select_related("page").order_by("-id").first(),
@@ -216,6 +216,7 @@ def detail(r, pk, v=None, reply=None):
             owner=owner,
             public=public,
             show_photo=show_photo,
+            tribute=public and Tribute.objects.filter(page=p, enabled=True).exists(),
             memories=shared.exclude(portrait_id=p.portrait_id) if p.photo else shared,
             has_private_cover=owner
             and p.photo
@@ -415,6 +416,7 @@ def action(r, pk, v):
                 b.public = False
                 b.proposed = False
                 b.save(update_fields=["public", "proposed"])
+                Tribute.objects.filter(page__book=b).update(enabled=False)
                 b.pages.update(approved=False)
                 for case in b.report_set.filter(kind="page", state__in=["held", "appealed"]):
                     community.audit(case, r, "removed" if case.decision else "cancelled")

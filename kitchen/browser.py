@@ -608,3 +608,84 @@ class MobileCommunity(StaticLiveServerTestCase):
                     )
             finally:
                 browser.close()
+
+
+class MobileTribute(StaticLiveServerTestCase):
+    def test_public_long_image(self):
+        import io
+
+        from django.contrib.auth.models import User
+
+        from . import media
+        from .models import Family
+        from .test_discovery import BASE
+
+        cache.clear()
+        owner = Family.objects.create(manager=User.objects.create(username="keeper"), name="TEST")
+        guest = Family.objects.create(manager=User.objects.create(username="guest"), name="TEST")
+        book = owner.books.create(public=True)
+        words = "我妈做的就是全世界最好吃的！"
+        page = book.pages.create(
+            number=1, approved=True, doc={**BASE, "pride": words, "language": "zh"}
+        )
+        photo = book.memories.create(
+            public=True, kind="photo", portrait=media.fallback(owner, sample_image().read(), None)
+        )
+        book.stars.add(guest)
+        Note.objects.create(
+            page=page, family=guest, kind="success", country="FR", result="not in the poster"
+        )
+        self.client.force_login(owner.manager)
+        session = self.client.cookies["sessionid"].value
+        url = self.live_server_url + page.get_absolute_url() + "thanks/"
+        with sync_playwright() as tool:
+            for engine, width in [(tool.webkit, 390), (tool.chromium, 320)]:
+                browser = engine.launch()
+                try:
+                    config = dict(
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport={"width": width, "height": 820},
+                        locale="zh-CN",
+                        user_agent="Mozilla/5.0 MicroMessenger",
+                    )
+                    setup = browser.new_page(**config)
+                    setup.context.add_cookies(
+                        [dict(name="sessionid", value=session, url=self.live_server_url)]
+                    )
+                    setup.goto(url + "setup/")
+                    setup.select_option("select[name=relation]", "daughter")
+                    setup.check(f'input[name=photo][value="{photo.pk}"]')
+                    with setup.expect_navigation():
+                        setup.tap("button[value=preview]")
+                    setup.check("input[name=consent]")
+                    with setup.expect_navigation():
+                        setup.tap("button[value=publish]")
+                    self.assertEqual(setup.url, url)
+                    p = browser.new_page(**config)
+                    p.goto(url + "?utm_source=test")
+                    expect(p.locator("h1")).to_have_text("我女儿说：" + words)
+                    expect(p.locator("#wechat")).to_be_visible()
+                    expect(p.locator("#places")).to_contain_text("法国")
+                    expect(p.locator("#likes strong")).to_have_text("1")
+                    expect(p.locator("#made strong")).to_have_text("1")
+                    expect(p.locator("body")).not_to_contain_text("not in the poster")
+                    p.tap("#save")
+                    expect(p.locator("#poster")).to_be_visible(timeout=10000)
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    with p.expect_download() as dl:
+                        p.tap("#download")
+                    with Image.open(io.BytesIO(dl.value.path().read_bytes())) as result:
+                        result.load()
+                        self.assertEqual(result.format, "PNG")
+                        self.assertEqual(result.width, 1080)
+                        self.assertGreater(result.height, 1600)
+                    p.reload()
+                    setup.goto(url + "setup/")
+                    with setup.expect_navigation():
+                        setup.tap("button[value=withdraw]")
+                    p.tap("#save")
+                    expect(p.locator("#message")).to_contain_text("刷新")
+                    expect(p.locator("#poster")).not_to_be_visible()
+                finally:
+                    browser.close()

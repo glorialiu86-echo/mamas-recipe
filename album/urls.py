@@ -5,7 +5,7 @@ from django.urls import path
 from django.views.generic import TemplateView
 from django.views.i18n import set_language
 
-from kitchen import community, mail, media, memories, protocol
+from kitchen import community, mail, media, memories, protocol, tribute
 from kitchen import views as k
 
 item = "r/<int:pk>/v/<int:v>/"
@@ -34,6 +34,8 @@ urlpatterns = [
     path("family/<int:pk>/", k.shelf, name="family"),
     path("family/<int:pk>/honors/", k.honor),
     path("recreation/<int:pk>/", k.recreation, name="recreation"),
+    path(item + "thanks/", tribute.show, name="tribute"),
+    path(item + "thanks/setup/", tribute.setup),
     path(item + "card/", k.honor),
     path("spring/", TemplateView.as_view(template_name="spring.html")),
     path("start/", k.start),

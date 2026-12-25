@@ -64,3 +64,18 @@ A space for the first family photo.|Un lugar para la primera foto familiar.|Qui 
 No styling needed. Catch the moment someone brings the dish to the table.|No hace falta posar. Basta con ese instante en que el plato llega a la mesa.|Basta una foto di chi porta il piatto in tavola.|Pas besoin de poser. Saisissez l’instant où le plat arrive à table.|料理を食卓に運ぶ瞬間を、そのまま撮ってみよう。|Basta registrar o momento em que o prato chega à mesa.|Fotografiere einfach den Moment, in dem das Essen auf den Tisch kommt.|요리를 식탁에 올리는 순간을 담아 보세요.
 Save a private page →|Guardar en privado →|Salva in privato →|Garder en privé →|非公開で保存 →|Guardar em privado →|Privat speichern →|비공개로 저장 →
 """)
+
+READING.update(
+    labels("""
+My signature dish|Mi especialidad|La mia specialità|Ma spécialité|私の得意料理|Minha especialidade|Meine Spezialität|내가 자신 있는 요리
+Likes from other families|Me gusta de otras familias|Mi piace da altre famiglie|Mentions J’aime des familles|ほかの家族からのいいね|Curtidas de outras famílias|Gefällt anderen Familien|다른 가족의 좋아요
+Times other families said they made it|Veces que otras familias me dijeron que les salió bien|Quante volte altre famiglie mi hanno detto che ci sono riuscite|Réussites racontées par d’autres familles|ほかの家族から届いた「できたよ」の数|Vezes que outras famílias me contaram que conseguiram|So oft haben mir andere Familien geschrieben, dass es geklappt hat|다른 가족이 성공했다고 알려온 횟수
+Also on the table in|También ha llegado a las mesas de|In tavola anche qui|À table aussi ici|こんな場所の食卓にも|Também chegou às mesas de|Auch hier auf dem Tisch|이곳 식탁에도 올랐어요
+Save picture|Guardar imagen|Salva immagine|Enregistrer l’image|画像を保存|Salvar imagem|Bild speichern|이미지 저장
+Share with family|Compartir con la familia|Condividi in famiglia|Partager en famille|家族に送る|Compartilhar com a família|Mit der Familie teilen|가족과 공유
+Download picture|Descargar imagen|Scarica immagine|Télécharger l’image|画像をダウンロード|Baixar imagem|Bild herunterladen|이미지 다운로드
+Send picture|Enviar imagen|Invia immagine|Envoyer l’image|画像を送る|Enviar imagem|Bild senden|사진 보내기
+Press and hold the picture to save it, then share it with family.|Mantén pulsada la imagen para guardarla y compártela con tu familia.|Tieni premuta la foto per salvarla e condividila con la famiglia.|Appuyez longuement sur l’image pour l’enregistrer puis la partager.|画像を長押しして保存し、家族に送ってください。|Pressione a imagem para salvá-la e enviá-la à família.|Bild gedrückt halten, speichern und mit der Familie teilen.|사진을 길게 눌러 저장하고 가족에게 보내세요.
+See how to make it|Ver la receta|Guarda la ricetta|Voir la recette|作り方を見る|Ver a receita|Zum Rezept|만드는 법 보기
+""")
+)

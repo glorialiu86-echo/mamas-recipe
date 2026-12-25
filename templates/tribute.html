@@ -1,0 +1,46 @@
+{% load words static %}<!doctype html>
+<html lang="{{ request.LANGUAGE_CODE }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title translate="no">{{ headline }}</title>
+<meta name="robots" content="noindex,noarchive">
+{% if not token %}{% include 'social.html' with path=request.path headline=headline summary=d.title %}{% endif %}
+<link rel="stylesheet" href="{% static 'tribute.css' %}">
+{% if not token %}<script defer src="{% static 'tribute.js' %}"></script>{% endif %}</head>
+<body>
+<main>{% if token %}<aside>{% say "预览 · 还没有分享" "Preview · not shared yet" %}</aside>{% endif %}
+<article>
+<div class="top"><img src="{% static 'bowl.svg' %}" width="34" height="34" alt=""> Mama’s Recipe</div>
+<h1 translate="no"><span>{{ prefix }}</span><bdi lang="{{ d.language }}">{{ d.pride }}</bdi></h1>
+{% if photo %}<figure><img id="cook" referrerpolicy="no-referrer" src="{{ photo.get_absolute_url }}image/" alt="{{ d.cook }}" fetchpriority="high"></figure>{% endif %}
+<section class="dish">
+<p class="subtitle">{% say "我的拿手菜" "My signature dish" %}</p>
+<h2 dir="auto" translate="no">{{ d.title }}</h2>
+<p id="by" dir="auto">{{ d.cook }} · {{ d.country|country }}{% if d.region %} {{ d.region }}{% endif %}</p>
+</section>
+{% if likes or made %}
+<section class="news">
+{% if likes %}<p id="likes">{% say "有" "Likes from other families" %} <strong>{{ likes }}</strong>{% say " 个家庭给我点赞" "" %}</p>{% endif %}
+{% if made %}<p id="made">{% say "别家告诉我，他们做成了" "Times other families said they made it" %} <strong>{{ made }}</strong>{% say " 次" "" %}</p>
+{% if places %}<p id="places">{% say "这些地方也端上了这道菜" "Also on the table in" %}<br><span>{{ places|join:" · " }}</span></p>{% endif %}{% endif %}
+</section>{% endif %}
+</article>
+{% if token %}
+<form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
+<label><input type="checkbox" name="consent" required>{% say "大厨和出镜人同意公开这个称呼、原话和所选照片，允许亲友保存和转发。保存的图片无法收回。" "The cook and anyone pictured agree to share this relationship, quote and chosen photo. Saved copies cannot be recalled." %}</label>
+<button name="action" value="publish">{% say "确认，送给家人" "Confirm and share" %}</button><a href="{{ request.path }}">{% say "再改一改" "Make changes" %}</a></form>
+{% else %}
+{% qr_link request.path as qr %}
+<section id="actions" data-qr="{{ qr }}" data-url="{{ request.path }}" data-likes="{{ likes|stringformat:'d' }}" data-made="{{ made|stringformat:'d' }}" data-copy="{% say '链接已复制，可以粘贴到亲友群。' 'Link copied. Paste it into your family chat.' %}" data-failed="{% say '请刷新页面，看看最新的分享内容。' 'Refresh the page for the latest version.' %}">
+<button id="save">{% say "保存长图" "Save picture" %}</button>
+<button class="outline" id="send">{% say "分享给亲友" "Share with family" %}</button>
+<p id="wechat" hidden>{% say "在微信里，也可以点右上角「…」，发送给朋友或分享到朋友圈。" "In WeChat, tap the top-right menu to share with friends or Moments." %}</p>
+<p id="message" role="status"></p>
+<div id="output" hidden><p>{% say "长按下面的图片保存，再发到朋友圈或亲友群。" "Press and hold the picture to save it, then share it with family." %}</p>
+<img id="poster" alt="{% say '我的拿手菜长图' 'My keepsake' %}">
+<a id="download" download="mamas-recipe.png">{% say "下载图片" "Download picture" %}</a>
+<button id="send-image" hidden>{% say "发送图片" "Send picture" %}</button>
+<small>{% say "保存到手机的图片不会随网页收回。" "Saved copies stay on your phone after withdrawal." %}</small></div>
+</section>
+<a class="recipe" href="{{ p.get_absolute_url }}">{% say "看看这道菜怎么做" "See how to make it" %} →</a>
+<footer>{% include "report.html" with kind="tribute" target=card.pk %}</footer>
+{% endif %}
+</main></body></html>

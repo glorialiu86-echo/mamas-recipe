@@ -1,0 +1,27 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f7f3ed;color:#35271f;font:20px/1.55 system-ui,"PingFang SC",sans-serif;text-align:center;overflow-wrap:anywhere}
+main{max-width:620px;margin:auto;padding:16px clamp(12px,4vw,24px) 44px}
+article{background:#fffefa;border-radius:18px;padding:24px clamp(16px,5vw,32px);box-shadow:0 4px 22px #46240a10}
+.top{display:flex;align-items:center;justify-content:center;gap:8px;color:#705344;font-size:18px;font-weight:650}
+h1{font-size:clamp(29px,7.8vw,43px);letter-spacing:-.02em;line-height:1.38;margin:24px 0;text-align:start;text-wrap:pretty}
+h1 span{display:block;color:#a13824;font-size:.86em;margin-bottom:6px}bdi{white-space:pre-wrap}
+figure{margin:0 -5px 24px}
+figure img{display:block;width:100%;max-height:65vh;object-fit:contain;border-radius:9px}
+.dish{margin:16px 0 4px}
+p,h2{margin:4px 0}
+.subtitle{font-size:19px;color:#8f3827}
+h2{font-size:clamp(26px,6vw,35px);line-height:1.4}
+#by{color:#69564a;font-size:19px}
+.news{border-top:1px solid #e7dccc;padding-top:18px;margin-top:22px}
+strong{color:#a13824;font-size:1.25em}
+#places{margin-top:14px}#places span{color:#89402e;font-weight:600}
+#actions,form,aside{margin:20px 0}
+button,#download{display:block;width:100%;border:2px solid #9f3725;font:inherit;font-size:22px;font-weight:650;color:white;background:#9f3725;border-radius:16px;padding:13px 10px;cursor:pointer;margin:12px auto;text-decoration:none}
+button:disabled{opacity:.65}
+.outline{background:transparent;color:#90311e}
+[hidden]{display:none!important}
+#poster{width:100%;display:block;margin:16px 0;box-shadow:0 4px 20px #40231822}
+a,summary{color:#804332;text-underline-offset:4px}
+label{display:block;text-align:start}input[type=checkbox]{width:23px;height:23px;vertical-align:middle;margin-right:10px}
+textarea,input[type=text]{display:block;font:inherit;width:100%;padding:12px}
+footer{margin-top:28px;font-size:17px}

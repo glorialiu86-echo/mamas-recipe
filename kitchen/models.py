@@ -183,3 +183,29 @@ class Memory(models.Model):
 
     def get_absolute_url(self):
         return reverse("memory", args=[self.pk])
+
+
+class Tribute(models.Model):
+    """An opt-in view of one signed-off recipe version, never a copy of its words."""
+
+    page = models.OneToOneField(Page, on_delete=models.CASCADE)
+    relation = models.CharField(max_length=20)
+    custom = models.CharField(max_length=32, blank=True)
+    photo = models.ForeignKey(Memory, null=True, on_delete=models.SET_NULL)
+    revision = models.PositiveIntegerField(default=0)
+    enabled = models.BooleanField(default=False)
+
+    def get_absolute_url(self):
+        return self.page.get_absolute_url() + "thanks/"
+
+    @property
+    def shared_photo(self):
+        item = self.photo
+        if (
+            item
+            and item.book_id == self.page.book_id
+            and item.public
+            and item.portrait_id
+            and item.revision == self.revision
+        ):
+            return item

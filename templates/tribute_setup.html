@@ -1,0 +1,22 @@
+{% extends 'base.html' %}{% load words %}
+{% block main %}
+<article class="narrow paper"><a href="{{ p.get_absolute_url }}">← {{ p.doc.title }}</a>
+<h1>{% say "把这句夸奖送给家里大厨" "Give your words to the cook" %}</h1>
+<p>{% say "这回换大厨发朋友圈，晒晒你写的这句话。" "This time the cook gets to show off what you wrote." %}</p>
+<blockquote dir="auto">{{ p.doc.pride }}</blockquote>
+<form method="post">{% csrf_token %}
+<label>{% say "大厨怎么称呼你？" "What does the cook call you?" %}
+<select name="relation" required><option value="">{% say "请选择" "Choose one" %}</option>
+{% for key,label in choices %}<option value="{{ key }}" {% if key == chosen %}selected{% endif %}>{{ label }}</option>{% endfor %}
+<option value="custom" {% if chosen == "custom" %}selected{% endif %}>{% say "家里的其他称呼" "Another family name" %}</option></select></label>
+<label>{% say "选了其他称呼？只写称呼，比如「外孙女」" "For a custom name, enter just the relationship" %}<input type="text" name="custom" value="{{ custom }}" maxlength="32"></label>
+<h2>{% say "选一张大厨本人的照片" "Choose a photo of the cook" %}</h2>
+<p>{% say "这里只显示已单独公开的照片。没有合适的照片，也可以只送这句话。" "Only photos already shared publicly appear here. You can also share just the words." %}</p>
+<label><input type="radio" name="photo" value="" {% if not selected %}checked{% endif %}> {% say "不放照片" "No photo" %}</label>
+<div class="reel">{% for item in photos %}<label><img loading="lazy" src="{{ item.get_absolute_url }}image/?thumb=1" alt="{% say '相册照片' 'Album photo' %} {{ forloop.counter }}"><input type="radio" name="photo" value="{{ item.pk }}" {% if item.pk|stringformat:"s" == selected %}checked{% endif %}> {% say "选这张" "Use this photo" %}</label>{% endfor %}</div>
+<p><a class="under" href="/r/{{ p.book_id }}/memories/">{% say "到家庭记忆里添加或管理照片" "Add or manage photos in the album" %} →</a></p>
+<button name="action" value="preview">{% say "先看看长辈会收到什么" "Preview the keepsake" %}</button>
+</form>
+{% if existing.enabled %}<p><a class="under" href="{{ existing.get_absolute_url }}">{% say "打开已分享的页面" "Open shared keepsake" %} ↗</a></p>
+<form method="post">{% csrf_token %}<button class="plain" name="action" value="withdraw">{% say "单独收回这张分享页" "Withdraw just this keepsake" %}</button></form>{% endif %}
+</article>{% endblock %}

@@ -10,6 +10,10 @@ An independent, noncommercial, self-hostable family cookbook. [图片与成本](
 
 A returning recorder can review the previous facts before copying them with the interview instructions into a new conversation. The follow-up excludes the pride statement, memories, photos, correspondence and translations. Check names, locations and free text before pasting into another service. The update preview shows changed and omitted fields. A corrected import always creates a new draft and never overwrites the earlier page.
 
+## A keepsake for the cook
+
+[大厨的分享页与长图](docs/tribute.md) · A recorder can share a cook’s own view of the original words of pride, an explicitly chosen public photo and feedback from other kitchens. No login is needed to open the page or save the image.
+
 ## Community care
 
 [社区治理、权限与费用](docs/community.md) · Family feedback, revisions and independent recreations help refine a recipe. Review handles safety and rights concerns. Volunteer access is language-scoped and expires. No paid moderation service is enabled.
