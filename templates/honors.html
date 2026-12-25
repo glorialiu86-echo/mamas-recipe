@@ -1,7 +1,7 @@
 {% load words %}
 {% if success or stars %}<span class="crew trophy" aria-hidden="true"></span>{% endif %}
 {% if latest_success %}
-<h3>{% if latest_success.country and latest_success.share_origin %}{% say "快看，" "Look! A family in " %}{{ latest_success.country|country }}{% say "的厨房也做出了这道菜！" " made it too!" %}{% else %}{% say "又一张餐桌，端上了家里的味道。" "Your dish made it to another table." %}{% endif %}</h3>
+<h3>{% if latest_success.country and latest_success.share_origin %}<bdi>{{ latest_success.country|country }}</bdi> · {% say "快看，这里的家庭也做出了这道菜！" "Look! Another family made it too!" %}{% else %}{% say "又一张餐桌，端上了家里的味道。" "Your dish made it to another table." %}{% endif %}</h3>
 <p><a href="{{ latest_success.get_absolute_url }}">{{ latest_success.page.doc.cook }} · {{ latest_success.page.doc.title }}　{% say "读读这家人的来信" "Read their letter" %} →</a></p>
 {% elif stars %}
 <h3>{% say "快叫大厨来看，有人给咱家点星了！" "Show the cook! Someone left a Star." %}</h3>
@@ -10,7 +10,7 @@
 {% endif %}
 {% if success or stars %}
 <p>{% if stars %}<span>{% include "icon.html" with name="star" filled=True only %} {{ stars }}</span>{% endif %}
-{% if success %}<span>{{ success }} {% say "次成功复现" "successful recreations" %}</span>{% endif %}
+{% if success %}<span>{% honor_count "made" success %}</span>{% endif %}
 </p>
 {% endif %}
 {% include "reach.html" %}

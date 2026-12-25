@@ -134,3 +134,16 @@ def alignment_picker(value, posting=True):
     from kitchen.alignments import options
 
     return {"options": options(), "choice": value or "good", "posting": posting}
+
+
+@register.simple_tag
+def honor_count(kind, n):
+    if not n:
+        return ""
+    zh, one, many = {
+        "star": ("{n} 颗星", "{n} Star", "{n} Stars"),
+        "like": ("{n} 个家庭点赞", "{n} family like", "{n} family likes"),
+        "made": ("{n} 次成功复现", "{n} successful recreation", "{n} successful recreations"),
+        "place": ("{n} 个国家或地区", "{n} country or territory", "{n} countries or territories"),
+    }[kind]
+    return say(zh, one if n == 1 else many).format(n=n)

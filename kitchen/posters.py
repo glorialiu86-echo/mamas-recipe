@@ -5,7 +5,7 @@ from django.utils.translation import override
 
 from . import covers, places, relationships, translations, tribute
 from .models import CoverTranslation, Tribute
-from .templatetags.words import qr_link, say
+from .templatetags.words import honor_count, qr_link
 
 
 def language(request, page):
@@ -90,10 +90,10 @@ def info(request, page, card=None):
         portrait = page.portrait
     with override("zh-hans" if lang == "zh" else lang):
         location = places.location(doc.get("country"), doc.get("region"), lang)
-        likes = say("个家庭点赞", "family likes")
-        made = say("次成功复现", "successful recreations")
         honors = "   ·   ".join(
-            f"{n} {label}" for n, label in ((stats["stars"], likes), (stats["success"], made)) if n
+            filter(
+                None, (honor_count("like", stats["stars"]), honor_count("made", stats["success"]))
+            )
         )
     return dict(
         path=path,
