@@ -35,3 +35,9 @@ Use the explicitly selected interface language first, then the first supported b
 A family can add reviewed translations to a **public text memory** from its own link. The existing copy, paste or file, preview and confirmation workflow uses just that memory as one passage. No recipe fields, photos, other stories or account details accompany it. English is included. A reader opens the original first and can switch with an ordinary link. The visitor copy action always uses the original. Neither workflow sends memories to the cover worker.
 
 Hiding a memory hides all its translations. The family sees saved translations when previewing republication. Changing the source text clears those translations. Each submission checks the current memory revision, and translations stay outside recipe documents. Run migrations through 0023 before starting the updated app.
+
+### Taking a public recipe to a personal AI
+
+The public HTML includes a selectable teaching prompt and a separate translation prompt even if browser scripts fail. Copy buttons appear once interactive. A denied clipboard request selects the text for manual copying. The family translation link also works without scripts.
+
+The translation prompt uses the original public recipe and the visitor's language even while reading another family-reviewed translation. It includes the quote, region context, method and household measurements. Attribution fields, photos and stories stay outside this prompt. Free text may still contain names. Review before sharing. No provider receives this prompt from the site.
