@@ -126,6 +126,9 @@ class SameOriginJourney(StaticLiveServerTestCase):
                     with owner.expect_request("**/memory/*/image/"):
                         owner.click('a[href$="/memories/"]')
                     hide = owner.locator("[value=hide]")
+                    # The navigation can expose unstyled HTML while the stylesheet
+                    # is still in flight. Compare the same grid before/after decode.
+                    expect(owner.locator(".reel:has(article)")).to_have_css("display", "grid")
                     expect(hide).to_be_visible()
                     before = hide.bounding_box()
                     self.assertEqual(len(held), 1)
