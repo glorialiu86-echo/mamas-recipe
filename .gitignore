@@ -10,3 +10,7 @@ data/
 # Local credentials only
 /.secrets/
 *api[Kk]ey*.csv
+
+# Operator recovery material
+*.age
+*.key

@@ -14,7 +14,51 @@ from pathlib import Path
 from portable import restore, verify
 
 
-def run():
+def exercise_offsite(package, destination):
+    """Synthetic data only. Temporary test identities are never operator keys."""
+    root = destination.parent
+    key = root / "test.key"
+    wrong = root / "wrong.key"
+    recipients = root / "recipients"
+    for path in (key, wrong):
+        subprocess.run(["age-keygen", "-o", path], check=True, stderr=subprocess.DEVNULL)
+    subprocess.run(["age-keygen", "-y", "-o", recipients, key], check=True)
+    archive = root / "test.age"
+    tool = [sys.executable, "ops/offsite.py"]
+
+    def reject(output, *args):
+        result = subprocess.run([*tool, *args], stderr=subprocess.PIPE)
+        assert result.returncode and not output.exists()
+
+    reject(archive, "seal", recipients, archive, sys.executable, "-c", "pass")
+    reject(
+        archive,
+        "seal",
+        recipients,
+        archive,
+        sys.executable,
+        "-c",
+        "import sys;sys.stdout.buffer.write(b'checksums'+bytes(503));sys.exit(1)",
+    )
+    subprocess.run([*tool, "seal", recipients, archive, *tool, "stream", package], check=True)
+    payload = archive.read_bytes()
+    assert archive.stat().st_mode & 0o077 == 0
+    assert payload.startswith(b"age-encryption.org/v1") and b"TEST_DISH" not in payload
+    reject(destination, "recover", wrong, archive, destination)
+    cut = root / "partial.age"
+    cut.write_bytes(payload[:-1])
+    reject(destination, "recover", key, cut, destination)
+    subprocess.run([*tool, "recover", key, archive, destination], check=True)
+    for args in (
+        ["seal", recipients, archive, *tool, "stream", package],
+        ["recover", key, archive, destination],
+    ):
+        assert subprocess.run([*tool, *args], stderr=subprocess.PIPE).returncode
+    assert archive.read_bytes() == payload
+    print("Offsite transfer, interruption, wrong identity, truncation and overwrite checks passed")
+
+
+def run(*, offsite=False):
     with tempfile.TemporaryDirectory() as d:
         database = Path(d) / "family.sqlite3"
         package = Path(d) / "backup"
@@ -168,7 +212,10 @@ for pk in (1,2):
         assert len(list(fresh.rglob("base.jpg"))) == 1
         for image in fresh.rglob("*.jpg"):
             assert not image.samefile(package / image.relative_to(fresh))
-        restore(fresh, updated)
+        if offsite:
+            exercise_offsite(fresh, updated)
+        else:
+            restore(fresh, updated)
         verify(package)
         env["PHOTO_ROOT"] = str(updated / "media")
         env["DATABASE"] = str(updated / "db/album.sqlite3")
@@ -338,4 +385,6 @@ os.execv(sys.executable,[sys.executable,"-m","gunicorn",*sys.argv[1:]])""",
 
 
 if __name__ == "__main__":
-    run()
+    if sys.argv[1:] not in ([], ["--offsite"]):
+        raise SystemExit("Usage: smoke.py [--offsite]")
+    run(offsite=bool(sys.argv[1:]))
