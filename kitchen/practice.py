@@ -2,6 +2,7 @@
 
 import json
 import re
+import unicodedata
 from fractions import Fraction
 
 from django import forms
@@ -51,14 +52,40 @@ UNITS = {
     for names, factor in group.items()
     for name in names.split()
 }
-VALUE = re.compile(r"([0-9]{1,9}(?:\.[0-9]{1,6}|/[1-9][0-9]{0,5})?)\s*([^\d\s]+)")
+# Normalize only the numeric spelling for comparison. Applying NFKC to the
+# entire input would turn e.g. a superscript into an ordinary digit.
+NUMERIC = str.maketrans("０１２３４５６７８９．／⁄", "0123456789.//")
+GLYPH = re.compile("[¼½¾⅐-⅞]")
+VALUE = re.compile(
+    r"(?:([0-9]{1,9})[ \u00a0\u202f\u3000]+)?"
+    r"([0-9]{1,9}(?:\.[0-9]{1,6}|/[1-9][0-9]{0,5})?)\s*([^\d\s]+)"
+)
 
 
 def quantity(raw):
-    match = VALUE.fullmatch(raw.strip().lower())
-    if match and match[2] in UNITS:
-        group, factor = UNITS[match[2]]
-        return group, Fraction(match[1]) * factor
+    text = GLYPH.sub(lambda m: " " + unicodedata.normalize("NFKC", m[0]), raw)
+    match = VALUE.fullmatch(text.translate(NUMERIC).strip().lower())
+    if not match or match[3] not in UNITS:
+        return None
+    whole, number, unit = match.groups()
+    amount = Fraction(number)
+    if whole:
+        if not 0 < amount < 1 or "/" not in number:
+            return None
+        amount += int(whole)
+    group, factor = UNITS[unit]
+    return group, amount * factor
+
+
+def change_label(percent):
+    if abs(percent) < Fraction(1, 10):
+        return "<0.1%"
+    tenths = round(abs(percent) * 10)
+    # Both inputs are positive. Rounding down to nothing would imply removal.
+    if percent < 0 and tenths == 1000:
+        return ">99.9%"
+    whole, digit = divmod(tenths, 10)
+    return f"{whole}.{digit}%" if digit else f"{whole}%"
 
 
 def ratio(before, after):
@@ -89,11 +116,10 @@ def compare(doc, data):
         if action == "amount" and factor:
             # A number without a separate unit, range or "to taste" stays literal.
             def value(row):
-                return (
-                    row.get("amount", "").strip() + " " + row.get("unit", "").strip()
-                    if row.get("unit") and row.get("basis") != "estimated"
-                    else ""
-                )
+                unit = row.get("unit", "").strip().lower()
+                if unit not in UNITS or row.get("basis") == "estimated":
+                    return ""
+                return row.get("amount", "").strip() + " " + unit
 
             change = ratio(value(old), value(new))
             if change:
@@ -105,11 +131,7 @@ def compare(doc, data):
                         if percent > 0
                         else t("按份减少", "Less per portion")
                     )
-                    delta = (
-                        "<0.1"
-                        if abs(percent) < Fraction(1, 10)
-                        else f"{float(abs(percent)):.1f}".removesuffix(".0")
-                    ) + "%"
+                    delta = change_label(percent)
                 else:
                     label = t("比例不变", "Same proportion")
         rows.append(

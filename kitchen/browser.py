@@ -3324,9 +3324,9 @@ class MobilePractice(StaticLiveServerTestCase):
                             actual_yield="4份",
                             items=[
                                 dict(action="swap", ref=1, name="替代原料", reason="原料缺货"),
-                                dict(action="amount", ref=2, amount="250", unit="克"),
+                                dict(action="amount", ref=2, amount="¼", unit="kg"),
                                 dict(action="remove", ref=3),
-                                dict(action="amount", ref=4, amount="150", unit="克"),
+                                dict(action="amount", ref=4, amount="0.01", unit="克"),
                             ],
                         )
                         # A shared home link now opens a revision with the ingredients reversed.
@@ -3405,6 +3405,9 @@ class MobilePractice(StaticLiveServerTestCase):
                     if width == 320:
                         expect(p.locator(".practice-diff")).to_contain_text("替代原料")
                         expect(p.locator(".practice-diff")).to_contain_text("25%")
+                        expect(p.locator(".practice-diff")).to_contain_text("¼ kg")
+                        expect(p.locator(".practice-diff")).to_contain_text(">99.9%")
+                        expect(p.locator(".practice-diff")).not_to_contain_text("100%")
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
                 finally:
                     browser.close()

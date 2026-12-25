@@ -40,6 +40,25 @@ class PortionMath(SimpleTestCase):
                 less = self.row(("1/2", "L"), ("750", "毫升"))
                 self.assertEqual((less["symbol"], less["delta"]), ("↓", "25%"))
 
+    def test_fractional_measures_preserve_original_spelling(self):
+        for actual in ("1½", "1 1/2", "１　１／２", "1 1⁄2", "１．５", "1 ½"):
+            with self.subTest(actual=actual):
+                row = self.row(("⅗", "L"), (actual, "L"))
+                self.assertEqual((row["symbol"], row["delta"]), ("↑", "25%"))
+                self.assertEqual(row["before"], "TEST ⅗ L")
+                self.assertEqual(row["after"], f"TEST {actual} L")
+        self.assertEqual(practice.ratio("1½份", "3 servings"), 2)
+        self.assertEqual(practice.ratio("½ kg", "５００ g"), 1)
+        for raw in ("1-1/2", "1 3/2", "1 0/2", "1/0", "½½", "1 2", "1,5", "≈½", "²", "1.0½"):
+            self.assertIsNone(practice.quantity(raw + " g"), raw)
+        for unit in ("碗", "撮", "cups", "掌"):
+            self.assertIsNone(practice.ratio("½" + unit, "1" + unit))
+
+    def test_remaining_ingredient_never_looks_removed(self):
+        for actual, expected in [("0.01", ">99.9%"), ("0.2", "99.9%"), ("199.99", "<0.1%")]:
+            row = self.row(("100", "g"), (actual, "g"))
+            self.assertEqual((row["symbol"], row["delta"]), ("↓", expected))
+
     def test_unknowns_only_display_facts(self):
         for amount, unit, opts in [
             ("100", "g", dict(comparable=False)),
@@ -47,6 +66,9 @@ class PortionMath(SimpleTestCase):
             ("100", "g", dict(actual_yield="3–4份")),
             ("100", "ml", {}),
             ("100", "cups", {}),
+            ("1", "½ g", {}),
+            ("1", "1/2 g", {}),
+            ("¼", "kg", dict(comparable=False)),
             ("适量", "g", {}),
             ("1.2.3", "g", {}),
             ("0", "g", {}),
