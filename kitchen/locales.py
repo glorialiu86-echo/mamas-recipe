@@ -663,3 +663,22 @@ Use each original row only once.|Usa cada fila original una sola vez.|Usa ogni r
 Choose a recreation or attempt for practice details.|Elige si lo preparaste o fue un intento.|Indica se hai rifatto il piatto o se era una prova.|Précisez si vous avez réussi le plat ou fait un essai.|調理メモには完成または試作の記録を選んでください。|Indique se fez o prato ou se foi uma tentativa.|Gib für Kochnotizen an, ob es geklappt hat oder ein Versuch war.|조리 메모는 완성 또는 시도 기록을 선택하세요.
 """)
 )
+
+# Each option explains the deferred switch in the language the reader picked.
+LANGUAGE_NEXT = {
+    "zh-hans": "填写内容还在，下一页将使用中文。",
+    "en": "Your entries are still here. The next page will be in English.",
+    "es": "Tus datos siguen aquí. La próxima página estará en español.",
+    "it": "Il testo è ancora qui. La prossima pagina sarà in italiano.",
+    "fr": "Votre saisie reste ici. La prochaine page sera en français.",
+    "ja": "入力内容はそのままです。次のページから日本語になります。",
+    "pt": "Seu texto continua aqui. A próxima página estará em português.",
+    "de": "Deine Eingaben bleiben hier. Die nächste Seite ist auf Deutsch.",
+    "ko": "작성한 내용은 그대로예요. 다음 페이지부터 한국어로 표시돼요.",
+}
+
+READING.update(
+    labels("""
+Couldn’t switch languages. Your entries are still here.|No se pudo cambiar el idioma. Tus datos siguen aquí.|Cambio di lingua non riuscito. Il testo è ancora qui.|Changement de langue impossible. Votre saisie reste ici.|言語を変更できませんでした。入力内容はそのままです。|Não foi possível mudar o idioma. Seu texto continua aqui.|Sprachwechsel fehlgeschlagen. Deine Eingaben bleiben hier.|언어를 바꾸지 못했어요. 작성한 내용은 그대로예요.
+""")
+)

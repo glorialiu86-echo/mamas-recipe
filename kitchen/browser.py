@@ -1955,6 +1955,10 @@ class MobilePractice(StaticLiveServerTestCase):
             expect(p.locator("#practice-return")).to_contain_text("Ver con la versión original")
             self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
             p.tap("#practice-return")
+            # A preview is a POST response. Reloading its action URL would lose
+            # the imported changes even before the reader edits the form.
+            p.select_option(".locale", "fr")
+            expect(p.locator("#language-status")).to_contain_text("français")
             expect(p.locator("#id_result")).to_have_value("Me quedó crujiente.")
             expect(p.locator("#id_diff-0-confirm")).not_to_be_checked()
             expect(p.locator("#id_diff-0-action")).to_have_value("swap")
@@ -1966,6 +1970,7 @@ class MobilePractice(StaticLiveServerTestCase):
             p.tap("[value=note]")
             expect(p.locator(".practice-diff").first).to_contain_text("calabacín")
             self.assertTrue(p.url.startswith(url + "#letter-"))
+            expect(p.locator("html")).to_have_attribute("lang", "fr")
         note = Note.objects.get()
         self.assertEqual(note.page, first)
         self.assertEqual(note.practice["items"], json.loads(text)["items"])
@@ -2915,3 +2920,116 @@ class MobileGuestPublication(StaticLiveServerTestCase):
                     self.assertEqual(guest.request.get(p.url + "picture/?shared=1").status, 404)
         self.assertEqual(Book.objects.filter(public=True).count(), len(LANGUAGES[2:]))
         self.assertEqual(Page.objects.filter(number=1, approved=False).count(), len(LANGUAGES[2:]))
+
+
+class MobileDraftLanguage(StaticLiveServerTestCase):
+    def test_preserve_interview_on_language_change(self):
+        from pathlib import Path
+        from urllib.parse import parse_qs
+
+        cache.clear()
+        raw = (Path(__file__).parent / "fixtures/gemini-ja-zh.txt").read_text()
+        with sync_playwright() as tool:
+            for engine in (tool.chromium, tool.webkit):
+                with self.subTest(engine=engine.name), engine.launch() as browser:
+                    p = browser.new_page(
+                        is_mobile=True,
+                        has_touch=True,
+                        locale="en",
+                        viewport={"width": 320, "height": 780},
+                    )
+                    p.set_default_timeout(3500)
+                    posts = []
+                    p.on("request", lambda req: posts.append(req) if req.method == "POST" else None)
+                    p.goto(self.live_server_url + "/start/")
+                    p.select_option(".locale", "ja")
+                    expect(p.locator("html")).to_have_attribute("lang", "ja")
+                    posts.clear()
+                    if engine.name == "chromium":
+                        p.route("**/static/album.js", lambda route: route.abort(), times=1)
+                        p.reload()
+                        p.fill("#raw", raw)
+                        p.add_script_tag(url="/static/album.js?late")
+                    else:
+                        p.set_input_files(
+                            "[name=document]",
+                            dict(name="sample.txt", mimeType="text/plain", buffer=raw.encode()),
+                        )
+                    p.select_option(".locale", "fr")
+                    expect(p.locator("#language-status")).to_contain_text("français", timeout=2500)
+                    self.assertEqual(len(posts), 1)
+                    self.assertTrue(posts[0].url.endswith("/language/"))
+                    self.assertEqual(
+                        set(parse_qs(posts[0].post_data)), {"language", "csrfmiddlewaretoken"}
+                    )
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    self.assertEqual(
+                        p.evaluate(
+                            "Object.keys(localStorage).length+Object.keys(sessionStorage).length"
+                        ),
+                        0,
+                    )
+                    expect(p.locator("html")).to_have_attribute("lang", "ja")
+                    if engine.name == "chromium":
+                        expect(p.locator("#raw")).to_have_value(raw)
+                    else:
+                        self.assertEqual(
+                            p.locator("[name=document]").evaluate("el=>el.files[0].name"),
+                            "sample.txt",
+                        )
+                    p.tap("button[name=import]")
+                    expect(p.locator("html")).to_have_attribute("lang", "fr")
+                    expect(p.locator("h1")).to_have_text("拌黄瓜")
+                    expect(p.locator("#recipe")).to_contain_text("两根手指捏一撮")
+        self.assertFalse(Page.objects.exists())
+
+    def test_edit_survives_failed_switch_and_another_tab(self):
+        from .models import Portrait
+
+        cache.clear()
+        with sync_playwright() as tool:
+            for engine in (tool.chromium, tool.webkit):
+                with self.subTest(engine=engine.name), engine.launch() as browser:
+                    errors = []
+                    p = household(
+                        browser, self.live_server_url, errors, "cook-" + engine.name, "zh-CN", 360
+                    )
+                    p.goto(self.live_server_url + "/record/?manual=1")
+                    expect(p.locator(".locale")).to_be_visible()
+                    text = "我的原话，逗号也留着！"
+                    p.fill("#id_pride", text)
+                    p.set_input_files(
+                        "#id_image",
+                        dict(name="test.jpg", mimeType="image/jpeg", buffer=sample_image().read()),
+                    )
+                    expect(p.locator(".upload-preview")).to_be_visible()
+                    p.check("#id_permission")
+                    # Simulate returning from a chat tab with the original page still alive.
+                    with p.expect_popup() as popup:
+                        p.evaluate("window.open('/about/', '_blank'); void 0")
+                    other = popup.value
+                    other.wait_for_load_state()
+                    other.bring_to_front()
+                    p.bring_to_front()
+                    other.close()
+                    posts = []
+                    p.on(
+                        "request",
+                        lambda req: posts.append(req.url) if req.method == "POST" else None,
+                    )
+                    p.route("**/language/", lambda route: route.abort(), times=1)
+                    p.select_option(".locale", "es")
+                    expect(p.locator("#language-status")).to_contain_text("没能切换")
+                    expect(p.locator(".locale")).to_have_value("zh-hans")
+                    p.select_option(".locale", "es")
+                    expect(p.locator("#language-status")).to_contain_text("español")
+                    expect(p.locator("#id_pride")).to_have_value(text)
+                    expect(p.locator("#id_permission")).to_be_checked()
+                    expect(p.locator(".upload-preview")).to_be_visible()
+                    self.assertEqual(
+                        p.locator("#id_image").evaluate("el=>el.files[0].name"), "test.jpg"
+                    )
+                    self.assertEqual(posts, [self.live_server_url + "/language/"] * 2)
+                    self.assertEqual(errors, [])
+        self.assertFalse(Portrait.objects.exists())
+        self.assertFalse(Page.objects.exists())
