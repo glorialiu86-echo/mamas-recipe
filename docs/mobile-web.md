@@ -28,6 +28,12 @@
 
 用 `python manage.py test kitchen.tests.Journey.test_memory_share_is_independent_of_recipe_and_drafts kitchen.browser.MobilePrivateAlbum` 核对访问范围、未发布修订、收回、手动复制、预览图解码及关闭脚本后的往返。第三方平台可独立生成摘要或保留已抓取的副本。
 
+### 更新后找回以前的试做
+
+来信区只展示所读版本的反馈。其他公开版本有可见的试做或成功记录时，版本链接会直接定位到那一版最近的一条试做记录。括号内是可见记录条数，包括未成功的尝试，不代表人数或成功次数。不会把旧版的食材位置和用量套到新版中。撤回、隐藏、屏蔽后再次访问会重新筛选。
+
+运行 `python manage.py test kitchen.test_practice kitchen.browser.MobilePractice`。在新版颠倒食材顺序后，从新版回访旧版，验证原料引用、替换确认、成品照、对比和独立链接。另用 320 像素 WebKit 禁用脚本检查九语排版，测试数据为八个公开版本，前七版各有一到七条模拟试做记录。
+
 ### 从 AI 教学回到原版
 
 「让 AI 教我做」给出的回程链接是 `/r/{book}/v/{version}/?write=practice#write`，只携带菜谱和版本，不把对话或复现反馈写入网址。首次注册或登录后直接看到粘贴框、文件选择与预览按钮。成功导入后才进入确认发送步骤。普通写信和旧版 `?write=1#write` 继续可用。

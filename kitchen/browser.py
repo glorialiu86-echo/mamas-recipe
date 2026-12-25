@@ -2744,6 +2744,15 @@ class MobilePractice(StaticLiveServerTestCase):
                     feedback = "模拟试做反馈" if width == 320 else "直接填写"
                     letter = p.locator("[id^=letter-]").filter(has_text=feedback).first
                     expect(letter).to_be_visible()
+                    anchor = p.url
+                    p.goto(self.live_server_url + latest.get_absolute_url())
+                    expect(p.locator(".practice-diff")).to_have_count(0)
+                    crosslink = p.locator("#practice-versions a")
+                    expect(crosslink).to_have_text("v1 (1)" if width == 320 else "v1 (2)")
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    crosslink.click()
+                    expect(p).to_have_url(anchor)
+                    expect(letter).to_be_in_viewport()
                     letter.locator(".permalink").click()
                     expect(p.locator("article img").first).to_be_visible()
                     expect(p.locator(".practice-diff")).to_contain_text("新增原料")

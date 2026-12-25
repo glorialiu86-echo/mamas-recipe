@@ -116,6 +116,7 @@ In our family album|En nuestro álbum familiar|Nel nostro album di famiglia|Dans
 See the cook’s keepsake|Ver el recuerdo de quien cocina|Vedi il ricordo di chi cucina|Voir le souvenir en cuisine|作った人の記念写真を見る|Ver a lembrança de quem cozinha|Erinnerungsfoto ansehen|요리한 분의 기념사진 보기
 Open family honors|Ver los logros familiares|Riconoscimenti di famiglia|Fiertés de famille|家族の記念カードを見る|Ver conquistas da família|Familienerfolge ansehen|가족의 자랑 보기
 Open recipe card|Ver tarjeta de la receta|Apri scheda della ricetta|Voir la fiche recette|レシピカードを見る|Ver cartão da receita|Rezeptkarte öffnen|레시피 카드 보기
+Cooking notes on other versions|Pruebas de otras versiones|Prove di altre versioni|Essais des autres versions|ほかの版で作った記録|Testes de outras versões|Kochberichte zu anderen Versionen|다른 버전으로 만든 기록
 Open recreation|Ver cómo le salió|Guarda il risultato|Voir le résultat|作ってみた記録を見る|Ver o resultado|Ergebnis ansehen|따라 만든 기록 보기
 Previous|Anterior|Precedente|Précédent|前へ|Anterior|Zurück|이전
 Next|Siguiente|Avanti|Suivant|次へ|Próxima|Weiter|다음

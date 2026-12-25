@@ -10,7 +10,7 @@ from django.core import signing
 from django.core.exceptions import ValidationError as PhotoError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, F, OuterRef, Q, Subquery, Sum
+from django.db.models import Count, F, Max, OuterRef, Q, Subquery, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404 as get
@@ -341,6 +341,21 @@ def detail(r, pk, v=None, reply=None):
     b = p.book
     owner = b.family == me(r)
     public = b.public and p.approved and not b.hidden
+    versions = pages(r, b).only("book_id", "number", "approved").order_by("-number")
+    ignored = community.ignored(me(r))
+    # Keep the diff and the full letter on their original ingredient list.
+    practice_versions = []
+    if public and len(versions) > 1:
+        practice_versions = (
+            Note.objects.filter(
+                page__book=b, page__approved=True, hidden=False, kind__in=("success", "attempt")
+            )
+            .exclude(page=p)
+            .exclude(family_id__in=ignored)
+            .values("page__number")
+            .annotate(total=Count("pk"), newest=Max("pk"))
+            .order_by("-page__number")
+        )
     p.reader_target = translations.preferred(r)
     choice = r.GET.get("read")
     p.chosen = bool(public and choice in p.translations)
@@ -402,11 +417,12 @@ def detail(r, pk, v=None, reply=None):
             else None,
             reasons=mail.reasons(),
             gaps=intake.missing(p.doc),
-            versions=pages(r, b).order_by("-number"),
+            versions=versions,
+            practice_versions=practice_versions,
             reply=reply,
             current=p == pages(r, b).last()
             or (owner and not public and community.cases(p).filter(state="cleared").exists()),
-            notes=letters(p).exclude(family_id__in=community.ignored(me(r))) if public else [],
+            notes=letters(p).exclude(family_id__in=ignored) if public else [],
             blocked=community.blocked(me(r), b.family),
             **(milestones(b.family, p) if public else {}),
             classification=alignments.selected(b.alignment),
