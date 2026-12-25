@@ -110,6 +110,8 @@
   for (const root of document.querySelectorAll(".postcard:not(.fan-kit)")) {
     const find = selector => root.querySelector(selector);
     if (find("#party-options")) {
+      find("#party-options").hidden = true;
+      find(".share").hidden = false;
       find(".share").onclick = () => {
         find(".share").hidden = true;
         find("#party-options").hidden = false;

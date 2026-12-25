@@ -1620,6 +1620,7 @@ class MobileCommunity(StaticLiveServerTestCase):
 class MobileTribute(StaticLiveServerTestCase):
     def test_public_long_image(self):
         import io
+        import re
 
         from django.contrib.auth.models import User
 
@@ -1688,10 +1689,34 @@ class MobileTribute(StaticLiveServerTestCase):
                         self.assertEqual(result.format, "PNG")
                         self.assertEqual(result.width, 1080)
                         self.assertGreater(result.height, 1600)
-                    p.reload()
+                    p.evaluate("""() => {
+                        Object.defineProperty(navigator, 'share', {value: async data=>{window.shared=data}});
+                    }""")
+                    p.tap("#send")
+                    self.assertEqual(list(p.evaluate("window.shared")), ["url"])
+                    self.assertEqual(p.request.get(p.evaluate("window.shared.url")).status, 200)
+                    # Simulate returning from another application with an existing PNG.
+                    p.evaluate("""() => {
+                        window.background = hidden => {
+                            Object.defineProperty(document,'hidden',{value:hidden,configurable:true});
+                            document.dispatchEvent(new Event('visibilitychange'));
+                        };
+                        window.background(true);
+                    }""")
+                    expect(p.locator("#output")).to_be_hidden(timeout=1200)
+                    p.evaluate("background(false)")
+                    expect(p.locator("#poster")).to_be_visible()
+                    p.evaluate("background(true)")
                     setup.goto(url + "setup/")
                     with setup.expect_navigation():
                         setup.tap("button[value=withdraw]")
+                    p.evaluate("background(false)")
+                    expect(p.locator("#message")).to_contain_text("刷新")
+                    expect(p.locator("#download")).not_to_have_attribute("href", re.compile(".+"))
+                    expect(p.locator("#poster")).not_to_have_attribute("src", re.compile(".+"))
+                    expect(p.locator("#send")).to_be_disabled()
+                    expect(p.locator("#copy-link")).to_be_disabled()
+                    self.assertEqual(p.request.get(p.evaluate("window.shared.url")).status, 404)
                     p.tap("#save")
                     expect(p.locator("#message")).to_contain_text("刷新")
                     expect(p.locator("#poster")).not_to_be_visible()
@@ -3481,6 +3506,17 @@ class MobilePosterLanguage(StaticLiveServerTestCase):
                     )
                     p.tap("#save")
                     expect(p.locator("#poster")).to_be_visible(timeout=8000)
+                    # Returning offline must not leave an unchecked PNG available.
+                    p.context.set_offline(True)
+                    p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+                    expect(p.locator("#message")).to_contain_text("refresh")
+                    expect(p.locator("#output")).to_be_hidden()
+                    expect(p.locator("#download")).not_to_have_attribute("href", re.compile(".+"))
+                    expect(p.locator("#id_result")).to_have_value("TEST draft")
+                    p.context.set_offline(False)
+                    p.tap("#save")
+                    expect(p.locator("#poster")).to_be_visible(timeout=8000)
+                    expect(p.locator("#copy-link")).to_be_enabled()
                     p.select_option("#poster-lang", "es")
                     expect(p.locator(".poster-picks")).to_contain_text("TEST ES step")
                     expect(p.locator("#poster")).not_to_be_visible()

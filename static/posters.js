@@ -52,8 +52,8 @@
       controls.forEach(el=>el.disabled=false);
     }
   };
-  async function verify(refresh=false){
-    const latest=await projection(url);
+  async function verify(refresh=false, signal){
+    const latest=await projection(url,signal);
     if(refresh && info.kind==="recorder") info.honors=latest.content.honors;
     if(refresh && info.kind==="cook"){
       info.awards=latest.content.awards;
@@ -75,6 +75,7 @@
     clearPoster();
     status.textContent=data.failed;
     picker.disabled=button.disabled=false;
+    $("send").disabled=$("copy-link").disabled=true;
   }
   async function copy(){
     try { await navigator.clipboard.writeText(url.href);status.textContent=data.copy; }
@@ -88,7 +89,7 @@
   $("copy-link").onclick=copy;
   $("send").onclick=async ()=>{
     if(!navigator.share) return copy();
-    try { await navigator.share({url:url.href,title:info.prefix+info.quote}); }
+    try { await navigator.share({url:url.href}); }
     catch(e){ if(e.name!=="AbortError") await copy(); }
   };
   async function picture(src){
@@ -380,7 +381,32 @@
     await verify();
     return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(),"image/png"));
   }
-  let blobURL;
+  let blobURL, pending;
+  // A family can revoke a portrait or a whole tribute while a reader is away.
+  // Hide the PNG until the original public projection is confirmed again.
+  document.addEventListener("visibilitychange", async ()=>{
+    if (!blobURL || !$("poster").hasAttribute("src")) return;
+    pending?.abort();
+    $("output").hidden=true;
+    picker.disabled=button.disabled=$("send").disabled=$("copy-link").disabled=true;
+    status.textContent="…";
+    if (document.hidden) return;
+    const controller=new AbortController();
+    pending=controller;
+    const timer=setTimeout(()=>controller.abort(),10000);
+    try {
+      await verify(false,controller.signal);
+      if (pending!==controller || document.hidden) return;
+      $("output").hidden=false;
+      status.textContent="";
+      picker.disabled=button.disabled=$("send").disabled=$("copy-link").disabled=false;
+    } catch {
+      if (pending===controller && !document.hidden) stale();
+    } finally {
+      clearTimeout(timer);
+      if (pending===controller) pending=null;
+    }
+  });
   button.onclick=async ()=>{
     picker.disabled=button.disabled=true;clearPoster();status.textContent="…";
     try {
@@ -393,7 +419,8 @@
       const reader=new FileReader();
       reader.onload=()=>{
         $("poster").src=reader.result;
-        $("output").hidden=false;
+        $("output").hidden=document.hidden;
+        $("send").disabled=$("copy-link").disabled=false;
         status.textContent="";
         $("output").scrollIntoView({block:"start"});
         picker.disabled=button.disabled=false;

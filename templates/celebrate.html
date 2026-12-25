@@ -15,8 +15,8 @@
 <i class="crew"></i><i class="party-star"></i><i class="party-star little"></i>
 </div>
 <h1><b>{{ cheer }}</b>{% for line in lines %}{{ gap }}<span class="cheer-line">{% for phrase in line %}{% if not forloop.first %}{{ gap }}{% endif %}<span>{{ phrase }}</span>{% endfor %}</span>{% endfor %}</h1>
-<div class="postcard" data-path="{{ p.get_absolute_url }}"><button type="button" class="share">{% include "icon.html" with name="share" only %}{% say "炫耀一下" "Show it off" %}</button>
-<div hidden id="party-options"><a class="btn" href="{{ p.get_absolute_url }}card/">{% say "我来炫耀" "Show it off" %}</a><a class="btn" href="{{ p.get_absolute_url }}thanks/setup/">{% say "发给家人" "Send to family" %}</a></div></div>
+<div class="postcard" data-path="{{ p.get_absolute_url }}"><button type="button" class="share" hidden>{% include "icon.html" with name="share" only %}{% say "炫耀一下" "Show it off" %}</button>
+<div id="party-options"><a class="btn" href="{{ p.get_absolute_url }}card/">{% say "我来炫耀" "Show it off" %}</a><a class="btn" href="{{ p.get_absolute_url }}thanks/setup/">{% say "发给家人" "Send to family" %}</a></div></div>
 <a class="club" href="{{ p.book.family.get_absolute_url }}">{% say "看看我家的后援会" "See our family’s fan club" %} <span aria-hidden="true">→</span></a>
 </section>
 {% endblock %}
