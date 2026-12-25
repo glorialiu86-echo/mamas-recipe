@@ -186,6 +186,45 @@ class CookingNotes(TestCase):
         )
         self.assertFalse(Note.objects.exists())
 
+    def test_other_versions_link_only_to_visible_cooking_notes(self):
+        book = self.p.book
+        other = book.pages.create(number=2, approved=True, doc={**self.p.doc, "title": "TEST V2"})
+        draft = book.pages.create(number=3, doc={**self.p.doc, "title": "TEST DRAFT"})
+
+        def post(page, kind, **kwargs):
+            return page.notes.create(
+                family=self.other.family, kind=kind, result="V1 FEEDBACK", **kwargs
+            )
+
+        post(draft, "success")
+        post(self.p, "attempt", hidden=True)
+        post(self.p, "safety")
+        self.assertNotContains(self.anon.get(other.get_absolute_url()), 'id="practice-versions"')
+        first = post(self.p, "success")
+        latest = post(self.p, "attempt")
+        post(self.p, "safety")
+        target = self.url + f"#letter-{latest.pk}"
+        for path in [book.get_absolute_url(), other.get_absolute_url()]:
+            response = self.anon.get(path)
+            self.assertContains(response, f'href="{target}"', count=1)
+            self.assertContains(response, "v1 (2)")
+            self.assertNotContains(response, "V1 FEEDBACK")
+            self.assertNotContains(response, "TEST DRAFT")
+            self.assertEqual(response.context["success"], 0)
+        self.assertNotContains(self.anon.get(self.url), 'id="practice-versions"')
+        self.assertNotContains(self.client.get(draft.get_absolute_url()), 'id="practice-versions"')
+        self.home.blocked.add(self.other.family)
+        self.assertNotContains(self.client.get(other.get_absolute_url()), 'id="practice-versions"')
+        self.assertContains(self.anon.get(other.get_absolute_url()), target)
+        latest.hidden = True
+        latest.save()
+        response = self.anon.get(other.get_absolute_url())
+        self.assertContains(response, self.url + f"#letter-{first.pk}")
+        self.assertContains(response, "v1 (1)")
+        self.p.approved = False
+        self.p.save()
+        self.assertNotContains(self.anon.get(other.get_absolute_url()), 'id="practice-versions"')
+
     def test_reader_language_does_not_change_source_or_invent_a_location(self):
         from .locales import LANGUAGES
 
