@@ -40,6 +40,7 @@ From the albums|Álbumes de familia|Album di famiglia|Albums de famille|家族�
 By|De|Di|Par|作った人|Por|Von|만든 사람
 Share ↗|Compartir ↗|Condividi ↗|Partager ↗|共有 ↗|Partilhar ↗|Teilen ↗|공유 ↗
 Original|Original|Originale|Original|原文|Original|Original|원문
+Copied|Copiado|Copiato|Copié|コピー済み|Copiado|Kopiert|복사됨
 Copy original|Copiar original|Copia originale|Copier l’original|原文をコピー|Copiar original|Original kopieren|원문 복사
 Ingredients|Ingredientes|Ingredienti|Ingrédients|材料|Ingredientes|Zutaten|재료
 Method|Preparación|Preparazione|Préparation|作り方|Preparo|Zubereitung|만드는 법

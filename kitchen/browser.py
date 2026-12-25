@@ -1944,6 +1944,76 @@ class GuestInterview(StaticLiveServerTestCase):
 
 
 class MobileReading(StaticLiveServerTestCase):
+    def test_copy_original_in_embedded_browsers(self):
+        from django.contrib.auth.models import User
+
+        from .models import Family, Memory
+
+        family = Family.objects.create(name="TEST", manager=User.objects.create_user("copy"))
+        book = Book.objects.create(family=family, public=True)
+        page = Page.objects.create(
+            book=book,
+            number=1,
+            approved=True,
+            doc=dict(
+                title="测试原文",
+                cook="测试家人",
+                country="CN",
+                region="浙江",
+                language="zh",
+                pride="测试宣言",
+                ingredients=[dict(name="样本", original="抓一小把", amount="", unit="")],
+                steps=["测试 </textarea> ½"],
+            ),
+        )
+        Memory.objects.create(book=book, kind="story", text="PRIVATE STORY")
+        url = self.live_server_url + page.get_absolute_url()
+        expected = self.client.get(page.get_absolute_url() + "export/").json()["recipe"]
+        with sync_playwright() as pw:
+            for engine in (pw.chromium, pw.webkit):
+                with self.subTest(engine=engine.name), engine.launch() as browser:
+                    p = browser.new_page(
+                        locale="es-MX",
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport={"width": 320, "height": 720},
+                    )
+                    p.add_init_script("""Object.defineProperty(navigator, 'clipboard', {
+                        value:{writeText:text=>new Promise((resolve,reject)=>{
+                            window.written=text; window.finishCopy=resolve; window.denyCopy=reject
+                        })}
+                    })""")
+                    p.goto(url)
+                    button = p.locator("#copy")
+                    field = p.locator("#original-text")
+                    button.tap()
+                    expect(field).to_be_visible(timeout=4500)
+                    expect(field).to_be_focused()
+                    self.assertTrue(
+                        field.evaluate("e=>!e.selectionStart && e.selectionEnd===e.value.length")
+                    )
+                    self.assertEqual(json.loads(field.input_value()), expected)
+                    self.assertNotIn("PRIVATE STORY", field.input_value())
+                    p.evaluate("finishCopy()")
+                    expect(button).to_have_text("Seleccionado · copia ahora")
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    p.reload()
+                    button.tap()
+                    p.locator("#coach").focus()
+                    p.evaluate("denyCopy()")
+                    expect(p.locator("#coach")).to_be_focused()
+                    expect(field).to_be_hidden()
+                    button.tap()
+                    p.evaluate("finishCopy()")
+                    expect(button).to_have_text("Copiado")
+                    self.assertEqual(json.loads(p.evaluate("written")), expected)
+                    expect(field).to_be_hidden()
+                    p.reload()
+                    button.tap()
+                    p.evaluate("denyCopy()")
+                    expect(field).to_be_focused()
+                    expect(button).to_be_visible()
+
     def test_letter_translation_is_independent(self):
         from django.contrib.auth.models import User
 

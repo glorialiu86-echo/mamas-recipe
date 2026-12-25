@@ -56,7 +56,9 @@ On the version page, the family manager can prepare a prompt for their own AI ch
 
 ### Reading across languages
 
-Public cards prioritize matching family translations of the title and quote. The [card worker](cover-translation.md) only translates these two fields. Machine translations never enter family exports, tributes, the editable document or the search index. The original-language switch hides translated card text.
+Public cards prioritize family translations. The [card worker](cover-translation.md) can translate the title, quote, approved highlights and custom relationship labels. Search can reuse cached public titles and relationship labels. Quotes and highlights stay out of the search index. Machine translations never overwrite the original or enter the recipe export. The original-language switch hides translated card text.
+
+**Copy original** copies the current revision’s original recipe object, including the recorder’s own words and household measures. It excludes translations, separate memories and public letters. For the complete export with attribution and version, use the JSON download. When the clipboard is unavailable or unresponsive, the browser selects the text for manual copying if the reader is still waiting.
 
 Recipes open in the original language unless a reader explicitly selects a saved language. The prominent copy button prepares a readable translation request with the public recipe, including measurements and yield. Family country and region are hints about the dish's context. Do not infer its invention or substitute a similar target-language dish. Each public story has a separate copy action on its own page. Photos, memories and letters are never bundled with a recipe request.
 

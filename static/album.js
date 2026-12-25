@@ -187,20 +187,6 @@ if (byId("lines")) {
     }
   };
 }
-if (byId("copy")) byId("copy").onclick = async function(){
-  const text = JSON.stringify(JSON.parse(byId("doc").textContent),null,2);
-  try {
-    await navigator.clipboard.writeText(text);
-    this.textContent = local("已复制","Copied");
-  } catch {
-    const field = document.createElement("textarea");
-    field.readOnly = true;
-    field.value = text;
-    this.replaceWith(field);
-    field.select();
-  }
-};
-
 // Public letters can be in a different language from the recipe. Never
 // infer it from the family, the recipe or the place where they cooked.
 async function detectLetter(rows) {
@@ -618,6 +604,7 @@ if (keepGuest) {
 }
 
 for (const button of document.querySelectorAll("[data-copy-prompt]")) button.onclick=copyPrompt;
+if (byId("copy")) byId("copy").hidden = false;
 const manualCopy = byId("manual-copy");
 if (manualCopy) {
   byId("coach").hidden = byId("copy-recipe").hidden = false;
@@ -639,6 +626,9 @@ coachReturn?.addEventListener("click", event => {
 // manual selection only while the user is still waiting on this action.
 async function copyPrompt(){
   const prompt = byId(this.dataset.copyPrompt);
+  if (prompt.id === "original-text") {
+    prompt.value = JSON.stringify(JSON.parse(byId("doc").textContent), null, 2);
+  }
   const original = [...this.childNodes];
   let timer;
   const stopWaiting = () => {
@@ -670,10 +660,12 @@ async function copyPrompt(){
   stopWaiting();
   if (copied) {
     const sameChat = ["export-text","repair-text"].includes(prompt.id);
-    this.textContent = sameChat ? document.body.dataset.sameChat :
-      document.body.dataset.copied || local("已复制 · 贴到新对话","Copied · paste into a new chat");
+    this.textContent = this.dataset.success || (sameChat ? document.body.dataset.sameChat :
+      document.body.dataset.copied || local("已复制 · 贴到新对话","Copied · paste into a new chat"));
   } else {
-    prompt.closest("details").open = true;
+    const details = prompt.closest("details");
+    if (details) details.open = true;
+    prompt.hidden = false;
     prompt.focus();
     prompt.select();
     this.textContent = document.body.dataset.selected || local("已经选好，请复制","Selected · copy now");
