@@ -1725,6 +1725,38 @@ class MobileTribute(StaticLiveServerTestCase):
 
 
 class GuestInterview(StaticLiveServerTestCase):
+    def test_clipboard_stall_does_not_trap_interview_or_interrupt_paste(self):
+        with sync_playwright() as pw:
+            for engine in (pw.webkit, pw.chromium):
+                with self.subTest(engine=engine.name), engine.launch() as browser:
+                    p = browser.new_page(
+                        locale="zh-CN",
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport=dict(width=320, height=720),
+                    )
+                    p.add_init_script("""Object.defineProperty(navigator, 'clipboard', {
+                        value:{writeText:()=>new Promise(resolve=>window.finishCopy=resolve)}
+                    })""")
+                    p.goto(self.live_server_url + "/start/")
+                    p.tap("#interview-copy")
+                    prompt = p.locator("#interview-text")
+                    expect(prompt).to_be_visible(timeout=4200)
+                    self.assertTrue(
+                        prompt.evaluate(
+                            "el=>el.selectionStart===0 && el.selectionEnd===el.value.length && !!el.value"
+                        )
+                    )
+                    p.evaluate("finishCopy()")
+                    expect(p.locator("#interview-copy")).to_have_text("已经选好，请复制")
+                    p.tap("#export-copy")
+                    p.fill("#raw", "TEST unfinished")
+                    expect(p.locator("#export-copy")).to_be_enabled(timeout=5500)
+                    expect(p.locator("#raw")).to_be_focused()
+                    expect(p.locator("#raw")).to_have_value("TEST unfinished")
+                    expect(p.locator("#export-text")).to_be_hidden()
+                    expect(p.locator("#interview-copy")).to_be_enabled()
+
     def test_return_to_guest_tab_after_signing_in_elsewhere(self):
         from pathlib import Path
 
@@ -1974,6 +2006,10 @@ class MobileReading(StaticLiveServerTestCase):
                 expect(p.locator("#notes")).to_be_visible()
                 self.assertIn("into zh.", p.input_value("#notes"))
                 self.assertNotIn("NO_STORY", p.input_value("#notes"))
+                p.uncheck(".target-picker input[value=zh]")
+                expect(p.locator("#copy-prompt")).to_be_disabled()
+                expect(p.locator("#copy-prompt")).to_contain_text("复制翻译指令")
+                expect(p.locator("#notes")).to_have_value("")
                 texts = json.loads(p.locator("#lines").text_content())
                 reply = json.dumps({"zh": ["中文 " + line for line in texts]})
                 p.fill("#raw", reply)
