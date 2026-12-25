@@ -1,7 +1,9 @@
 """Convert a document or a complete pasted assistant reply into a private preview."""
 
+import hashlib
 import json
 import re
+from uuid import UUID, uuid4
 
 from django.core import signing
 from django_countries import countries
@@ -127,17 +129,25 @@ def missing(d):
 
 def seal(request, doc, base, *, path=None):
     return signing.dumps(
-        [request.user.pk, path or request.path, base, doc], salt="recipe-preview", compress=True
+        [request.user.pk, path or request.path, base, doc, uuid4().hex],
+        salt="recipe-preview",
+        compress=True,
     )
+
+
+def signed_preview(token):
+    values = signing.loads(token, salt="recipe-preview", max_age=86400)
+    if len(values) == 4:
+        # A preview opened just before the upgrade still has a 24-hour lifetime.
+        values.append(hashlib.sha256(token.encode()).hexdigest()[:32])
+    return values
 
 
 def open_preview(request):
-    user, path, base, doc = signing.loads(
-        request.POST["preview"], salt="recipe-preview", max_age=86400
-    )
+    user, path, base, doc, submission = signed_preview(request.POST["preview"])
     if user != request.user.pk or request.path != path:
         raise signing.BadSignature
-    return base, doc
+    return base, doc, UUID(submission)
 
 
 # Keep the copyable continuation, its human preview and revision comparison

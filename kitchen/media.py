@@ -7,7 +7,7 @@ import shutil
 from datetime import timedelta
 from functools import lru_cache
 from urllib.parse import urlsplit
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from botocore.exceptions import BotoCoreError, ClientError
 from django.conf import settings
@@ -98,13 +98,23 @@ def variants(data, warm=None):
 
 def put_local(key, parts):
     disk = local()
-    for name, body in parts.items():
-        target = path(key, name)
-        if disk.save(target, ContentFile(body)) != target:
-            raise ValueError("Duplicate object name")
+    written = []
+    try:
+        for name, body in parts.items():
+            target = path(key, name)
+            saved = disk.save(target, ContentFile(body))
+            written.append(saved)
+            if saved != target:
+                raise ValueError("Duplicate object name")
+    except (ValueError, OSError):
+        # A partial batch must not block the next attempt or leave suffixed
+        # duplicate files outside the normal cleanup inventory.
+        for name in written:
+            disk.delete(name)
+        raise
 
 
-def reserve(family, sizes):
+def reserve(family, sizes, upload_id=None):
     if not isinstance(sizes, dict) or set(sizes) not in ({"base", "thumb"}, set(LIMITS)):
         raise ValueError
     if not all(type(v) is int and 0 < v <= LIMITS[k][1] for k, v in sizes.items()):
@@ -116,6 +126,17 @@ def reserve(family, sizes):
         if shutil.disk_usage(root).free < settings.PHOTO_MIN_FREE + sum(sizes.values()):
             raise ValidationError(t("相册空间不足", "Album storage low"))
     with transaction.atomic():
+        if upload_id:
+            prior = Portrait.objects.filter(upload_id=upload_id).first()
+            if prior:
+                if (
+                    prior.family_id != family.pk
+                    or prior.sizes != sizes
+                    or prior.created < timezone.now() - WINDOW
+                    or prior.state not in ("pending", "ready")
+                ):
+                    raise ValueError
+                return prior
         qs = Portrait.objects.filter(family=family)
         if (
             qs.filter(created__gte=timezone.now() - timedelta(days=1)).count()
@@ -130,6 +151,7 @@ def reserve(family, sizes):
         return Portrait.objects.create(
             family=family,
             key=uuid4().hex,
+            upload_id=upload_id,
             state="pending",
             sizes=sizes,
             byte_size=sum(sizes.values()),
@@ -228,7 +250,10 @@ def upload(request):
         )
     try:
         if "sizes" in request.POST:
-            obj = reserve(family, json.loads(request.POST["sizes"]))
+            nonce = request.POST.get("upload_id")
+            obj = reserve(family, json.loads(request.POST["sizes"]), UUID(nonce) if nonce else None)
+            if obj.state == "ready":
+                return JsonResponse({"ready": True, "key": obj.key})
             urls = {}
             if settings.PHOTO_BUCKET:
                 for name, size in obj.sizes.items():
@@ -246,8 +271,15 @@ def upload(request):
         key = request.POST.get("key", "")
         qs = Portrait.objects.filter(key=key, family=family, created__gte=timezone.now() - WINDOW)
         if not key or qs.filter(state="pending").update(state="checking") != 1:
+            if key and qs.filter(state="ready").exists():
+                return JsonResponse({"ready": True})
             raise ValueError
-        checksum = promote(qs.get(), request.FILES)
+        try:
+            checksum = promote(qs.get(), request.FILES)
+        except (ClientError, BotoCoreError, OSError, ValueError):
+            # A retry must still pass every size, type and metadata check.
+            qs.filter(state="checking").update(state="pending")
+            raise
         qs.update(state="ready", checksum=checksum)
         return JsonResponse({"ready": True})
     except ValidationError as exc:

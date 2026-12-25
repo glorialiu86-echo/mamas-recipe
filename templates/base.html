@@ -3,7 +3,7 @@
 <title>{% block title %}Mama’s Recipe{% endblock %}</title>
 {% block social %}{% endblock %}
 <link rel="icon" href="{% static 'bowl.svg' %}">
-<link rel="stylesheet" href="{% static 'album.css' %}"><script defer src="{% static 'album.js' %}"></script><script defer src="{% static 'postcard.js' %}"></script><script defer src="{% static 'photos.js' %}"></script></head>
+<link rel="stylesheet" href="{% static 'album.css' %}"><script defer src="{% static 'photos.js' %}"></script><script defer src="{% static 'album.js' %}"></script><script defer src="{% static 'postcard.js' %}"></script></head>
 <body><header><nav><a class="logo" href="/"><img src="{% static 'bowl.svg' %}" alt="">Mama’s Recipe</a>
 {% block navigation %}<a class="storylink" href="/about/">{% say "缘起" "Our story" %}</a>
 {% if user.is_authenticated %}<a href="/mine/">{% say "我家相册" "Our album" %}</a>{% if user.family %}{% mailbox_alert user.family as alert %}<a href="/inbox/" class="mail-link">{% say "信箱" "Inbox" %}{% if alert %}<span aria-label="{% say '有新信或申请' 'New mail or request' %}"> ●</span>{% endif %}</a>{% endif %}<form method="post" action="/logout/">{% csrf_token %}<button class="plain">{% say "退出" "Sign out" %}</button></form>

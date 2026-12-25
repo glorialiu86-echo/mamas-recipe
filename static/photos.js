@@ -51,7 +51,26 @@
     throw Error(retry);
   }
 
-  async function send(form,file,warm) {
+  // One receipt per selection and rendering. No file, key or draft goes to
+  // persistent browser storage. A new selection always starts a fresh upload.
+
+  async function transfer(url,options) {
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),60000);
+    try {
+      return await fetch(url,{...options,signal:controller.signal});
+    } finally { clearTimeout(timer); }
+  }
+  const sessionExpired=new Error(message("请重新登录。","Please sign in again."));
+  const needsLogin=response=>response.type==="opaqueredirect" || response.status===403;
+  async function send(form,file,warm,receipts,index) {
+    let receipt=receipts[index];
+    if (!receipt || receipt.warm!==warm) {
+      const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+      receipt={id,warm};
+      receipts[index]=receipt;
+    }
+    if (receipt.key) return receipt.key;
     const image=new Image(), src=URL.createObjectURL(file);
     const parts={};
     try {
@@ -70,39 +89,136 @@
       const data=new FormData();
       data.append("permission","on");
       for (const [name,value] of Object.entries(values)) data.append(name,value);
-      const response=await fetch("/photos/upload/",{
-        method:"POST",body:data,credentials:"same-origin",redirect:"error",
+      const response=await transfer("/photos/upload/",{
+        method:"POST",body:data,credentials:"same-origin",redirect:"manual",
         headers:{"X-CSRFToken":form.elements.csrfmiddlewaretoken.value}
       });
+      if (needsLogin(response)) throw sessionExpired;
       const result=await response.json();
       if (!response.ok) throw Error(result.error || retry);
       return result;
     }
     const sizes={};
     for (const name in parts) sizes[name]=parts[name].size;
-    const {key,urls}=await post({sizes:JSON.stringify(sizes)});
+    const {key,urls,ready}=await post({sizes:JSON.stringify(sizes),upload_id:receipt.id});
+    if (ready) {
+      receipt.key=key;
+      return key;
+    }
     const direct=Object.keys(urls).length>0;
     for (const [name,url] of Object.entries(urls)) {
-      const response=await fetch(url,{method:"PUT",body:parts[name],credentials:"omit",
+      const response=await transfer(url,{method:"PUT",body:parts[name],credentials:"omit",
         redirect:"error",referrerPolicy:"no-referrer",headers:{"Content-Type":"image/jpeg"}});
       if (!response.ok) throw Error(retry);
     }
     await post(direct ? {key} : {key,...parts});
+    receipt.key=key;
     return key;
   }
 
   for (const input of document.querySelectorAll('input[type=file][name=image],input[type=file][name=photos]')) {
     const form=input.form, status=document.createElement("p");
     status.setAttribute("role","status");
-    input.after(status);
+    // WebKit may recreate File wrappers between submits. Associate a retry
+    // with the input change and slot, not JavaScript object identity.
+    let receipts=[];
+    const reset=()=>{receipts=[];};
+    input.addEventListener("change",reset);
+    form.addEventListener("reset",reset);
+    const preview=form.id==="save" && form.elements.preview;
+    if (preview) form.lastElementChild.before(status);
+    else input.after(status);
+    const uncertain=message("还没收到保存结果。请留在本页，再点一次保存，不会重复建菜谱。","Save not confirmed. Stay here and save again. Your recipe won’t be duplicated.");
+    const resume=preview && document.getElementById("resume-login");
+    function showLogin() {
+      status.textContent=sessionExpired.message;
+      if (!resume) return;
+      resume.hidden=false;
+      resume.scrollIntoView({block:"center"});
+    }
+    if (resume) resume.onsubmit=async event=>{
+      event.preventDefault();
+      const button=resume.querySelector("button"), note=resume.querySelector("[role=status]");
+      button.disabled=true;
+      note.textContent="";
+      try {
+        const options={credentials:"same-origin",redirect:"error",cache:"no-store"};
+        const csrf=await (await transfer(resume.action,options)).json();
+        const data=new FormData(resume);
+        data.append("preview",preview.value);
+        const response=await transfer(resume.action,{...options,method:"POST",body:data,headers:{"X-CSRFToken":csrf.csrf}});
+        if (response.status===429) {
+          note.textContent=message("尝试太多次，请稍后再试。","Too many attempts. Try again later.");
+          return;
+        }
+        const result=await response.json();
+        if (response.ok && result.csrf) {
+          form.elements.csrfmiddlewaretoken.value=result.csrf;
+          resume.hidden=true;
+          status.textContent=message("登录好了。核对后再点一次私藏。","Signed in. Please check and save again.");
+          status.scrollIntoView({block:"center"});
+        } else if (result.expired) {
+          note.textContent=message("这份预览已过期，请重新导入。","Preview expired. Please import again.");
+        } else if (result.different) {
+          note.textContent=message("当前打开的是另一本相册。请先退出那个账号。","Another album is open. Sign out of that account first.");
+        } else {
+          note.textContent=message("请核对原账号和密码。","Check the original username and password.");
+        }
+      } catch { note.textContent=message("未能确认登录，请重试。","Could not confirm sign-in. Try again."); }
+      finally { resume.elements.password.value=""; button.disabled=false; }
+    };
+    async function saveDraft() {
+      status.textContent=message("正在私藏这一页…","Saving privately…");
+      // The original file input is disabled. Submit only prepared photo keys.
+      const body=new FormData(form);
+      const controls=Array.from(form.elements).filter(el=>!el.disabled);
+      for (const el of controls) el.disabled=true;
+      const unlock=()=>{for (const el of controls) el.disabled=false;};
+      let navigating=false;
+      try {
+        const response=await transfer(form.action,{
+          method:"POST",body,credentials:"same-origin",redirect:"manual",
+          headers:{"X-Album-Save":"preview"}
+        });
+        if (needsLogin(response)) return showLogin();
+        if (response.status===429) {
+          status.textContent=message("操作太快了，请稍后再保存。","Please wait and save again.");
+          return;
+        }
+        const result=response.headers.get("content-type")?.includes("application/json") ? await response.json() : {};
+        if (response.ok && result.saved) {
+          window.addEventListener("pageshow",unlock,{once:true});
+          location.assign(result.saved);
+          navigating=true;
+          return;
+        }
+        if (response.status===409) {
+          status.textContent=message("这份记录已经保存或有了新版。本次改动没有覆盖它。","Already saved or updated. Your latest changes haven’t overwritten it.");
+          if (result.existing) {
+            const link=document.createElement("a");
+            link.href=result.existing;
+            link.textContent=message(" 查看已保存的版本"," Open saved version");
+            status.append(link);
+          }
+        } else if (result.expired) {
+          status.textContent=message("预览已过期。请复制手写的话，再重新导入。","Preview expired. Copy your words and import the reply again.");
+        } else {
+          if (result.reselect) reset();
+          status.textContent=result.error || uncertain;
+        }
+      } catch { status.textContent=uncertain; }
+      finally {
+        if (!navigating) unlock();
+      }
+    }
     let busy=false,prepared=false;
     form.addEventListener("submit",async event=>{
       if (prepared) return;
       if (busy) {event.preventDefault();return;}
       const files=Array.from(input.files);
-      if (!files.length) return;
+      if (!files.length && !preview) return;
       event.preventDefault();
-      if (!form.elements.permission.checked) {
+      if (files.length && !form.elements.permission.checked) {
         status.textContent=message("请先确认照片授权。","Confirm photo permission first.");
         form.elements.permission.focus();
         return;
@@ -118,18 +234,20 @@
         input.disabled=true;
         for (const file of files) {
           status.textContent=message("正在压缩并保存照片","Preparing photos")+" "+(keys.length+1)+"/"+files.length;
-          keys.push(await send(form,file,warm));
+          keys.push(await send(form,file,warm,receipts,keys.length));
         }
-        if (!form.elements.permission.checked || warm!==!!form.elements.warm?.checked) throw Error(retry);
+        if (files.length && (!form.elements.permission.checked || warm!==!!form.elements.warm?.checked)) throw Error(retry);
         for (const key of keys) {
           const hidden=document.createElement("input");
           hidden.type="hidden";hidden.name="photo_key";hidden.value=key;
           form.append(hidden);
         }
+        if (preview) return await saveDraft();
         prepared=true;
         form.requestSubmit(event.submitter || undefined);
       } catch(error) {
-        status.textContent=error instanceof TypeError ? retry : error.message || retry;
+        if (error===sessionExpired) return showLogin();
+        status.textContent=error instanceof TypeError || error instanceof DOMException || error instanceof SyntaxError ? retry : error.message || retry;
       } finally {
         form.querySelectorAll('input[name=photo_key]').forEach(el=>el.remove());
         input.disabled=prepared=busy=false;

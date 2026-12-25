@@ -44,6 +44,7 @@ class Book(models.Model):
 
 
 class Portrait(models.Model):
+    upload_id = models.UUIDField(null=True, unique=True, editable=False)
     key = models.CharField(max_length=32, unique=True, null=True)
     family = models.ForeignKey(Family, null=True, on_delete=models.PROTECT)
     created = models.DateTimeField(auto_now_add=True, null=True)
@@ -55,6 +56,8 @@ class Portrait(models.Model):
 
 
 class Page(models.Model):
+    submission = models.UUIDField(null=True, unique=True, editable=False)
+    submitted_values = models.CharField(max_length=64, blank=True, editable=False)
     book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name="pages")
     number = models.PositiveIntegerField()
     created = models.DateTimeField(auto_now_add=True)

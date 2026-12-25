@@ -12,7 +12,7 @@ def guard(get_response):
             cache.add(key, 0, 60)
             if cache.incr(key) > 60:
                 return HttpResponse("Please try again in a minute.", status=429)
-            if request.path == "/login/" or (
+            if request.path in ("/login/", "/record/resume/") or (
                 request.path == "/start/keep/" and request.POST.get("enter") == "login"
             ):
                 from .community import limited

@@ -160,7 +160,13 @@ class TwoKitchens(StaticLiveServerTestCase):
         a.check("input[name=permission]")
         a.locator('form:has(input[name="photos"]) button').click()
         expect(a.locator(".reel article")).to_have_count(4)
+        # All three images, including both private ones, must survive parallel
+        # fetches. Check again after navigating away with the same session.
+        images = a.locator(".reel article img")
+        expect(images).to_have_count(3)
+        images.evaluate_all("images => Promise.all(images.map(i=>i.decode()))")
         a.goto(url)
+        expect(a.locator("button[value=withdraw]")).to_be_visible()
         b.reload()
         expect(b.locator(".full-photo img")).to_be_visible()
         expect(b.locator("body")).not_to_contain_text("PRIVATE TABLE TALK")
@@ -853,3 +859,220 @@ class MobileReading(StaticLiveServerTestCase):
                 browser.close()
         page.refresh_from_db()
         self.assertEqual(page.translations, {})
+
+
+class InterruptedSave(StaticLiveServerTestCase):
+    def test_lost_responses(self):
+        from pathlib import Path
+
+        from django.contrib.auth.models import User
+
+        from .models import Family, Memory, Portrait
+
+        cache.clear()
+        user = User.objects.create_user("recorder")
+        Family.objects.create(manager=user, name="Home")
+        self.client.force_login(user)
+        text = (Path(__file__).parent / "fixtures/chatgpt-draft.txt").read_text()
+        with sync_playwright() as pw:
+            for engine in (pw.chromium, pw.webkit):
+                browser = engine.launch()
+                p = browser.new_page(
+                    locale="zh-CN", is_mobile=True, viewport={"width": 360, "height": 760}
+                )
+                p.set_default_timeout(5500)
+                p.context.add_cookies(
+                    [
+                        dict(
+                            name="sessionid",
+                            value=self.client.cookies["sessionid"].value,
+                            url=self.live_server_url,
+                        )
+                    ]
+                )
+                p.goto(self.live_server_url + "/record/")
+                p.fill("#raw", text)
+                p.click("button[name=import]")
+                p.fill("#id_pride", "我亲手写的")
+                p.set_input_files(
+                    "#id_image",
+                    dict(name="family.jpg", mimeType="image/jpeg", buffer=sample_image().read()),
+                )
+                p.check("#id_permission")
+                # Real HTTP requests reach Django. Lose the response independently
+                # at allocation, byte verification and the final database commit.
+                p.evaluate("""() => {
+                  const realFetch=window.fetch;
+                  const lost=new Set();
+                  window.attempts=[];
+                  window.fetch=async (url, options)=>{
+                    const data=options.body;
+                    const kind=data.has("sizes")?"reserve":data.has("key")?"verify":"save";
+                    window.attempts.push(kind);
+                    const result=await realFetch(url,options);
+                    if (result.ok && !lost.has(kind)) {
+                      lost.add(kind);
+                      await result.text();
+                      throw new TypeError("simulated radio loss");
+                    }
+                    return result;
+                  };
+                }""")
+                save = p.locator("#save button").last
+                for index in range(3):
+                    save.click()
+                    expect(p.locator("#save > [role=status]").last).to_contain_text(
+                        "还没收到" if index == 2 else "请重试"
+                    )
+                    p.wait_for_function(
+                        "(n)=>window.attempts.length===n && !document.querySelector('#id_image').disabled",
+                        arg=[1, 3, 5][index],
+                    )
+                    expect(p.locator("#id_pride")).to_have_value("我亲手写的")
+                self.assertEqual(
+                    p.evaluate("window.attempts"),
+                    ["reserve", "reserve", "verify", "reserve", "save"],
+                )
+                save.click()
+                p.wait_for_url("**/r/**")
+                expect(p.locator(".full-photo img")).to_be_visible()
+                browser.close()
+        self.assertEqual(Book.objects.count(), 2)
+        self.assertEqual(Page.objects.count(), 2)
+        self.assertEqual(Portrait.objects.filter(state="claimed").count(), 2)
+        self.assertEqual(Portrait.objects.count(), 2)
+        self.assertEqual(Memory.objects.filter(public=False).count(), 4)
+
+    def test_expired_login_preserves_preview(self):
+        from pathlib import Path
+
+        from django.contrib.auth.models import User
+
+        from .models import Family, Portrait
+
+        cache.clear()
+        password = secrets.token_urlsafe(24)
+        user = User.objects.create_user("manager", password=password)
+        Family.objects.create(manager=user, name="Home")
+        self.client.force_login(user)
+        text = (Path(__file__).parent / "fixtures/chatgpt-draft.txt").read_text()
+        with sync_playwright() as pw:
+            for engine, photo in [(pw.chromium, False), (pw.webkit, True)]:
+                browser = engine.launch()
+                p = browser.new_page(
+                    is_mobile=True, locale="zh-CN", viewport={"width": 360, "height": 780}
+                )
+                p.context.add_cookies(
+                    [
+                        dict(
+                            name="sessionid",
+                            value=self.client.cookies["sessionid"].value,
+                            url=self.live_server_url,
+                        )
+                    ]
+                )
+                p.set_default_timeout(5000)
+                p.goto(self.live_server_url + "/record/")
+                p.fill("#raw", text)
+                p.click("button[name=import]")
+                p.fill("#id_pride", "手写留在这里")
+                if photo:
+                    p.set_input_files(
+                        "#id_image",
+                        dict(
+                            name="family.jpg", mimeType="image/jpeg", buffer=sample_image().read()
+                        ),
+                    )
+                    p.check("#id_permission")
+                p.context.clear_cookies()
+                save = p.locator("#save button")
+                save.click()
+                expect(p.locator("#resume-login")).to_be_visible()
+                p.fill("#resume-login [name=username]", user.username)
+                p.fill("#resume-login [name=password]", password)
+                p.click("#resume-login button")
+                expect(p.locator("#resume-login")).to_be_hidden()
+                expect(p.locator("#resume-login [name=password]")).to_have_value("")
+                expect(p.locator("#id_pride")).to_have_value("手写留在这里")
+                save.click()
+                p.wait_for_url("**/r/**")
+                expect(p.locator(".pride")).to_have_text("手写留在这里")
+                browser.close()
+        self.assertEqual(Page.objects.count(), 2)
+        self.assertEqual(Portrait.objects.filter(state="claimed").count(), 1)
+
+    def test_selection_before_preview_script(self):
+        from pathlib import Path
+
+        from django.contrib.auth.models import User
+
+        from .models import Family
+
+        cache.clear()
+        user = User.objects.create_user("early")
+        Family.objects.create(manager=user, name="Home")
+        self.client.force_login(user)
+        text = (Path(__file__).parent / "fixtures/chatgpt-draft.txt").read_text()
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch()
+            p = browser.new_page(is_mobile=True, viewport={"width": 375, "height": 820})
+            p.context.add_cookies(
+                [
+                    dict(
+                        name="sessionid",
+                        value=self.client.cookies["sessionid"].value,
+                        url=self.live_server_url,
+                    )
+                ]
+            )
+            p.goto(self.live_server_url + "/record/")
+            p.fill("#raw", text)
+            p.route(
+                "**/static/album.js",
+                lambda route: route.fulfill(content_type="application/javascript", body=""),
+            )
+            p.click("button[name=import]")
+            p.set_input_files(
+                "#id_image",
+                dict(name="family.jpg", mimeType="image/jpeg", buffer=sample_image().read()),
+            )
+            expect(p.locator(".upload-preview")).to_have_count(0)
+            p.add_script_tag(url="/static/album.js?delayed=1")
+            expect(p.locator(".upload-preview")).to_be_visible(timeout=2000)
+            p.set_input_files("#id_image", [])
+            expect(p.locator(".upload-preview")).to_be_hidden()
+            browser.close()
+
+
+class ParallelAlbum(StaticLiveServerTestCase):
+    def test_private_album_session(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from http.client import HTTPConnection
+        from urllib.parse import urlparse
+
+        from django.contrib.auth.models import User
+
+        from . import media
+        from .models import Family
+
+        owner = Family.objects.create(manager=User.objects.create_user("parallel"), name="Home")
+        book = Book.objects.create(family=owner)
+        portrait = media.fallback(owner, sample_image().read(), None)
+        link = book.memories.create(kind="photo", portrait=portrait).get_absolute_url() + "image/"
+        self.client.force_login(owner.manager)
+        headers = {"Cookie": "sessionid=" + self.client.cookies["sessionid"].value}
+        url = urlparse(self.live_server_url)
+
+        def visit(authenticated):
+            conn = HTTPConnection(url.hostname, url.port, timeout=10)
+            try:
+                conn.request("GET", link, headers=headers if authenticated else {})
+                response = conn.getresponse()
+                response.read()
+                self.assertEqual(response.status, 200 if authenticated else 404)
+                self.assertNotIn("Max-Age=0", response.getheader("Set-Cookie", ""))
+            finally:
+                conn.close()
+
+        with ThreadPoolExecutor(max_workers=5) as pool:
+            list(pool.map(visit, [True, True, False, True, True] * 12))
