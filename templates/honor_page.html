@@ -4,7 +4,7 @@
 {% block main %}
 <section class="honor narrow">
 {% if album %}<small>{% say "家庭荣誉卡" "Family honors" %}</small><h1>{{ album }}</h1>
-{% else %}<small>{{ b.family }} · {{ d.cook }} · {{ d.title }}</small><h1>{{ d.pride }}</h1>{% endif %}
+{% else %}<small>{{ b.family }} · {{ d.cook }} · {{ d.title }}</small><h1 class="pride" dir="auto">{{ d.pride }}</h1>{% if show_photo %}<img class="honor-photo" src="{{ p.get_absolute_url }}picture/?shared=1" alt="{{ d.cook }}">{% endif %}{% endif %}
 {% include 'honors.html' %}
 {% if album %}{% include 'card_controls.html' with kind='family' path=request.path %}
 <a href="{{ album.get_absolute_url }}">{% say "翻开这家人的相册" "Visit the family album" %} →</a>

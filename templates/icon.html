@@ -1,0 +1,11 @@
+<svg class="icon" width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" fill="none" focusable="false" aria-hidden="true">
+{% if name == 'album' %}<path d="M4 5Q4 3 6 3H19Q20 3 20 5V20H6Q4 20 4 18ZM4 17H20M8 3V17"/><path d="M14 13s-4-2.6-3.1-4.6Q12 6 14 8.1q2-2.1 3.1.3C18 10.4 14 13 14 13Z"/>
+{% elif name == 'mail' %}<rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="m3 6 9 7 9-7"/>
+{% elif name == 'star' %}<path {% if filled %}fill="var(--caramel)"{% endif %} d="M10 4Q12 0 14 4L16 8 21 9Q24 10 21 13L18 16 18.5 20Q19 23 16 21.5L12 19 8 21.5Q5 23 5.5 20L6 16 3 13Q0 10 3 9L8 8Z"/>
+{% elif name == 'share' %}<path d="M12 15V2m-4.5 4.5L12 2l4.5 4.5M7 10H5a2 2 0 0 0-2 2v7q0 2 2 2h14q2 0 2-2v-7q0-2-2-2h-2"/>
+{% elif name == 'dish' %}<path d="M2 18h20M4 18a8 8 0 0 1 16 0M5 21h14M12 10V7m-2 0h4"/>
+{% elif name == 'fork' %}<path d="M7 6v12m0-4c0-5 10 0 10-7"/><circle cx="7" cy="4" r="2"/><circle cx="7" cy="20" r="2"/><circle cx="17" cy="5" r="2"/>
+{% elif name == 'copy' %}<rect x="8" y="8" width="13" height="13" rx="3"/><path d="M5 16a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9q2 0 2 2"/>
+{% elif name == 'mic' %}<rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v4m-4 0h8"/>
+{% elif name == 'more' %}<path stroke-width="3.6" d="M5 12h.1m6.9 0h.1m6.9 0h.1"/>
+{% endif %}</svg>

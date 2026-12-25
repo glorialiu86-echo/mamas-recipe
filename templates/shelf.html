@@ -3,39 +3,37 @@
 {% block social %}{% if has_public %}{% include 'social.html' with path=album.get_absolute_url headline=album summary="Come for the recipes. Stay for the love." %}{% elif not album %}{% include 'social.html' with path="/" headline="Mama’s Recipe" summary="Come for the recipes. Stay for the love." %}{% endif %}{% endblock %}
 {% block main %}
 {% if album %}
-  <section class="honor">
-    <small>FAMILY ALBUM · {{ album.id|stringformat:"04d" }}</small>
-    <h1>{{ album }}</h1>{% include "block.html" with other=album %}
-    {% if has_public %}
-      {% include 'honors.html' %}
-      <a class="permalink" href="{{ album.get_absolute_url }}honors/">{% say "打开家庭荣誉卡" "Open family honors" %} →</a>
-      {% include 'card_controls.html'  with kind='family' path=album.get_absolute_url %}
-    {% elif owner %}<p>{% say "今天的头条，先念给家里人听。愿意分享的时候，再把这一页翻给大家看。" "Read today’s headline at home first. Open the album to others whenever you’re ready." %}</p>{% endif %}
-  </section>
-  {% if cooks %}
+  <div class="album-head">{% if cards %}<span class="crew map" aria-hidden="true"></span>{% endif %}<h1>{{ album }}</h1>
+  {% if has_public %}<a href="{{ album.get_absolute_url }}honors/">{% say "荣誉" "Open family honors" %} ↗</a>{% endif %}</div>
+  {% if replies %}<details id="my-letters" {% if request.GET.sent %}open{% endif %}><summary>{% say "我寄出的试做记录" "My cooking letters" %}</summary>
+  {% for n in replies %}<p><a href="{{ n.get_absolute_url }}">{{ n.page.doc.title }} · {{ n.page.book.family }} ↗</a>
+  {% if n.thanked_at %}<small>{% say "收到了这家人的感谢" "The family sent their thanks" %}</small>{% endif %}</p>{% endfor %}
+  {% if replies.has_previous %}<a href="?sent={{ replies.previous_page_number }}#my-letters">← {% say "上一页" "Previous" %}</a>{% endif %}
+  {% if replies.has_next %}<a href="?sent={{ replies.next_page_number }}#my-letters">{% say "下一页" "Next" %} →</a>{% endif %}</details>{% endif %}
+  {% if cooks|length > 1 %}
     <div class="row cooks">
       <a {% if not request.GET.cook %}aria-current="page"{% endif %} href="?">{% say "全部" "Everyone" %}</a>
       {% for cook in cooks %}<a {% if request.GET.cook == cook %}aria-current="page"{% endif %} href="?cook={{ cook|urlencode }}">{{ cook }}</a>{% endfor %}
     </div>
   {% endif %}
 {% else %}
-  <div class="welcome"><h1 lang="en">Come for the recipes. <i>Stay for the love.</i></h1>
-  {% if cards %}<a href="/spring/">{% say "春节回家，采访一下妈妈" "Interview Mum this Lunar New Year" %} ↗</a>{% endif %}</div>
+  <h1 class="sr-only">Mama’s Recipe</h1>
   {% if not cards %}{% include 'spring_hero.html' %}{% endif %}
 {% endif %}
-{% if album %}<h2>{% say "家里的拿手菜" "Family specialties" %}</h2>{% endif %}
 <button type="button" class="plain" hidden id="shelf-switch" data-device="{% say '设备机翻' 'On-device' %}" data-switch="{% say '查看译文' 'Show translation' %}">{% say "原文" "Original" %}</button>
 <div class="snapshots">
   {% for p in cards %}
     {% include 'pride.html' %}
+    {% if not album and cards.number == 1 and forloop.counter == 2 or not album and cards.number == 1 and forloop.last and forloop.first %}
+      <a class="season" href="/spring/"><span class="youjiang" aria-hidden="true"></span>{% say "春节回家，采访妈妈" "Interview Mum this Lunar New Year" %} →</a>
+    {% endif %}
   {% empty %}
       {% if cards.paginator.count and not album %}<div class="empty"><a href="/">{% say "这一页的分享已收回，换一页看看" "These entries are no longer public. See another album." %} →</a></div>{% else %}
-      <div class="empty">
-        <img src="{% static 'bowl.svg' %}" alt="">
-        <h3>{% say "这一页，留给家人的第一张合照。" "A space for the first family photo." %}</h3>
+      {% if album %}<div class="empty"><span class="youjiang read" aria-hidden="true"></span>
+        <h3>{% say "第一张合照，留给家人。" "A space for the first family photo." %}</h3>
         <p>{% say "不用摆盘。拍下家人把菜端上桌的那一刻，就很好。" "No styling needed. Catch the moment someone brings the dish to the table." %}</p>
-        <a href="{% if user.is_authenticated %}/record/{% else %}/start/{% endif %}">{% say "先私藏一页 →" "Save a private page →" %}</a>
-      </div>{% endif %}
+        <a href="{% if user.is_authenticated %}/record/{% else %}/start/{% endif %}">{% say "记录 →" "Save a private page →" %}</a>
+      </div>{% endif %}{% endif %}
     {% endfor %}
   </div>
 {% if cards.has_other_pages %}
@@ -45,5 +43,9 @@
     {% if cards.has_next %}<a href="?{% if album %}cook={{ request.GET.cook|urlencode }}{% else %}draw={{ draw_token }}{% endif %}&amp;page={{ cards.next_page_number }}">{% say "下一页" "Next" %} →</a>{% endif %}
   </div>
 {% endif %}
-{% if not album and cards.number == 1 %}{% include 'spring_benefits.html' %}{% endif %}
+{% if album %}
+  {% if has_public %}<section class="honor narrow">{% include 'honors.html' %}
+  {% include 'card_controls.html' with kind='family' path=album.get_absolute_url %}</section>{% endif %}
+  {% include "block.html" with other=album %}
+{% elif cards.number == 1 %}{% include 'spring_benefits.html' %}{% endif %}
 {% endblock %}

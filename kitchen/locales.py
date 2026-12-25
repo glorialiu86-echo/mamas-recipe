@@ -116,3 +116,46 @@ On-device|Traducción automática|Traduzione automatica|Traduction automatique|�
 Unverified family knowledge. Check allergens and local food safety guidance. Clarify uncertain conditions before cooking.|Receta familiar sin verificar. Revisa los alérgenos y las normas locales de seguridad alimentaria. Aclara las dudas antes de cocinar.|Ricetta di famiglia non verificata. Controlla allergeni e indicazioni locali sulla sicurezza alimentare. Chiarisci i dubbi prima di cucinare.|Recette familiale non vérifiée. Vérifiez les allergènes et les recommandations locales de sécurité alimentaire. Éclaircissez les doutes avant de cuisiner.|安全性を検証していない家庭のレシピです。アレルゲンと地域の食品安全指針を確認し、不明点は調理前にご家族に聞いてください。|Receita familiar não verificada. Confira os alérgenos e as orientações locais de segurança alimentar. Tire as dúvidas antes de cozinhar.|Ungeprüftes Familienrezept. Allergene und örtliche Hinweise zur Lebensmittelsicherheit prüfen. Offene Fragen vor dem Kochen klären.|안전성이 검증되지 않은 가정 레시피입니다. 알레르기 유발 물질과 지역 식품 안전 지침을 확인하고 궁금한 점은 요리 전에 물어보세요.
 """)
 )
+
+READING.update(
+    labels("""
+One step at a time|Paso a paso|Passo per passo|Pas à pas|一つずつ見る|Passo a passo|Schritt für Schritt|한 단계씩 보기
+Show all steps|Ver todos los pasos|Tutti i passaggi|Toutes les étapes|すべて見る|Ver todas as etapas|Alle Schritte|전체 단계 보기
+Next step|Siguiente paso|Passo successivo|Étape suivante|次の手順|Próxima etapa|Nächster Schritt|다음 단계
+Previous step|Paso anterior|Passo precedente|Étape précédente|前の手順|Etapa anterior|Voriger Schritt|이전 단계
+Write to the family|Escribir a la familia|Scrivi alla famiglia|Écrire à la famille|家族に伝える|Escrever à família|Der Familie schreiben|가족에게 글쓰기
+Tried it? Write to the family|¿Lo probaste? Cuéntaselo a la familia|Hai provato? Raccontalo alla famiglia|Vous avez essayé ? Écrivez à la famille|作ってみたら、ご家族にひとこと|Experimentou? Conte à família|Ausprobiert? Schreib der Familie|만들어 보셨나요? 가족에게 알려 주세요
+You can also ask about a step you found tricky.|También puedes preguntar por algún paso difícil.|Puoi anche chiedere aiuto per un passaggio difficile.|Vous pouvez aussi poser une question sur une étape difficile.|わからなかった手順も質問できます。|Você também pode perguntar sobre uma etapa difícil.|Du kannst auch nach einem schwierigen Schritt fragen.|어려웠던 단계에 대해 물어보셔도 돼요.
+Sign in to write|Entrar para escribir|Accedi per scrivere|Se connecter pour écrire|ログインして書く|Entrar para escrever|Zum Schreiben anmelden|로그인하고 글쓰기
+First visit? Create a family album|¿Primera visita? Crea un álbum familiar|Prima visita? Crea un album di famiglia|Première visite ? Créez un album de famille|初めての方は家族のアルバムを作成|Primeira visita? Crie um álbum de família|Neu hier? Familienalbum anlegen|처음이세요? 가족 앨범 만들기
+Choose a letter type|Elige el tipo de carta|Scegli il tipo di lettera|Choisir un type de lettre|内容を選択|Escolha o tipo de carta|Art des Briefes wählen|글 종류 선택
+Letter type|Tipo de carta|Tipo di lettera|Type de lettre|お便りの種類|Tipo de carta|Art des Briefes|글 종류
+I made it|¡Me salió!|Ce l’ho fatta!|J’ai réussi !|できました！|Consegui!|Es ist gelungen!|성공했어요
+Attempt|Así fue mi intento|Il mio tentativo|Mon essai|作ってみた記録|Minha tentativa|Mein Versuch|시도해 봤어요
+Clarification|Pregunta o corrección|Domanda o correzione|Question ou correction|質問・訂正|Pergunta ou correção|Frage oder Korrektur|질문 또는 정정
+Safety concern|Aviso de seguridad alimentaria|Sicurezza alimentare|Alerte de sécurité alimentaire|食品安全について|Segurança alimentar|Hinweis zur Lebensmittelsicherheit|식품 안전 주의
+What changed|Qué cambié|Cosa ho cambiato|Mes adaptations|変えたところ|O que mudei|Was ich geändert habe|다르게 한 점
+Result, reflections or question|Resultado, impresiones o pregunta|Risultato, impressioni o domanda|Résultat, impressions ou question|感想・結果・質問|Resultado, impressões ou pergunta|Ergebnis, Eindrücke oder Frage|결과, 소감 또는 질문
+Where you tried it · optional|Lugar de preparación · opcional y público|Dove hai provato · facoltativo e pubblico|Lieu de l’essai · public et facultatif|作った場所・公開は任意|Onde preparou · opcional e público|Kochort · freiwillig und öffentlich|요리한 곳 · 선택 시 공개
+Country or territory|País o territorio|Paese o territorio|Pays ou territoire|国・地域|País ou território|Land oder Gebiet|국가 또는 지역
+Region · optional|Región · opcional|Regione · facoltativa|Région · facultative|都道府県・任意|Região · opcional|Region · optional|지역 · 선택
+City · optional|Ciudad · opcional|Città · facoltativa|Ville · facultative|都市・任意|Cidade · opcional|Ort · optional|도시 · 선택
+Photo · optional, compressed copies only|Foto opcional, solo copias comprimidas|Foto facoltativa, solo copie compresse|Photo facultative, copies compressées uniquement|写真は任意、圧縮版のみ保存|Foto opcional, apenas cópias comprimidas|Foto optional, nur komprimierte Kopien|사진 선택 사항, 압축본만 저장
+I have permission from the photographer and everyone pictured for this use|Tengo permiso de quien hizo la foto y de todas las personas que aparecen.|Ho il consenso di chi ha scattato la foto e di tutte le persone ritratte.|J’ai l’accord du photographe et de toutes les personnes sur la photo.|撮影者と写っている全員の同意を得ています。|Tenho permissão de quem tirou a foto e de todos que aparecem nela.|Alle abgebildeten Personen und die Person hinter der Kamera stimmen zu.|촬영자와 사진에 나온 모든 사람의 동의를 받았습니다.
+Publish this letter and any supplied location under our family name. No addresses|Acepto publicar esta carta y el lugar indicado con el nombre de mi familia. Sin direcciones.|Autorizzo la pubblicazione della lettera e del luogo indicato a nome della famiglia. Niente indirizzi.|Je publie cette lettre et le lieu indiqué au nom de ma famille. Sans adresse précise.|家族名でこの手紙と入力した地域を公開します。住所は書きません。|Autorizo publicar esta carta e o local informado em nome da família. Sem endereço.|Brief und Ortsangabe unter unserem Familiennamen veröffentlichen. Keine Adressen.|우리 가족 이름으로 이 글과 입력한 지역을 공개합니다. 상세 주소는 적지 않습니다.
+Send public letter|Publicar carta|Pubblica la lettera|Publier la lettre|公開する|Publicar carta|Brief veröffentlichen|공개 글 보내기
+Share recreation ↗|Compartir mi experiencia ↗|Condividi la prova ↗|Partager mon essai ↗|作った記録をシェア ↗|Compartilhar experiência ↗|Versuch teilen ↗|요리 기록 공유 ↗
+Thank you for trying our family’s recipe.|Gracias por probar nuestra receta familiar.|Grazie per aver provato la ricetta di famiglia.|Merci d’avoir essayé notre recette de famille.|うちのレシピを試してくれてありがとう。|Agradecemos por experimentar a receita da nossa família.|Danke, dass ihr unser Familienrezept ausprobiert habt.|우리 가족 레시피로 만들어 주셔서 고마워요.
+Send public thanks from our family|Agradecer públicamente en familia|Ringrazia pubblicamente a nome della famiglia|Remercier publiquement au nom de la famille|家族の名前でお礼を公開|Agradecer publicamente em nome da família|Öffentlich im Namen der Familie danken|가족 이름으로 감사 인사 공개
+Withdraw thanks|Retirar agradecimiento|Ritira il ringraziamento|Retirer les remerciements|お礼を取り下げる|Retirar agradecimento|Dank zurücknehmen|감사 인사 취소
+Read and thank them|Leer y agradecer|Leggi e ringrazia|Lire et remercier|読んでお礼を伝える|Ler e agradecer|Lesen und danken|읽고 감사 전하기
+The family sent their thanks|La familia te dio las gracias|La famiglia ha ringraziato|La famille vous remercie|ご家族からお礼が届きました|A família agradeceu|Die Familie bedankt sich|가족이 감사를 전했어요
+My cooking letters|Mis cartas de cocina|Le mie lettere dalla cucina|Mes lettres de cuisine|作って送ったお便り|Minhas cartas da cozinha|Meine Küchenbriefe|내가 보낸 요리 기록
+Start a family album|Crear un álbum familiar|Crea un album di famiglia|Créer un album de famille|家族のアルバムを作る|Criar um álbum de família|Familienalbum anlegen|가족 앨범 만들기
+Welcome home|Bienvenido a casa|Bentornati a casa|Bienvenue à la maison|おかえりなさい|Boas-vindas|Willkommen zu Hause|어서 오세요
+Create album|Crear álbum|Crea album|Créer l’album|アルバムを作る|Criar álbum|Album anlegen|앨범 만들기
+Private login name|Usuario privado|Nome utente privato|Identifiant privé|ログイン名・非公開|Nome de usuário privado|Privater Anmeldename|로그인 이름 · 비공개
+Family album name (public credit)|Nombre público del álbum familiar|Nome pubblico dell’album di famiglia|Nom public de l’album familial|家族のアルバム名・公開|Nome público do álbum de família|Öffentlicher Name des Familienalbums|가족 앨범 이름 · 공개
+My family authorized me to manage this album|Mi familia me autorizó a gestionar el álbum.|La mia famiglia mi autorizza a gestire l’album.|Ma famille m’autorise à gérer cet album.|家族の許可を得て管理します。|Minha família me autorizou a gerenciar este álbum.|Meine Familie erlaubt mir, dieses Album zu verwalten.|가족에게 앨범 관리 동의를 받았습니다.
+""")
+)

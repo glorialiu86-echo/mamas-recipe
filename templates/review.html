@@ -29,6 +29,13 @@
 {{ form.non_field_errors }}
 <p class="pridefield">{{ form.pride.errors }}{{ form.pride.label_tag }}<span>{% say "不讲文采，怎么夸都行。今天可以先空着，公开前再亲手写。" "This line is yours. What’s the first thing you’d tell a friend?" %}</span>{{ form.pride }}</p>
 <p>{{ form.image.errors }}{{ form.image.label_tag }}{{ form.image }}</p>
+<div id="cover-options" hidden>
+  <div class="moment" id="cover-preview"><img alt=""><blockquote dir="auto" class="pride"></blockquote></div>
+  <div class="row">
+    <label><input type="radio" name="cover" value="comic" checked>{% say "漫画封面" "Comic cover" %}</label>
+    <label><input type="radio" name="cover" value="plain">{% say "原照" "Original photo" %}</label>
+  </div>
+</div>
 <p>{{ form.permission.errors }}{{ form.permission }} {{ form.permission.label_tag }}</p>
 <p>{{ form.warm }} {{ form.warm.label_tag }}</p>{% if prev.photo %}<p>{{ form.remove }} {{ form.remove.label_tag }}</p>{% endif %}
 <button>{% say "先私藏，再给家人确认 →" "Save privately and review →" %}</button>

@@ -158,3 +158,13 @@ if "test" in sys.argv:
     # service. Django otherwise shares a single SQLite in-memory connection
     # across live-server threads, including concurrent session reads.
     DATABASES["default"]["TEST"] = {"NAME": str(Path(_test_media.name) / "test.sqlite3")}
+
+
+def cover_asset_headers(headers, path, url):
+    # Long-lived only for pinned runtime/model bytes. The worker remains revalidatable.
+    if url.startswith("/static/seg/") and url.endswith((".wasm", ".onnx", ".mjs", ".min.js")):
+        headers["Cache-Control"] = "public, max-age=604800"
+
+
+WHITENOISE_ADD_HEADERS_FUNCTION = cover_asset_headers
+WHITENOISE_MIMETYPES = {".wasm": "application/wasm", ".mjs": "text/javascript"}

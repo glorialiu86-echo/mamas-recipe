@@ -263,6 +263,7 @@ class Reply(PhotoForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["kind"].choices = [
+            ("", t("选一种来信", "Choose a letter type")),
             ("success", t("我做出来了", "I made it")),
             ("attempt", t("尝试记录", "Attempt")),
             ("issue", t("提问或纠错", "Clarification")),

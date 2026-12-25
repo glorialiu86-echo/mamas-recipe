@@ -1,0 +1,30 @@
+{% load words %}
+<div class="narrow" id="write">
+{% if blocked %}<p>{% say "联系已关闭" "Contact closed" %}</p>
+{% elif user.is_authenticated %}
+<details {% if reply.errors or request.GET.write == "1" %}open{% endif %}>
+<summary>{% if owner %}{% say "补充说明或安全提醒" "Add a clarification or safety note" %}{% else %}{% say "试过这道菜？给家人捎句话" "Tried it? Write to the family" %}{% endif %}</summary>
+<p>{{ b.family }} · {{ d.title }} · v{{ p.number }}</p>
+<form method="post" enctype="multipart/form-data" action="{{ p.get_absolute_url }}action/#write">{% csrf_token %}
+{{ reply.non_field_errors }}
+<p>{{ reply.kind.errors }}{{ reply.kind.label_tag }}{{ reply.kind }}</p>
+<p>{{ reply.result.errors }}{{ reply.result.label_tag }}{{ reply.result }}</p>
+<p>{{ reply.changes.errors }}{{ reply.changes.label_tag }}{{ reply.changes }}</p>
+{% if not owner %}
+<details class="optional-place" {% if reply.country.errors or reply.region.errors or reply.city.errors or reply.country.value %}open{% endif %}>
+<summary>{% say "复现地 · 自愿公开" "Where you tried it · optional" %}</summary>
+<p>{{ reply.country.errors }}<label for="{{ reply.country.id_for_label }}">{% say "国家或地区" "Country or territory" %}</label>{{ reply.country }}</p>
+<p>{{ reply.region.errors }}{{ reply.region.label_tag }}{{ reply.region }}</p>
+<p>{{ reply.city.errors }}{{ reply.city.label_tag }}{{ reply.city }}</p></details>{% endif %}
+<p>{{ reply.image.errors }}{{ reply.image.label_tag }}{{ reply.image }}</p>
+<p>{{ reply.permission.errors }}{{ reply.permission }} {{ reply.permission.label_tag }}</p>
+<p>{{ reply.consent.errors }}{{ reply.consent }} {{ reply.consent.label_tag }}</p>
+<button name="action" value="note">{% say "公开来信" "Send public letter" %}</button>
+</form></details>
+{% else %}
+<div class="paper">
+<span class="crew letter" aria-hidden="true"></span><h3>{% say "试过这道菜？给家人捎句话" "Tried it? Write to the family" %}</h3>
+
+<a class="btn" href="/login/?next={{ p.get_absolute_url }}%3Fwrite%3D1%23write">{% say "登录后写信" "Sign in to write" %} →</a>
+<a class="under" href="/signup/?next={{ p.get_absolute_url }}%3Fwrite%3D1%23write">{% say "第一次来？建一本家庭相册" "First visit? Create a family album" %}</a></div>
+{% endif %}</div>

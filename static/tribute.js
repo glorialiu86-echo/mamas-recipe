@@ -32,7 +32,9 @@
     const [photo,qr,bowl] = await Promise.all([load(el("cook")?.src),load(data.qr),load(document.querySelector(".top img").src)]);
     const canvas = document.createElement("canvas");
     const ctx = canvas.getContext("2d");
-    const rust="#a13824", ink="#35271f", subtle="#69564a";
+    const theme=getComputedStyle(document.documentElement);
+    const token=key=>theme.getPropertyValue("--"+key).trim();
+    const rust=token("rust"), ink=token("ink"), subtle=token("faint");
     const draws=[];
     let y=65;
     const segments = (str,kind) => Intl.Segmenter
@@ -76,7 +78,7 @@
     center(bowl,94,94);
     y+=45;
     write(value("h1 span"),68,rust,700,true);
-    write(value("h1 bdi"),82,ink,750,true);
+    write(value("h1 bdi"),86,ink,950,true);
     y+=44;
     if (photo) {
       const scale=Math.min(960/photo.naturalWidth,1200/photo.naturalHeight);
@@ -89,7 +91,7 @@
     if (el("likes") || el("made")) {
       y+=44;
       const rule=y;
-      draws.push(()=>{ctx.fillStyle="#e7dccc";ctx.fillRect(140,rule,800,3);});
+      draws.push(()=>{ctx.fillStyle=token("khaki");ctx.fillRect(140,rule,800,3);});
       y+=40;
       write(value("#likes"),54,rust,650);
       write(value("#made"),54,rust,650);
@@ -113,8 +115,14 @@
     canvas.width=Math.ceil(1080*scale);
     canvas.height=Math.ceil(y*scale);
     ctx.scale(scale,scale);
-    ctx.fillStyle="#fffefa";
+    ctx.fillStyle=token("cream");
     ctx.fillRect(0,0,1080,y);
+    ctx.strokeStyle=ink;
+    ctx.lineWidth=8;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(24,24,1032,y-48,52);
+    else ctx.rect(24,24,1032,y-48);
+    ctx.stroke();
     draws.forEach(draw=>draw());
     await current();
     return new Promise((resolve,reject)=>canvas.toBlob(b=>b?resolve(b):reject(),"image/png"));

@@ -1,9 +1,9 @@
 {% extends 'base.html' %}{% load words %}
 {% block main %}
 <section class="narrow">
-<small>FAMILY POST　 /　 {{ user.family }}</small>
+<div class="post-office"><small>{{ user.family }}</small>
 <h1>{% say "家里的信箱" "Our family inbox" %}</h1>
-<p>{% say "有时候，一道菜能让隔了很远的两家人，想起同一张饭桌。" "Sometimes a dish reminds two families far apart of the very same table." %}</p>
+<span class="crew letter" aria-hidden="true"></span></div>
 {% for thread in box %}
 <a class="envelope" href="{{ thread.get_absolute_url }}">
 <small>{{ thread.updated|date:"Y.m.d" }}　·　

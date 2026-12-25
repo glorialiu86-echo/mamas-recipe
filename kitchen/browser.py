@@ -175,6 +175,7 @@ class TwoKitchens(StaticLiveServerTestCase):
         b.locator("details:has(#id_result)").evaluate("(el)=>el.open=true")
         b.select_option("#id_kind", "success")
         b.fill("#id_result", "TEST result")
+        b.click(".optional-place summary")
         b.select_option("#id_country", "FR")
         b.check("#id_consent")
         b.click("button[value=note]")
@@ -1076,3 +1077,101 @@ class ParallelAlbum(StaticLiveServerTestCase):
 
         with ThreadPoolExecutor(max_workers=5) as pool:
             list(pool.map(visit, [True, True, False, True, True] * 12))
+
+
+class AcrossTables(StaticLiveServerTestCase):
+    def test_cook_and_return(self):
+        from django.contrib.auth.models import User
+
+        from .models import Family
+
+        cache.clear()
+        owner = User.objects.create_user("test-cook")
+        family = Family.objects.create(manager=owner, name="菜谱样本")
+        book = Book.objects.create(public=True, family=family)
+        first = Page.objects.create(
+            book=book,
+            approved=True,
+            number=1,
+            doc=dict(
+                title="家庭测试",
+                cook="家人",
+                country="CN",
+                region="测试",
+                language="zh",
+                pride="手写测试",
+                ingredients=[dict(name="物品甲", amount="未知", unit="")],
+                steps=["第一步待确认", "第二步待确认"],
+                cues="未知",
+                conditions="未知",
+                unknown="待问家人",
+            ),
+        )
+        Page.objects.create(book=book, approved=True, number=2, doc={**first.doc, "title": "新版"})
+        self.client.force_login(owner)
+        url = self.live_server_url + first.get_absolute_url()
+        with sync_playwright() as pw:
+            for engine, mode in [(pw.chromium, "success"), (pw.webkit, "attempt")]:
+                browser = engine.launch()
+                p = browser.new_page(
+                    is_mobile=True, locale="es-MX", viewport={"width": 360, "height": 760}
+                )
+                p.set_default_timeout(6000)
+                p.goto(url)
+                p.click(".method-link")
+                expect(p.locator("#recipe")).to_contain_text("待问家人")
+                p.click(".ingredient strong")
+                expect(p.locator(".ingredient input")).to_be_checked()
+                p.click("#one-step")
+                expect(p.locator("#steps li:visible")).to_have_text("第一步待确认")
+                p.click("#forward-step")
+                expect(p.locator("#steps li:visible")).to_have_text("第二步待确认")
+                p.click("#back-step")
+                p.click("#one-step")
+                expect(p.locator("#steps li:visible")).to_have_count(2)
+                p.click("#one-step")
+                p.click("#forward-step")
+                p.click("#after-steps")
+                p.click('#write a[href^="/login/"]')
+                p.click('.account a[href^="/signup/"]')
+                password = secrets.token_urlsafe(24)
+                for key, val in dict(
+                    username=mode, password1=password, password2=password, family="TEST " + mode
+                ).items():
+                    field = p.locator("#id_" + key)
+                    field.focus()
+                    field.fill(val)
+                    field.blur()
+                p.check("#id_authority")
+                p.click(".account form button")
+                expect(p).to_have_url(url + "?write=1#write")
+                expect(p.locator("#id_kind")).to_have_value("")
+                expect(p.locator("#id_result")).to_be_visible()
+                p.select_option("#id_kind", mode)
+                p.fill("#id_result", "Carta de prueba")
+                p.check("#id_consent")
+                self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                p.click("button[value=note]")
+                letter = p.locator("[id^=letter-]").filter(has_text="TEST " + mode)
+                expect(letter).to_be_visible()
+                link = letter.locator(".permalink").get_attribute("href")
+                cook = browser.new_page(locale="zh-CN")
+                cook.context.add_cookies(
+                    [
+                        dict(
+                            name="sessionid",
+                            value=self.client.cookies["sessionid"].value,
+                            url=self.live_server_url,
+                        )
+                    ]
+                )
+                cook.goto(self.live_server_url + link)
+                cook.click("button[value=thanks]")
+                expect(cook.locator(".family-thanks")).to_be_visible()
+                p.goto(self.live_server_url + "/mine/")
+                p.click("#my-letters summary")
+                p.click("#my-letters a")
+                expect(p.locator(".family-thanks")).to_be_visible()
+                browser.close()
+        self.assertEqual(first.notes.filter(thanked_at__isnull=False).count(), 2)
+        self.assertFalse(book.latest.notes.exists())

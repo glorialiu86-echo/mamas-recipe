@@ -11,23 +11,29 @@
 
   async function picture(src) {
     const img = new Image();
+    img.crossOrigin = "anonymous";
     img.src = src;
     await img.decode();
     return img;
   }
 
   async function render(root) {
-    const {image, seal, qr} = root.dataset;
-    const [scene, lantern, code] = await Promise.all([picture(image), picture(seal), qr && picture(qr)]);
+    const {image, photo, qr, kind} = root.dataset;
+    const [scene, code] = await Promise.all([picture(image), qr && picture(qr)]);
     const canvas = document.createElement("canvas");
     const c = canvas.getContext("2d");
-    const rust = "#a33121", brown = "#49291d";
+    const theme = getComputedStyle(document.documentElement);
+    const token = key => theme.getPropertyValue("--" + key).trim();
+    const rust = token("rust"), brown = token("ink");
     const lines = [];
-    let y = 650;
+    const cover = photo === "yes";
+    const scale = Math.min(930 / scene.width, 1030 / scene.height);
+    const height = cover ? scene.height * scale : 384;
+    let y = height + 200;
     // Measure before sizing so even a long handwritten dedication stays intact.
     function paragraph(text, size, color, style = "") {
       if (!text) return;
-      const font = style + " " + size + "px Georgia, 'Songti SC', serif";
+      const font = style + " " + size + "px " + token("display");
       c.font = font;
       let line = "";
       function push() {
@@ -37,7 +43,7 @@
       }
       for (const word of text.match(/[\p{Script=Latin}\d’'-]+|./gu) || []) {
         for (const unit of c.measureText(word).width > 890 ? [...word] : [word]) {
-          if (line && c.measureText(line + unit).width > 890) push();
+          if (line && c.measureText(line + unit).width > 890 && !/^[。！？、，：；.?!]$/u.test(unit)) push();
           line += unit;
         }
       }
@@ -45,40 +51,44 @@
       y += 22;
     }
     const value = name => root.querySelector(".card-" + name).textContent.trim().replace(/\s+/g, " ");
-    paragraph(value("heading"), 46, brown, "bold");
-    paragraph(value("quote"), 63, rust, "bold");
+    paragraph(value("quote"), 76, brown, "950");
+    paragraph(value("heading"), 46, rust, "800");
     paragraph(value("by"), 36, brown);
     paragraph(value("stats"), 35, rust);
     paragraph(value("invite"), 34, brown);
     if (code) y += 260;
     canvas.width = 1080;
     canvas.height = Math.ceil(y + 150);
-    c.fillStyle = "#fff6df";
+    c.fillStyle = token("cream");
     c.fillRect(0, 0, canvas.width, canvas.height);
-    c.strokeStyle = rust;
-    c.lineWidth = 4;
-    c.strokeRect(25, 25, 1030, canvas.height - 50);
-    c.setLineDash([9, 10]);
-    c.strokeStyle = "#d49b5c";
-    c.lineWidth = 2;
-    c.strokeRect(41, 41, 998, canvas.height - 82);
+    c.strokeStyle = brown;
+    c.lineWidth = 8;
+    c.beginPath();
+    if (c.roundRect) c.roundRect(26, 26, 1028, canvas.height - 52, 48);
+    else c.rect(26, 26, 1028, canvas.height - 52);
+    c.stroke();
     c.textAlign = "center";
     c.fillStyle = rust;
-    c.font = "italic bold 65px Georgia, serif";
-    c.fillText("Mama’s Recipe", 540, 136);
-    c.drawImage(scene, 220, 173, 640, 480);
-    c.drawImage(lantern, 72, 25, 140, 212);
-    c.drawImage(lantern, 868, 25, 140, 212);
+    c.font = "italic 950 62px " + token("display");
+    c.fillText("Mama’s Recipe", 540, 120);
+    if (cover) {
+      const width = scene.width * scale;
+      c.drawImage(scene, (1080-width)/2, 164, width, height);
+    } else {
+      const cell = scene.width / 3;
+      const frame = kind === "spring" ? 0 : kind === "family" ? 2 : 1;
+      c.drawImage(scene, frame * cell, 0, cell, scene.height, 348, 164, height, height);
+    }
     for (const row of lines) {
       c.fillStyle = row.color;
       c.font = row.font;
-      c.fillText(row.line, 540, row.y);
+      c.fillText(row.line, 540, row.y, 914);
     }
     if (code) {
       c.imageSmoothingEnabled = false;
       c.drawImage(code, 420, y - 230, 240, 240);
     }
-    c.font = "italic 36px Georgia, serif";
+    c.font = "italic 800 36px " + token("display");
     c.fillStyle = rust;
     c.fillText("Come for the recipes. Stay for the love.", 540, y + 76);
     return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject()));
@@ -88,7 +98,7 @@
     const find = selector => root.querySelector(selector);
     const status = find(".card-status");
     const url = new URL(root.dataset.path, location.origin).href;
-    find(".share").onclick = async () => {
+    async function shareLink(status) {
       try {
         if (navigator.share) return await navigator.share({url});
         await navigator.clipboard.writeText(url);
@@ -102,6 +112,12 @@
           field.select();
         }
       }
+    };
+    find(".share").onclick = () => shareLink(status);
+    const quick=document.querySelector(".quick-share");
+    if (quick && root.dataset.kind==="recipe") quick.onclick=event=>{
+      event.preventDefault();
+      shareLink(document.querySelector(".share-result"));
     };
     const make = find(".make-card");
     if (!make) continue;

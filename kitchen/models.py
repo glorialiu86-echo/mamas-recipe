@@ -82,6 +82,7 @@ class Page(models.Model):
 
 
 class Note(models.Model):
+    thanked_at = models.DateTimeField(null=True, blank=True, editable=False)
     def get_absolute_url(self):
         return reverse("recreation", args=[self.pk])
 

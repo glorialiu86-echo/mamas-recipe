@@ -1,0 +1,28 @@
+<svg viewBox="0 0 341 82" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" stroke-linejoin="round">
+  <defs>
+    <!-- Hand-lettered on an uneven baseline, with counters cut through both inks. -->
+    <g id="letters" fill-rule="evenodd">
+      <path d="M0 55 3 4 15 2 21 24 28 2 39 1 43 53 31 55 30 27 23 46 17 47 11 28 12 54Z"/>
+      <path id="a" d="M43 54 52 6 69 4 80 52 67 54 65 44 56 45 55 54ZM57 35 64 34 60 16Z"/>
+      <path d="M81 53 82 1 96 0 102 24 110 2 121 2 124 55 112 54 112 27 104 47 98 46 92 27 93 53Z"/>
+      <use xlink:href="#a" x="82" y="1"/>
+      <path d="M155 3 166 0 163 14 156 17Z"/>
+      <path d="M191 10Q165 3 164 25C163 38 182 37 177 44Q174 47 165 41L162 52C180 61 196 50 189 35Q186 30 177 27C171 24 178 18 189 22Z"/>
+    </g>
+    <g id="second" fill-rule="evenodd">
+      <path d="M0 56 1 3C30 -4 41 16 26 33L37 53 22 56 14 37 13 56ZM13 14 13 27C24 25 22 12 13 14Z"/>
+      <path id="e" d="M38 54 37 6 65 4 63 16 50 17 50 24 61 23 61 34 50 34 51 43 66 41 65 53Z"/>
+      <path d="M98 7C60 -9 55 70 100 51L97 39C75 52 76 9 96 20Z"/>
+      <path d="M101 55 102 4 116 3 114 54Z"/>
+      <path d="M119 54 119 1C159 -7 161 37 132 39L133 54ZM132 13 132 27C143 25 143 11 132 13Z"/>
+      <use xlink:href="#e" x="116"/>
+    </g>
+    <g id="mark"><use xlink:href="#letters"/><use xlink:href="#second" x="204" y="-1"/></g>
+  </defs>
+  <g transform="translate(18 16) scale(.81 .98) skewX(-10) rotate(-1 195 25)">
+    <use xlink:href="#mark" stroke="#41231c" stroke-width="10" fill="#41231c" y="5"/>
+    <use xlink:href="#mark" stroke="#41231c" stroke-width="9" fill="#41231c"/>
+    <use xlink:href="#letters" fill="#fffaf0"/>
+    <use xlink:href="#second" fill="#fa9858" x="204" y="-1"/>
+  </g>
+</svg>

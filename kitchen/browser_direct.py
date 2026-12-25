@@ -121,3 +121,111 @@ class SameOriginJourney(StaticLiveServerTestCase):
             browser.close()
         self.assertEqual(external, [])
         self.assertEqual(errors, [])
+
+
+class CoverFlow(StaticLiveServerTestCase):
+    """Small deterministic matte fixture. Real weights are also tested with local samples."""
+
+    def setUp(self):
+        from django.contrib.auth.models import User
+
+        from .models import Family
+
+        cache.clear()
+        user = User.objects.create_user("cover-test")
+        Family.objects.create(manager=user, name="TEST")
+        self.client.force_login(user)
+
+    def test_cover_choices_and_failures(self):
+        import io
+
+        from PIL import Image
+
+        from .models import Portrait
+
+        base = self.live_server_url
+        with sync_playwright() as pw:
+            b = pw.chromium.launch()
+            page = b.new_page(
+                is_mobile=True, has_touch=True, viewport={"width": 360, "height": 770}
+            )
+            page.context.add_cookies(
+                [
+                    {
+                        "name": "sessionid",
+                        "value": self.client.cookies["sessionid"].value,
+                        "url": base,
+                    }
+                ]
+            )
+            calls = []
+
+            def worker(route):
+                calls.append("worker")
+                if mode == "offline":
+                    return route.abort()
+                if mode == "slow":
+                    script = "onmessage=()=>{}"
+                else:
+                    script = """onmessage=()=>{
+                        const matte=new Uint8ClampedArray(192*192);
+                        for(let i=0;i<matte.length;i++)if(i%192<90)matte[i]=255;
+                        postMessage(matte);
+                    }"""
+                return route.fulfill(content_type="application/javascript", body=script)
+
+            page.route("**/seg/worker.js", worker)
+            for i, mode in enumerate(("plain", "offline", "slow", "comic")):
+                source = io.BytesIO()
+                Image.new("RGB", (480, 320), (160, i * 50, 60)).save(source, "JPEG")
+                sample = {"name": "test.jpg", "mimeType": "image/jpeg", "buffer": source.getvalue()}
+                calls.clear()
+                page.goto(base + "/record/")
+                page.fill("#raw", (Path(__file__).parent / "fixtures/direct.txt").read_text())
+                page.click("[name=import]")
+                page.fill("#id_pride", "A family quote")
+                with page.expect_request("**/seg/worker.js"):
+                    page.set_input_files("#id_image", sample)
+                if mode in ("plain", "comic"):
+                    expect(page.locator("#cover-preview.layered")).to_be_visible()
+                    page.check("[value=plain]")
+                    expect(page.locator("#cover-preview .lift")).to_have_count(0)
+                    if mode == "comic":
+                        page.check("[value=comic]")
+                        expect(page.locator("#cover-preview .lift")).to_be_visible()
+                else:
+                    expect(page.locator(".upload-preview")).to_be_visible()
+                page.check("#id_permission")
+                page.tap("#save button")
+                expect(page.locator("[value=publish]")).to_be_visible(timeout=5000)
+                url = page.url
+                mask = url + "picture/?mask=1&shared=1"
+                self.assertEqual(page.request.get(mask).status, 404)
+                self.assertEqual(calls, ["worker"])
+            page.check("[name=consent]")
+            page.tap("[value=publish]")
+            guest = b.new_page()
+            guest.route("**/seg/**", lambda route: calls.append("unexpected"))
+            self.assertEqual(guest.request.get(mask).status, 404)
+            page.tap('a[href$="/memories/"]')
+            page.tap("[value=preview]")
+            page.check("[name=consent]")
+            page.tap("[value=publish]")
+            expect(page.locator("[value=hide]")).to_be_visible()
+            self.assertEqual(guest.request.get(mask).status, 200)
+            guest.goto(url)
+            expect(guest.locator(".full-photo.layered")).to_be_visible()
+            guest.route("**/picture/?mask=*", lambda route: route.abort())
+            guest.reload()
+            expect(guest.locator(".full-photo img")).to_be_visible()
+            expect(guest.locator(".full-photo.layered")).to_have_count(0)
+            page.tap("[value=hide]")
+            expect(page.locator("[value=preview]")).to_be_visible()
+            self.assertEqual(guest.request.get(mask).status, 404)
+            self.assertEqual(page.request.get(mask).status, 404)
+            self.assertEqual(calls, ["worker"])
+            b.close()
+        self.assertEqual(
+            ["mask" in item.sizes for item in Portrait.objects.order_by("pk")],
+            [False, False, False, True],
+        )

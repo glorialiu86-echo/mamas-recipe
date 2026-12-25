@@ -1,14 +1,14 @@
 {% load words static %}
 <article class="snapshot">
-  <a class="moment" href="{{ p.get_absolute_url }}">
-    {% if p.shared_cover %}<img {% if forloop.counter > 2 %}loading="lazy"{% else %}fetchpriority="high"{% endif %} decoding="async" src="{{ p.get_absolute_url }}picture/?thumb=1" alt="{{ p.doc.cook }} · {{ p.doc.title }}">{% else %}<img src="{% static 'kitchen.svg' %}" alt="">{% endif %}
+  <a class="moment{% if not p.shared_cover %} no-cover{% endif %}" href="{{ p.get_absolute_url }}">
+    {% if p.shared_cover %}<img {% if 'mask' in p.portrait.sizes %}data-cut="{{ p.get_absolute_url }}picture/?mask=1&amp;shared=1" {% endif %}{% if forloop.counter > 2 %}loading="lazy"{% else %}fetchpriority="high"{% endif %} decoding="async" src="{{ p.get_absolute_url }}picture/?thumb=1" alt="{{ p.doc.cook }} · {{ p.doc.title }}">{% endif %}
+    <span class="where" dir="auto"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> {{ p.doc.country|country }}{% if p.doc.region %} · {{ p.doc.region }}{% endif %}{% if p.doc.city %} · {{ p.doc.city }}{% endif %}
+      {% if not p.approved or not p.book.public or p.book.hidden %}　{% say "私藏" "Private" %}{% endif %}</span>
     {% if p.doc.pride %}<blockquote class="pride" {% if p.approved and p.book.public and not p.book.hidden and not p.localized %}data-pride-lang="{{ p.doc.language }}"{% endif %}>{% line p p.doc.pride %}</blockquote>{% endif %}
   </a>
   <div class="caption">
     <div>
       <a href="{{ p.book.family.get_absolute_url }}">{{ p.book.family }} · {{ p.doc.cook }}</a>
-      <div class="where"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> {{ p.doc.country|country }}{% if p.doc.region %} · {{ p.doc.region }}{% endif %}{% if p.doc.city %} · {{ p.doc.city }}{% endif %}
-      {% if not p.approved or not p.book.public or p.book.hidden %}　{% say "私藏" "Private" %}{% endif %}</div>
     </div>
     <a href="{{ p.get_absolute_url }}">{% if p.doc.title %}<span {% if p.approved and p.book.public and not p.book.hidden and not p.localized %}data-pride-lang="{{ p.doc.language }}"{% endif %}>{% line p p.doc.title %}</span>{% else %}{% say "还没取名的家常菜" "An unnamed family dish" %}{% endif %} <span aria-hidden="true">↗</span></a>
   </div>

@@ -1,4 +1,5 @@
 import json
+import re
 import secrets
 
 from django.conf import settings
@@ -15,6 +16,7 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404 as get
 from django.shortcuts import redirect, render
+from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST
@@ -57,14 +59,18 @@ def register(r, form):
 
 @sensitive_post_parameters()
 def signup(r):
+    # Preserve the exact public version a first-time visitor cooked from.
+    target = r.GET.get("next", "")
+    if not re.fullmatch(r"(?:/r/[0-9]+/v/[0-9]+/(?:\?write=1#write|#star)?|/fork/[0-9]+/)", target):
+        target = ""
     if r.user.is_authenticated:
-        return redirect("/")
+        return redirect(target or "/")
     form = Signup(r.POST if r.method == "POST" else None)
     if r.method == "POST" and community.limited("signup:" + r.writer_key, 6, 3600):
         return HttpResponse(status=429)
     if r.method == "POST" and form.is_valid():
         register(r, form)
-        return redirect("/record/")
+        return redirect(target or "/record/")
     return render(
         r, "form.html", {"form": form, "heading": t("为家人建一本相册", "Start a family album")}
     )
@@ -101,6 +107,16 @@ def milestones(family, page=None):
     )
 
 
+def public_cover(page):
+    return bool(
+        page.approved
+        and page.book.public
+        and not page.book.hidden
+        and page.photo
+        and page.book.memories.filter(portrait_id=page.portrait_id, public=True).exists()
+    )
+
+
 def honor(r, pk, v=None):
     if v is None:
         family = get(Family, pk=pk)
@@ -123,6 +139,7 @@ def honor(r, pk, v=None):
         dict(
             album=None if page else family,
             p=page,
+            show_photo=page and public_cover(page),
             b=page.book if page else None,
             d=page.doc if page else None,
             owner=family == me(r),
@@ -141,7 +158,16 @@ def recreation(r, pk):
         page__book__public=True,
         page__book__hidden=False,
     )
-    return render(r, "recreation.html", dict(note=note, p=note.page))
+    translations.prepare(note.page, r)
+    return render(
+        r,
+        "recreation.html",
+        dict(
+            note=note,
+            p=note.page,
+            can_thank=me(r) == note.page.book.family and not community.blocked(me(r), note.family),
+        ),
+    )
 
 
 def shelf(r, pk=None):
@@ -166,7 +192,7 @@ def shelf(r, pk=None):
         ).values("current_id")
         return (
             Page.objects.filter(id__in=page_ids)
-            .select_related("book__family")
+            .select_related("book__family", "portrait")
             .annotate(shared_cover=F("portrait__memory__public"))
             .order_by("-id")
         )
@@ -184,6 +210,22 @@ def shelf(r, pk=None):
         cards, draw_token = discovery.draw(r, books, selection)
     for page in cards:
         translations.prepare(page, r)
+    replies = []
+    if family and family == me(r):
+        replies = Paginator(
+            Note.objects.filter(
+                family=family,
+                kind__in=("success", "attempt"),
+                hidden=False,
+                page__approved=True,
+                page__book__public=True,
+                page__book__hidden=False,
+            )
+            .exclude(page__book__family_id__in=community.ignored(family))
+            .select_related("page__book__family")
+            .order_by("-thanked_at", "-pk"),
+            5,
+        ).get_page(r.GET.get("sent"))
     return render(
         r,
         "shelf.html",
@@ -191,6 +233,7 @@ def shelf(r, pk=None):
             album=family,
             owner=family and family == me(r),
             cards=cards,
+            replies=replies,
             draw_token=draw_token,
             cooks=cooks,
             has_public=has_public,
@@ -210,12 +253,14 @@ def detail(r, pk, v=None, reply=None):
     public = b.public and p.approved and not b.hidden
     translations.prepare(p, r)
     shared = b.memories.filter(public=True) if public else b.memories.none()
-    show_photo = p.photo and (
-        (owner and not public) or shared.filter(portrait_id=p.portrait_id).exists()
-    )
+    show_photo = public_cover(p) or (p.photo and owner and not public)
     reply = reply or Reply()
     if owner:
-        reply.fields["kind"].choices = reply.fields["kind"].choices[2:]
+        reply.fields["kind"].choices = [
+            (value, label)
+            for value, label in reply.fields["kind"].choices
+            if value not in ("success", "attempt")
+        ]
     return render(
         r,
         "book.html",
@@ -608,11 +653,24 @@ def action(r, pk, v):
                 p.save(update_fields=["approved"])
                 b.public = True
                 b.save(update_fields=["public"])
+                messages.success(r, t("已发布", "Published"))
             return redirect(p)
     if not b.public or not p.approved or b.hidden:
         raise Http404
+    if a in ("thanks", "undo-thanks"):
+        if f != b.family or not r.POST.get("id", "").isdecimal():
+            raise Http404
+        item = get(letters(p), pk=r.POST["id"], kind__in=["success", "attempt"])
+        if a == "thanks":
+            if item.family_id == f.pk or community.blocked(f, item.family):
+                raise Http404
+            Note.objects.filter(pk=item.pk, thanked_at=None).update(thanked_at=timezone.now())
+        else:
+            Note.objects.filter(pk=item.pk).update(thanked_at=None)
+        return redirect(item)
     if a == "star" and b.family != f:
         b.stars.add(f)
+        return redirect(p.get_absolute_url() + "#star")
     elif a == "unstar":
         b.stars.remove(f)
     elif a == "propose" and b.family == f and b.parent_id:
@@ -643,6 +701,8 @@ def action(r, pk, v):
                 if community.gate(r, note):
                     note.hidden = True
                     note.save(update_fields=["hidden"])
+                else:
+                    return redirect(p.get_absolute_url() + f"#letter-{note.pk}")
         except PhotoError as exc:
             form.add_error("image", exc)
             return detail(r, pk, v, form)
@@ -674,7 +734,9 @@ def picture(r, pk, v, n=None, original=False):
         if not (p.approved and p.book.public and not p.book.hidden):
             raise Http404
         return media.serve(r, get(letters(p), pk=n).picture, public=True)
-    shared = p.photo and p.book.memories.filter(portrait_id=p.portrait_id, public=True).exists()
+    shared = public_cover(p)
+    if "shared" in r.GET and not shared:
+        raise Http404
     if not shared and p.book.family != me(r):
         raise Http404
     return media.serve(

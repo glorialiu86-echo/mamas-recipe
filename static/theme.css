@@ -1,0 +1,22 @@
+/* Sampled from the three Youjiang frames. See docs/design.md. */
+:root {
+  --white:#fffdfa;
+  --flare:#fa9858;
+  --hair:#cf4b32;
+  --cream:#fff5e4;
+  --paper:#fffaf0;
+  --ink:#41231c;
+  --rust:#ac4028;
+  --pressed:#8b321f;
+  --caramel:#e98449;
+  --khaki:#bc9a77;
+  --faint:#725045;
+  --line:#41231c38;
+  --face:system-ui,"PingFang SC",sans-serif;
+  --display:"Arial Rounded MT Bold","Avenir Next",system-ui,"PingFang SC",sans-serif;
+  --frame:2.5px solid var(--ink);
+  --panel:22px;
+  --control:13px;
+  --lift:3px 4px 0 var(--ink);
+  --shadow:0 3px 0 #41231c20;
+}

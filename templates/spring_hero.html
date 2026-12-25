@@ -1,11 +1,10 @@
-{% load words static %}
-<section class="hero cover holiday">
+{% load words %}
+<section class="holiday">
   <div>
-    <small>{% say "春节回家，采访一下妈妈" "Home for Lunar New Year · Interview Mum" %}</small>
+    <small>{% say "春节回家，采访一下妈妈" "Interview Mum this Lunar New Year" %}</small>
     <h2>{% say "妈，我没玩手机，" "Mum, I’m working." %}<br><i>{% say "我在采访您！" "You’re my cover story!" %}</i></h2>
-    <p>{% say "想躲一会儿家务，又想把妈妈哄开心？举起手机当话筒，问她：「妈，要是全世界只能尝您一道菜，您打算拿哪道镇场子？」" "Want a break from chores and a grin from Mum? Hold up your phone like a microphone. “Mum, if the whole world could try just one of your dishes, which one would steal the show?”" %}</p>
-    <a class="btn" href="{% if user.is_authenticated %}/record/{% else %}/start/{% endif %}">{% say "领一份采访小抄" "Get my interview prompts" %}　→</a>
-    {% if not special %}<a class="under" href="/spring/">{% say "抽个问题逗逗她" "Pick a fun question" %}</a>{% endif %}
+    <a class="btn" href="{% if user.is_authenticated %}/record/{% else %}/start/{% endif %}">{% say "领采访小抄" "Get my interview prompts" %} →</a>
+    {% if not special %}<a class="under" href="/spring/">{% say "抽个问题" "Pick a fun question" %}</a>{% endif %}
   </div>
-  <div class="print heroart"><img src="{% static 'kitchen.svg' %}" alt=""><em>{% say "我家大厨，今天上头条！" "Our family cook, front-page news!" %}</em></div>
+  <span class="youjiang" aria-hidden="true"></span>
 </section>
