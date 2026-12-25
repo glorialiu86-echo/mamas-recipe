@@ -2,12 +2,25 @@
 <div class="narrow" id="write">
 {% if blocked %}<p>{% say "联系已关闭" "Contact closed" %}</p>
 {% elif user.is_authenticated %}
-<details {% if reply.preview or reply.import_error or reply.errors or request.GET.write == "1" %}open{% endif %}>
+<details {% if reply.preview or reply.import_error or reply.origin_mismatch or reply.errors or request.GET.write == "1" %}open{% endif %}>
 <summary>{% if owner %}{% say "补充说明或安全提醒" "Add a clarification or safety note" %}{% else %}{% say "试过这道菜？给家人捎句话" "Tried it? Write to the family" %}{% endif %}</summary>
 <p>{{ b.family }} · {{ d.title }} · v{{ p.number }}</p>
 {% if not owner %}
-<details class="practice-import" {% if reply.import_error %}open{% endif %}>
+<details class="practice-import" {% if reply.import_error or reply.origin_mismatch %}open{% endif %}>
 <summary>✦ {% say "用自己的 AI 整理" "Organize with your AI" %}</summary>
+{% if reply.origin_mismatch %}
+<div id="practice-origin" role="alert">
+{% if reply.original_page %}
+<p>{% say "这份记录用的是另一版，食材顺序可能不同。" "Your reply refers to a different version. The ingredients may be in a different order." %}</p>
+<form method="post" action="{{ reply.original_page.get_absolute_url }}action/#write">{% csrf_token %}
+<textarea name="raw" hidden autocomplete="off">{{ reply.original_reply }}</textarea>
+<button id="practice-return" name="action" value="practice">{% say "回到这版预览" "Preview on the original version" %} · v{{ reply.original_page.number }}</button>
+</form>
+{% else %}
+<p>{% say "没能对上这版菜谱。请从做菜时用的链接打开原版，粘贴完整回复。" "This reply doesn’t match. Open the recipe link you cooked from and paste the full reply." %}</p>
+{% endif %}
+</div>
+{% endif %}
 <button type="button" data-copy-prompt="practice-prompt">{% say "复制指令和原菜谱" "Copy prompt and recipe" %}</button>
 <details><summary>{% say "查看指令" "View prompt" %}</summary><textarea readonly id="practice-prompt" rows="5">{{ reply.prompt }}</textarea></details>
 <form method="post" enctype="multipart/form-data" action="{{ p.get_absolute_url }}action/#write">{% csrf_token %}
@@ -45,7 +58,7 @@
 <button id="diff-add" type="button" class="plain" hidden>＋ {% say "再记一项" "Another change" %}</button>
 </details></details>
 <details class="optional-place" {% if reply.country.errors or reply.region.errors or reply.city.errors or reply.country.value %}open{% endif %}>
-<summary>{% say "复现地 · 默认家庭所在地，公开" "Public location · defaults to family location" %}</summary>
+<summary>{% say "公开地点 · 选「我做出来了」时默认用家庭所在地" "Public location · “I made it” defaults to your family location" %}</summary>
 <p>{{ reply.country.errors }}<label for="{{ reply.country.id_for_label }}">{% say "国家或地区" "Country or territory" %}</label>{{ reply.country }}</p>
 <p>{{ reply.region.errors }}{{ reply.region.label_tag }}{{ reply.region }}</p>
 <p>{{ reply.city.errors }}{{ reply.city.label_tag }}{{ reply.city }}</p>

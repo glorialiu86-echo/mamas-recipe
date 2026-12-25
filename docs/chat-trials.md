@@ -2,6 +2,16 @@
 
 在手机上打开 `/start/`，复制[中文](../static/interview-zh.txt)或[英文](../static/interview.txt)指令，贴进新对话。先问家人愿不愿意。随时点「整理菜谱」，把[中文](../static/export-zh.txt)或[英文](../static/export.txt)指令贴回原对话。回到网页，粘贴整段回复或选一个文字文件，点「预览」。格式有误时，复制修正指令贴回原对话，再导入新回复。真实采访时请先考虑外部聊天服务的数据处理方式，避免发送无关的私人资料。
 
+## 西班牙语复现、中文食材（2026-12-26）
+
+Gemini 未登录普通对话。以西班牙语界面的复现指令、模拟菜谱 17 的第 1 版开始。原料依次为黄瓜、盐，盐只记「两根手指捏一撮」。未提供份量、步骤或地点。第一问使用了西班牙语，但一次问了过多可选细节。输入以下为虚构反馈。
+
+> Prueba ficticia. En vez de pepino usé calabacín porque no había pepino. Me quedó crujiente. No tengo más datos. Confirmo estos hechos, genera el registro ahora.
+
+[可见回复](../kitchen/fixtures/gemini-practice-es.txt)保留了菜谱与版本编号，把西葫芦对应到第 1 行黄瓜，保留替换原因与口感。没有把未提到的盐标为移除。此后收紧首问，要求只问实际做法与结果，未声称所有聊天模型都会遵循。
+
+运行 `LOCAL_DEV=1 python manage.py test kitchen.test_practice kitchen.test_cooking kitchen.browser.MobilePractice`。独立测试库中从游客复制教学指令开始，注册后返回同一版，使用这条回复测试误入原料顺序颠倒的第 2 版、返回第 1 版预览、亲自确认替换、发送尝试记录。另用 WebKit 回放文件上传及多项变化。没有向内测站投稿。
+
 ## 日语采访、中文原话（2026-12-26）
 
 在未登录的 Gemini 普通聊天中，用日语界面的「取材を始める」指令开始。它先用日语询问家人是否同意记录和分享。提供以下虚构笔记，要求提前收工。
