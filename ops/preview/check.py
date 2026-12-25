@@ -90,6 +90,8 @@ def run():
                 expect(page.locator("nav")).to_be_visible(timeout=20000)
                 for asset in (
                     "static/album.js",
+                    "static/photos.js",
+                    "static/cover.js",
                     "static/album.css",
                     "static/postcard.js",
                     "static/posters.js",
