@@ -36,7 +36,7 @@ from . import (
     translations,
 )
 from .forms import HomeLocation, Recipe, Reply, Review, Signup, initial, tag_values, warm_print
-from .models import Book, Confirmation, Family, Note, Page, SupportOrigin, Tribute
+from .models import Book, Confirmation, Family, Memory, Note, Page, SupportOrigin, Tribute
 from .relationships import celebration
 from .templatetags.words import say as t
 
@@ -1051,7 +1051,34 @@ def export(r, pk, v):
 @transaction.atomic
 def languages(r, pk, v):
     page = get(Page, book__family=me(r), book_id=pk, number=v)
-    source = translations.lines(page.doc)
+    return edit_languages(r, page)
+
+
+@login_required
+@transaction.atomic
+def story_languages(r, pk):
+    item = get(
+        Memory.objects.select_for_update(),
+        pk=pk,
+        book__family=me(r),
+        book__hidden=False,
+        public=True,
+        portrait__isnull=True,
+    )
+    if not item.text:
+        raise Http404
+    if r.method == "POST" and r.POST.get("revision") != str(item.revision):
+        messages.error(
+            r, t("这段记忆已更改，请重新核对。", "This memory has changed. Please check it again.")
+        )
+        return redirect(item)
+    return edit_languages(r, item, story=True)
+
+
+def edit_languages(r, page, *, story=False):
+    # A story can have a different language from every version of its recipe.
+    source = [page.text] if story else translations.lines(page.doc)
+    original = "" if story else translations.primary(page.doc["language"])
     raw = ""
 
     def editor():
@@ -1061,9 +1088,10 @@ def languages(r, pk, v):
             dict(
                 p=page,
                 source=source,
-                origin=translations.origin(page.doc),
+                story=story,
+                origin=None if story else translations.origin(page.doc),
                 raw=raw,
-                original=translations.primary(page.doc["language"]),
+                original=original,
             ),
         )
 
@@ -1089,10 +1117,10 @@ def languages(r, pk, v):
             elif remove in page.translations:
                 updated = {k: v for k, v in page.translations.items() if k != remove}
             elif not remove and r.POST.get("reviewed"):
-                updated = translations.validate_bundle(raw, page.doc, page.translations)
+                updated = translations.validate_lines(raw, source, original, page.translations)
             else:
                 raise ValueError
-            if not remove and page.approved and community.risk(updated):
+            if not remove and (story or page.approved) and community.risk(updated):
                 messages.error(
                     r,
                     t(
@@ -1102,7 +1130,15 @@ def languages(r, pk, v):
                 )
                 return editor()
             page.translations = updated
-            page.save(update_fields=["translations"])
+            fields = ["translations"]
+            if story:
+                page.revision += 1
+                fields.append("revision")
+            if not remove:
+                Confirmation.record(
+                    page.book.family, "story-translation" if story else "recipe-translation", page
+                )
+            page.save(update_fields=fields)
             return redirect(page)
         except translations.MissingEnglish:
             messages.error(

@@ -21,3 +21,11 @@ The Beijing [Qwen-Flash list price](https://help.aliyun.com/zh/model-studio/qwen
 A paired test kept the Chinese title, quote and Spanish target fixed and varied country, region and ingredients. The Shandong version yielded “jiaozi” and the Galician version yielded “empanadas de atún”. An explicit China-specific terminology hint was used after a prior mistranslation. This is a regression example, not a general accuracy result. Generated captions can lose nuance or misidentify a regional dish. Keep the original accessible.
 
 Run `python manage.py test kitchen.test_covers kitchen.browser.MobileReading kitchen.browser.TwoKitchens` in local development. These tests do not contact a provider.
+
+## Reading beyond the cover
+
+Use the explicitly selected interface language first, then the first supported browser preference. For example, a browser requesting Dutch followed by Spanish will see the Spanish interface and Spanish cards. If all preferences are unsupported, keep the first requested language for personal prompts and available family translations. It cannot enqueue a new provider language.
+
+A family can add reviewed translations to a **public text memory** from its own link. The existing copy, paste or file, preview and confirmation workflow uses just that memory as one passage. No recipe fields, photos, other stories or account details accompany it. English is included. A reader opens the original first and can switch with an ordinary link. The visitor copy action always uses the original. Neither workflow sends memories to the cover worker.
+
+Hiding a memory hides all its translations. The family sees saved translations when previewing republication. Changing the source text clears those translations. Each submission checks the current memory revision, and translations stay outside recipe documents. Run migrations through 0023 before starting the updated app.

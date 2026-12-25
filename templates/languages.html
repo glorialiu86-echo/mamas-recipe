@@ -1,13 +1,13 @@
 {% extends 'base.html' %}{% load words %}
 {% block main %}
 <article class="narrow paper">
-<a href="{{ p.get_absolute_url }}">← {{ p.doc.title }} · v{{ p.number }}</a>
+<a href="{{ p.get_absolute_url }}">← {% if story %}{{ p.kind|memory_label }}{% else %}{{ p.doc.title }} · v{{ p.number }}{% endif %}</a>
 <h1>{% say "让远方的家人也读得懂" "Make this page travel" %}</h1>
 {% if p.translations %}
 <details><summary>{% say "已保存" "Saved" %} · {% for code in p.translations %}{{ code|language_name }} {% endfor %}</summary>
 {% for code,lines in p.translations.items %}<details><summary>{{ code|language_name }}</summary>
 <ol lang="{{ code }}">{% for line in lines %}<li dir="auto">{{ line }}</li>{% endfor %}</ol>
-<form method="post">{% csrf_token %}<button type="submit" class="plain" name="remove" value="{{ code }}">{% say "撤回译文" "Remove translation" %} · {{ code|language_name }}</button></form></details>{% endfor %}
+<form method="post">{% csrf_token %}{% if story %}<input type="hidden" name="revision" value="{{ p.revision }}">{% endif %}<button type="submit" class="plain" name="remove" value="{{ code }}">{% say "撤回译文" "Remove translation" %} · {{ code|language_name }}</button></form></details>{% endfor %}
 </details>
 {% endif %}
 <p>{% say "先问过家人。选好语言，复制给自己的 AI。" "Ask your family first. Choose languages and copy the prompt into your AI." %}</p>
@@ -23,7 +23,7 @@
 {{ source|json_script:"lines" }}
 <button id="copy-prompt" data-copy-prompt="notes" type="button" disabled>{% include "icon.html" with name="copy" only %} {% say "复制翻译指令" "Copy translation request" %}</button>
 <details><summary>{% say "查看" "Read" %}</summary><textarea data-source="{{ p.doc.language }}" id="notes" rows="6" aria-label="Translation prompt" readonly></textarea></details>
-<form method="post">{% csrf_token %}
+<form method="post">{% csrf_token %}{% if story %}<input type="hidden" name="revision" value="{{ p.revision }}">{% endif %}
 <label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea id="raw" rows="3" name="bundle" required maxlength="500000" autocorrect="off" spellcheck="false" autocapitalize="none">{{ raw }}</textarea></label>
 <label>{% say "或上传译文 · ≤ 500 KB" "Or upload a translation (up to 500 KB)" %}<input type="file" id="reply-file" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label>
 <p id="file-error" role="alert" hidden>{% say "请选择 500 KB 以内的文本文件。" "Choose a text file up to 500 KB." %}</p>

@@ -3,6 +3,7 @@
 import json
 import re
 
+from django.conf import settings
 from django.utils.translation.trans_real import parse_accept_lang_header
 
 
@@ -11,13 +12,22 @@ def primary(code):
 
 
 def preferred(request):
-    chosen = request.COOKIES.get("django_language")
-    if chosen and re.fullmatch(r"[a-zA-Z]{2,3}(?:-[a-zA-Z]+)?", chosen):
+    # Use the negotiated UI language when it is one of the visitor's choices.
+    # For an unsupported-only list, retain the first choice for family-provided
+    # translations and personal requests. Never queue work for unsupported targets.
+    supported = {primary(code) for code, _ in settings.LANGUAGES}
+    chosen = request.COOKIES.get(settings.LANGUAGE_COOKIE_NAME, "")
+    if primary(chosen) in supported:
         return primary(chosen)
+    fallback = None
     for lang, weight in parse_accept_lang_header(request.headers.get("Accept-Language", "")):
-        if weight and re.fullmatch("[a-z]{2,3}", primary(lang)):
-            return primary(lang)
-    return primary(request.LANGUAGE_CODE)
+        if not weight or not re.fullmatch("[a-z]{2,3}", primary(lang)):
+            continue
+        code = primary(lang)
+        if code in supported:
+            return code
+        fallback = fallback or code
+    return fallback or primary(request.LANGUAGE_CODE)
 
 
 def origin(doc):
@@ -70,6 +80,10 @@ class MissingEnglish(ValueError):
 
 
 def validate_bundle(raw, doc, existing=None):
+    return validate_lines(raw, lines(doc), primary(doc["language"]), existing)
+
+
+def validate_lines(raw, source, original, existing=None):
     if len(raw) > 500000:
         raise ValueError
     # Accept a whole chat reply, including a code fence, but never choose
@@ -80,11 +94,10 @@ def validate_bundle(raw, doc, existing=None):
         raise ValueError
     if not isinstance(bundle, dict) or not 1 <= len(bundle) <= 12:
         raise ValueError
-    if primary(doc["language"]) != "en" and "en" not in bundle:
+    if original != "en" and "en" not in bundle:
         raise MissingEnglish
-    source = lines(doc)
     for language, values in bundle.items():
-        if not re.fullmatch("[a-z]{2,3}", language) or primary(doc["language"]) == language:
+        if not re.fullmatch("[a-z]{2,3}", language) or original == language:
             raise ValueError
         if not isinstance(values, list) or len(values) != len(source):
             raise ValueError
