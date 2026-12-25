@@ -55,7 +55,18 @@
     paragraph(value("quote"), 76, brown, "950");
     paragraph(value("heading"), 46, rust, "800");
     paragraph(value("by"), 36, brown);
-    paragraph(value("stats"), 35, rust);
+    // Wrap between honors, keeping each count with its localized unit.
+    const stats = [...root.querySelectorAll(".card-stats > span")].map(el => el.textContent);
+    c.font = "35px " + token("display");
+    let row = "";
+    for (const stat of stats) {
+      const next = row ? row + "  ·  " + stat : stat;
+      if (row && c.measureText(next).width > 890) {
+        paragraph(row, 35, rust);
+        row = stat;
+      } else row = next;
+    }
+    paragraph(row || value("stats"), 35, rust);
     paragraph(value("invite"), 34, brown);
     if (code) y += 260;
     canvas.width = 1080;
