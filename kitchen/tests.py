@@ -603,6 +603,60 @@ class Journey(TestCase):
         )
         self.assertEqual(response.status_code, 302)
 
+    def test_memory_share_is_independent_of_recipe_and_drafts(self):
+        self.save(image=sample_image(), permission="on", story="STORY_BODY")
+        book = self.p.book
+        items = list(book.memories.all())
+        self.assertEqual(len(items), 2)
+        for item in items:
+            link = item.get_absolute_url()
+            for response in (
+                self.client.get(link),
+                self.client.post(link + "change/", dict(action="preview")),
+            ):
+                self.assertNotContains(response, 'property="og:')
+                self.assertNotContains(response, 'class="postcard"')
+            self.share_memory(item)
+            response = self.anon.get(link + "?read=fr&from=abc", secure=True)
+            self.assertContains(response, f'property="og:url" content="https://testserver{link}"')
+            self.assertNotContains(response, self.form["title"])
+            self.assertNotContains(response, self.url)
+        self.publish()
+        book.pages.create(number=2, doc={**self.p.doc, "title": "DRAFT_NAME"})
+        for item in items:
+            link = item.get_absolute_url()
+            for client in (self.client, self.anon):
+                response = client.get(link + "?from=abc", secure=True)
+                self.assertContains(response, f'href="{self.url}"')
+                self.assertNotContains(response, "DRAFT_NAME")
+                head = response.content.decode().split("</head>")[0]
+                self.assertIn(self.form["title"], head)
+                self.assertIn(
+                    'property="og:image" content="https://testserver/static/share.jpg"', head
+                )
+                for excluded in ("STORY_BODY", link + "image/", "from=abc", self.form["pride"]):
+                    self.assertNotIn(excluded, head)
+        book.hidden = True
+        book.save(update_fields=["hidden"])
+        for item in items:
+            link = item.get_absolute_url()
+            self.assertEqual(self.anon.get(link).status_code, 404)
+            self.assertNotContains(self.client.get(link), 'property="og:')
+            self.assertNotContains(self.client.get(link), 'class="postcard"')
+        book.hidden = False
+        book.save(update_fields=["hidden"])
+        self.client.post(self.url + "action/", {"action": "withdraw"})
+        for item in items:
+            link = item.get_absolute_url()
+            response = self.anon.get(link)
+            self.assertContains(response, 'property="og:title"')
+            self.assertNotContains(response, self.form["title"])
+            self.assertNotContains(response, self.url)
+            self.client.post(link + "change/", dict(action="hide"))
+            self.assertEqual(self.anon.get(link).status_code, 404)
+            self.assertNotContains(self.client.get(link), 'property="og:')
+            self.assertEqual(self.anon.get(link + "image/").status_code, 404)
+
     def test_memory_boundaries(self):
         entries = [dict(kind=k, text="SECRET-" + k) for k in ["first", "why", "story", "interview"]]
         self.save()

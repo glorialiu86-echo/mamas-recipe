@@ -682,6 +682,66 @@ def check_recovered_covers():
 
 
 class MobilePrivateAlbum(StaticLiveServerTestCase):
+    def test_shared_memory_returns_to_public_recipe(self):
+        from io import BytesIO
+
+        from django.contrib.auth.models import User
+
+        from .models import Family
+
+        cache.clear()
+        family = Family.objects.create(manager=User.objects.create_user("album-share"), name="TEST")
+        book = Book.objects.create(family=family, public=True)
+        recipe = book.pages.create(
+            number=1,
+            approved=True,
+            doc=dict(
+                title="测试菜名",
+                language="zh",
+                pride="测试原话！",
+                country="CN",
+                cook="测试署名",
+                ingredients=[],
+                steps=[],
+            ),
+        )
+        item = book.memories.create(kind="story", text="STORY_BODY", public=True)
+        book.memories.create(kind="story", text="PRIVATE_BODY")
+        url = self.live_server_url + item.get_absolute_url()
+        with sync_playwright() as pw:
+            for engine, locale in [(pw.webkit, "zh-CN"), (pw.chromium, "es")]:
+                with self.subTest(engine=engine.name), engine.launch() as browser:
+                    p = browser.new_page(
+                        is_mobile=True,
+                        has_touch=True,
+                        locale=locale,
+                        viewport={"width": 320, "height": 760},
+                    )
+                    p.set_default_timeout(5000)
+                    p.add_init_script("""Object.defineProperties(navigator,{
+                        share:{value:undefined},clipboard:{value:undefined}
+                    });""")
+                    p.goto(url + "?from=test")
+                    p.tap(".postcard .share")
+                    expect(p.locator(".card-status input")).to_have_value(url)
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    visitor = browser.new_page(
+                        java_script_enabled=False,
+                        locale=locale,
+                        viewport={"width": 320, "height": 760},
+                    )
+                    visitor.goto(p.input_value(".card-status input"))
+                    expect(visitor.locator("main")).to_contain_text("STORY_BODY")
+                    image = visitor.locator('meta[property="og:image"]').get_attribute("content")
+                    response = visitor.request.get(image)
+                    self.assertTrue(response.ok)
+                    self.assertEqual(Image.open(BytesIO(response.body())).size, (1200, 630))
+                    visitor.click('main a[href="' + recipe.get_absolute_url() + '"]')
+                    expect(visitor.locator("#dish")).to_contain_text("测试菜名")
+                    expect(visitor.locator("main")).not_to_contain_text("PRIVATE_BODY")
+                    visitor.click(".shared-reel a")
+                    expect(visitor).to_have_url(url)
+
     def test_remove_only_after_private_preview(self):
         from django.contrib.auth.models import User
 
