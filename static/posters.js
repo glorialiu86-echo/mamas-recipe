@@ -109,20 +109,25 @@
     // boundary only, so even a soft mask can never duplicate a face.
     const rise=lift?Math.min(80,Math.round(h*.115)):0;
     const scene=lift?152:82, top=scene-rise, quoteTop=top+h;
-    // The headline straddles the lower edge of the photograph. Fit by measured
-    // glyphs, keeping even a long dish name distinctly larger than the quote.
-    c.font=font(144);
-    const titleWidth=c.measureText(info.title).width;
-    const size=Math.max(94,Math.min(144,Math.floor(144*888/Math.max(1,titleWidth))));
-    y=quoteTop+(photo?-38:48);
-    text(info.title,size,token("hair"),890,95);
-    const titleEnd=rows.length;
+    // Each speaker has a different headline. Keep the cook’s attribution and
+    // every word of the recorder’s quote at the same display size.
+    const cook=info.kind==="cook";
+    const voiceSize=cook?88:62;
+    y=quoteTop+(photo?(cook?-21:-38):48);
+    if(cook){
+      text(info.prefix,voiceSize,token("hair"),890,95);
+    }else{
+      c.font=font(144);
+      const width=c.measureText(info.title).width;
+      const size=Math.max(94,Math.min(144,Math.floor(144*888/Math.max(1,width))));
+      text(info.title,size,token("hair"),890,95);
+    }
+    const stickerEnd=rows.length;
     y+=12;
     if(info.show_role) { text(info.role,40,flare,896,92,700);y+=8; }
-    if(info.prefix) { text(info.prefix,45,flare,896,92,750);y+=8; }
     // Balance short quotes within their existing line count. Never change the words.
     const quoteStart=rows.length, baseline=y;
-    const quote=width=>text(info.quote,62,paper,width,97,750);
+    const quote=width=>text(info.quote,voiceSize,paper,width,97,cook?900:750);
     quote(886);
     const count=rows.length-quoteStart;
     if(count>1 && count<=4 && !/[\r\n]/.test(info.quote)){
@@ -133,15 +138,27 @@
         if(rows.length-quoteStart===count){width=trial;break;}
       }
       rows.length=quoteStart;y=baseline;quote(width);
+      // Prefer a natural pause in the opening line when it costs no extra line.
+      const pause=rows[quoteStart].line.match(/^(.+[，。！？、,!?])[ ]*/u)?.[0];
+      if(pause && c.measureText(pause).width>=ideal*.65){
+        const saved=rows.splice(quoteStart), end=y;
+        y=baseline;
+        text(pause,voiceSize,paper,886,97,cook?900:750);
+        text(info.quote.slice(pause.length),voiceSize,paper,width,97,cook?900:750);
+        if(rows.length-quoteStart!==count){
+          rows.length=quoteStart;rows.push(...saved);y=end;
+        }
+      }
       for(let k=quoteStart;k<rows.length;k++) rows[k].width=886;
     }
     const quoteEnd=y+50;
     const panelEnd=rows.length;
     const bullets=[];
     y=quoteEnd+40;
+    if(cook){text(info.title,58,rust,896,92,800);y+=18;}
     for(const line of info.highlights){
       bullets.push(y+26);
-      text(line,43,ink,848,132,600);
+      text(line,cook?41:43,cook?token("faint"):ink,848,132,600);
       y+=15;
     }
     if(info.machine_highlights || (info.show_role && info.translated)) text(data.auto,29,rust,895,88,600);
@@ -149,7 +166,7 @@
     const foot=y+4;
     const qrY=foot+4;
     const signature=[info.family,info.location].filter(Boolean).join("  ·  ");
-    rows.push({line:signature,face:font(32,550),left:92,width:code?650:895,color:token("faint"),top:foot+172});
+    rows.push({line:signature,face:font(cook?30:32,550),left:92,width:code?650:895,color:token("faint"),top:foot+172});
     canvas.width=1080;
     canvas.height=Math.ceil(foot+251);
     function box(x,top,width,height,r,fill,stroke){
@@ -164,7 +181,7 @@
     for(let i=0;i<1080;i+=17)for(let j=0;j<scene+40;j+=17){
       c.beginPath();c.arc(i+(j%2)*8,j,2.6,0,Math.PI*2);c.fill();
     }
-    c.drawImage(logo,86,foot+43,310,75);
+    c.drawImage(logo,86,foot+43,cook?268:310,cook?65:75);
     function stick(x,top,size,angle){
       c.save();c.translate(x,top);c.rotate(angle);
       c.drawImage(star,-size/2,-size/2,size,size);c.restore();
@@ -197,7 +214,7 @@
     }
     for(const [i,row] of rows.entries()){
       c.save();c.font=row.face;c.fillStyle=row.color;
-      if(i<titleEnd){
+      if(i<stickerEnd){
         c.translate(540,row.top);c.rotate(-.034);c.transform(1,0,-.07,1,0,0);
         c.textAlign="center";c.lineJoin="round";
         for(const [dy,width,tone] of [[7,24,ink],[0,18,paper]]){
