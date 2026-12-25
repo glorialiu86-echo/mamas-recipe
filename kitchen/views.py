@@ -12,8 +12,10 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, F, OuterRef, Q, Subquery, Sum
 from django.http import Http404, HttpResponse, JsonResponse
+from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404 as get
 from django.shortcuts import redirect, render
+from django.utils.crypto import salted_hmac
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST
 from jsonschema import ValidationError
@@ -376,6 +378,30 @@ def save_photo(family, value, warm=False):
     return media.fallback(family, value, warm_print(value) if warm else None)
 
 
+@sensitive_post_parameters()
+@require_http_methods(["GET", "POST"])
+def resume_login(r):
+    if r.method == "GET":
+        return JsonResponse({"csrf": get_token(r)})
+    try:
+        owner, _, _, _, _ = intake.signed_preview(r.POST.get("preview", ""))
+    except (signing.BadSignature, ValueError):
+        return JsonResponse({"expired": True}, status=400)
+    if r.user.is_authenticated and r.user.pk != owner:
+        return JsonResponse({"different": True}, status=409)
+    form = AuthenticationForm(r, data=r.POST)
+    if not form.is_valid() or form.get_user().pk != owner:
+        return JsonResponse({"invalid": True}, status=400)
+    login(r, form.get_user())
+    return JsonResponse({"csrf": get_token(r)})
+
+
+def saved_page(page, asynchronous):
+    if asynchronous:
+        return JsonResponse({"saved": page.get_absolute_url()})
+    return redirect(page)
+
+
 @login_required
 @sensitive_post_parameters()
 def edit(r, pk=None, fork=None, proposal=None):
@@ -408,6 +434,9 @@ def edit(r, pk=None, fork=None, proposal=None):
     if prev and not branch:
         context.update(intake.follow_up(prev.doc, context["prompt"]))
     base = data["base"]
+    submission = None
+    submitted_values = ""
+    asynchronous = r.headers.get("X-Album-Save") == "preview" and "preview" in r.POST
     form = Review(initial=data)
     context["form"] = form
     if r.method == "GET" and "manual" not in r.GET and not (branch or parent):
@@ -415,7 +444,7 @@ def edit(r, pk=None, fork=None, proposal=None):
     if r.method == "POST" and ("import" in r.POST or "preview" in r.POST):
         try:
             if "preview" in r.POST:
-                base, doc = intake.open_preview(r)
+                base, doc, submission = intake.open_preview(r)
                 form = Review(r.POST, r.FILES, initial=data)
             else:
                 doc = intake.unpack(intake.read_input(r))
@@ -427,8 +456,12 @@ def edit(r, pk=None, fork=None, proposal=None):
             ValidationError,
             RecursionError,
         ):
+            if asynchronous:
+                return JsonResponse({"expired": True}, status=400)
             return import_problem(r, context)
         if not form.is_valid():
+            if asynchronous:
+                return JsonResponse({"error": next(iter(form.errors.values()))[0]}, status=400)
             return render(
                 r,
                 "review.html",
@@ -439,11 +472,20 @@ def edit(r, pk=None, fork=None, proposal=None):
                     "entries": memories.extract(doc.copy()),
                     "changes": intake.changes(prev.doc, doc) if prev else [],
                     "gaps": intake.missing(doc),
-                    "token": intake.seal(r, doc, base),
+                    "token": r.POST.get("preview") or intake.seal(r, doc, base),
                 },
             )
         d = form.cleaned_data
         doc["pride"] = d["pride"]
+        # Bind a retry to the choices actually saved, never to the recipe text
+        # alone. Two independently opened previews may be saved separately.
+        submitted_values = salted_hmac(
+            "private-save",
+            json.dumps(
+                [submission.hex, d["pride"], d["warm"], d["remove"], r.POST.get("photo_key", "")]
+            ),
+            algorithm="sha256",
+        ).hexdigest()
     else:
         form = Recipe(r.POST if r.method == "POST" else None, r.FILES, initial=data)
         if not form.is_valid():
@@ -451,16 +493,26 @@ def edit(r, pk=None, fork=None, proposal=None):
         d = form.cleaned_data
         doc = form.document()
         base = d["base"]
-    if base != data["base"]:
-        return HttpResponse(
-            t("已有新版本，请核对后再试", "Please review the latest version"), status=409
-        )
     with transaction.atomic():
-        if b and base != b.pages.count():
+        # SQLite uses BEGIN IMMEDIATE. Check before claiming photos or creating
+        # memories, even when a retry is for a now superseded revision.
+        if submission:
+            previous = Page.objects.filter(submission=submission, book__family=family).first()
+            if previous:
+                if asynchronous and not r.FILES and previous.submitted_values == submitted_values:
+                    return saved_page(previous, True)
+                if asynchronous:
+                    return JsonResponse({"existing": previous.get_absolute_url()}, status=409)
+                return HttpResponse(
+                    t("这份预览已经保存。", "This preview was already saved."), status=409
+                )
+        if base != data["base"] or (b and base != b.pages.count()):
             return HttpResponse(t("版本已变更", "Version changed"), status=409)
         try:
             new_photo = save_photo(family, d["image"], d["warm"]) if d["image"] else None
         except PhotoError as error:
+            if asynchronous:
+                return JsonResponse({"error": error.messages[0], "reselect": True}, status=400)
             return HttpResponse(error.messages[0], status=400)
         if not b:
             b = Book.objects.create(family=family, parent=parent)
@@ -475,6 +527,8 @@ def edit(r, pk=None, fork=None, proposal=None):
                 if entry not in credits:
                     credits.append(entry)
         page = Page.objects.create(
+            submission=submission,
+            submitted_values=submitted_values,
             credits=credits,
             book=b,
             number=base + 1,
@@ -486,7 +540,7 @@ def edit(r, pk=None, fork=None, proposal=None):
         if branch:
             branch.proposed = False
             branch.save(update_fields=["proposed"])
-    return redirect(page)
+    return saved_page(page, asynchronous)
 
 
 @require_POST

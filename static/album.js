@@ -323,6 +323,7 @@ for (const input of document.querySelectorAll('input[type=file][name=image]')) {
   input.onchange = () => {
     if (preview.src) URL.revokeObjectURL(preview.src);
     preview.hidden = true;
+    tip.textContent = "";
     const file = input.files[0];
     if (!file) return;
     function reject() {
@@ -338,6 +339,8 @@ for (const input of document.querySelectorAll('input[type=file][name=image]')) {
     };
     preview.src = URL.createObjectURL(file);
   };
+  // A photo may have been selected while this deferred script was loading.
+  if (input.files.length) input.onchange();
 }
 
 // Keep common Chinese words together without changing the family's text.
@@ -381,3 +384,4 @@ if (photos) photos.onchange = () => {
     grid.append(img);
   }
 };
+if (photos?.files.length) photos.onchange();

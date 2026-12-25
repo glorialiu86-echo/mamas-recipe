@@ -153,4 +153,8 @@ if "test" in sys.argv:
 
     _test_media = tempfile.TemporaryDirectory()
     PHOTO_BUCKET = PHOTO_ACCESS_KEY = PHOTO_SECRET_KEY = ""
-    PHOTO_ROOT = Path(_test_media.name)
+    PHOTO_ROOT = Path(_test_media.name) / "photos"
+    # Threaded image requests need independent connections like the running
+    # service. Django otherwise shares a single SQLite in-memory connection
+    # across live-server threads, including concurrent session reads.
+    DATABASES["default"]["TEST"] = {"NAME": str(Path(_test_media.name) / "test.sqlite3")}

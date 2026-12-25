@@ -41,6 +41,7 @@ urlpatterns = [
     path("start/", k.start),
     path("start/keep/", k.keep_preview),
     path("record/", k.edit),
+    path("record/resume/", k.resume_login),
     path("fork/<int:fork>/", k.edit),
     path("r/<int:pk>/", k.detail, name="book"),
     path("r/<int:pk>/edit/", k.edit),
