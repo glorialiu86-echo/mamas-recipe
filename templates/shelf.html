@@ -34,7 +34,7 @@
 {% else %}
   <h1 class="sr-only">Mama’s Recipe</h1>
   {% include "parent_special.html" %}
-  {% if not cards %}{% include 'spring_hero.html' %}{% endif %}
+  {% if not cards.paginator.count %}{% include 'spring_hero.html' %}{% endif %}
 {% endif %}
 {% include "shelf_switch.html" %}
 <div class="snapshots">
@@ -65,5 +65,5 @@
   {% if has_public %}<section class="honor narrow">{% include 'honors.html' with reach=None %}
   {% include 'card_controls.html' with kind='family' path=album.get_absolute_url %}</section>{% endif %}
   {% include "block.html" with other=album %}
-{% elif cards.number == 1 %}{% include 'spring_benefits.html' %}{% endif %}
+{% elif cards and cards.number == 1 %}{% include 'spring_benefits.html' %}{% endif %}
 {% endblock %}

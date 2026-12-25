@@ -252,6 +252,17 @@ nav form[action="/language/"]:before {content:"";position:absolute;inset:0;point
 .holiday h2 {font-size:clamp(24px,5.8vw,46px);margin:10px 0 20px}
 .holiday i {color:var(--rust)}
 .holiday .youjiang {width:min(35vw,230px)}
+.welcome {max-width:660px;margin:24px auto;text-align:center}
+.welcome .holiday {margin:0 0 -10px;text-align:left;position:relative;gap:2px}
+.welcome .holiday h2 {text-wrap:balance;line-height:1.22}
+.welcome .youjiang {width:min(39vw,225px);transform:rotate(4deg)}
+.welcome .question {margin:0;padding:clamp(18px,5vw,32px)}
+.welcome .question [aria-live] {display:grid;align-items:center}
+.welcome .question blockquote {grid-area:1/1;margin:12px auto;text-wrap:balance;font-size:clamp(20px,5.6vw,26px)}
+.welcome .question blockquote[hidden] {display:block!important;visibility:hidden}
+.welcome .draw {min-height:44px}
+.welcome .btn {display:flex;width:fit-content;margin:14px auto 4px}
+.welcome .under {font-size:14px;margin:24px auto}
 .interview-intro p {margin:6px 0;color:var(--faint)}
 .prompt-card {border:var(--frame);box-shadow:var(--lift)}
 .prompt-card p {margin:8px 0 0;font-size:15px}
