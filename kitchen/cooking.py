@@ -6,7 +6,7 @@ FIELDS = """title language cook relation country region city pride festivals hig
 steps cues conditions yield_text substitutes storage unknown""".split()
 
 
-def public_data(request, page, show_photo):
+def public_data(request, page, show_photo, *, allow_notes):
     d = places.projected(page.doc)
     facts = {k: d[k] for k in FIELDS if d.get(k)}
     facts["ingredients"] = [
@@ -83,4 +83,7 @@ def public_data(request, page, show_photo):
             parts.append({"@type": "CreativeWork", "name": key, "text": facts[key]})
     if parts:
         recipe["hasPart"] = parts
-    return dict(structured=recipe, teaching_prompt=practice.prompt(page, lesson=facts))
+    return dict(
+        structured=recipe,
+        teaching_prompt=practice.prompt(page, lesson=facts, allow_notes=allow_notes),
+    )

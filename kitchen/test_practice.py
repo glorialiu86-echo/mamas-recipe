@@ -79,6 +79,14 @@ class CookingNotes(TestCase):
 
     def test_coach_return_only_offers_preview_and_respects_access(self):
         url = self.url + "?write=practice#write"
+        for viewer in (self.anon, self.guest):
+            response = viewer.get(self.url)
+            self.assertContains(response, 'id="coach-return"')
+            self.assertIn("plain text code block", response.context["teaching_prompt"])
+        owner = self.client.get(self.url)
+        self.assertNotContains(owner, 'id="coach-return"')
+        self.assertNotIn("mama/recreation/1", owner.context["teaching_prompt"])
+        self.assertIn("Family original", owner.context["teaching_prompt"])
         welcome = self.anon.get(url)
         for path in ("login", "signup"):
             self.assertContains(welcome, f"/{path}/?next={self.url}%3Fwrite%3Dpractice%23write")
@@ -90,6 +98,9 @@ class CookingNotes(TestCase):
         self.assertContains(self.guest.get(self.url + "?write=1#write"), 'value="note"')
         self.home.blocked.add(self.other.family)
         self.assertNotContains(self.guest.get(url), 'value="practice"')
+        blocked = self.guest.get(self.url)
+        self.assertNotContains(blocked, 'id="coach-return"')
+        self.assertNotIn("?write=practice", blocked.context["teaching_prompt"])
         self.home.blocked.clear()
         self.client.post(self.action, dict(action="withdraw"))
         self.assertEqual(self.guest.get(url).status_code, 404)
@@ -226,10 +237,13 @@ class CookingNotes(TestCase):
         self.assertNotContains(self.anon.get(other.get_absolute_url()), 'id="practice-versions"')
 
     def test_reader_language_does_not_change_source_or_invent_a_location(self):
-        from .locales import LANGUAGES
+        from .locales import LANGUAGES, READING
 
         for code, name in LANGUAGES[2:]:
             response = self.guest.get(self.url, HTTP_ACCEPT_LANGUAGE=code)
+            self.assertIn(
+                READING["Import your cooking notes"][code], response.context["teaching_prompt"]
+            )
             for prompt in (response.context["teaching_prompt"], response.context["reply"].prompt):
                 self.assertIn(f"{name} ({code})", prompt.splitlines()[0])
                 self.assertIn("原料甲", prompt)
