@@ -168,25 +168,73 @@ if (byId("lines")) {
   };
   byId("raw").oninput();
   const upload = byId("reply-file"), raw = byId("raw");
-  let revision = 0;
-  raw.addEventListener("input", () => { revision++; upload.value = ""; byId("file-error").hidden = true; });
+  const choice = byId("reply-choice"), pick = byId("reply-source");
+  const reviewed = raw.form.elements.reviewed, save = raw.form.querySelector("button");
+  const loading = byId("reply-loading"), error = byId("file-error");
+  const sizeMessage = error.textContent;
+  let revision = 0, replies;
+  function lockReview(locked) {
+    reviewed.checked = false;
+    reviewed.disabled = save.disabled = locked;
+  }
+  function resetFile() {
+    revision++;
+    upload.value = "";
+    loading.hidden = error.hidden = choice.hidden = true;
+    replies = null;
+    lockReview(false);
+  }
+  raw.addEventListener("input", () => {
+    if (replies && pick.value) replies[pick.value] = raw.value;
+    else resetFile();
+  });
+  pick.onchange = () => {
+    if (!replies || !pick.value) return;
+    raw.value = replies[pick.value];
+    lockReview(false);
+    raw.oninput();
+  };
   upload.onchange = async () => {
     const file = upload.files[0];
     if (!file) return;
-    const current = ++revision;
-    document.querySelector('input[name="reviewed"]').checked = false;
+    resetFile();
+    const current = revision;
+    lockReview(true);
+    loading.hidden = false;
+    let timer;
     try {
       if (file.size > 500000) throw Error();
-      const reply = new TextDecoder("utf-8", {fatal:true}).decode(await file.arrayBuffer());
+      const bytes = await Promise.race([
+        file.arrayBuffer(),
+        new Promise((_, reject) => { timer = setTimeout(reject, 10000); })
+      ]);
       if (current !== revision) return;
+      const reply = new TextDecoder("utf-8", {fatal:true}).decode(bytes);
       if (!reply.trim()) throw Error();
-      raw.value = reply;
-      raw.dispatchEvent(new Event("input"));
+      // Only the visible textarea has a form name. Keep both drafts local
+      // until the recorder chooses which translation to review and save.
+      if (raw.value.trim() && raw.value !== reply) {
+        replies = {text:raw.value, file:reply};
+        pick.value = "";
+        choice.hidden = false;
+      } else {
+        raw.value = reply;
+        raw.dispatchEvent(new Event("input"));
+      }
     } catch {
-      if (current === revision) { upload.value = ""; byId("file-error").hidden = false; }
+      if (current === revision) {
+        error.textContent = file.size > 500000 ? sizeMessage : error.dataset.retry;
+        error.hidden = false;
+        lockReview(false);
+      }
+    } finally {
+      clearTimeout(timer);
+      if (current === revision) loading.hidden = true;
     }
   };
+  byId("reply-picker").hidden = false;
 }
+
 // Public letters can be in a different language from the recipe. Never
 // infer it from the family, the recipe or the place where they cooked.
 async function detectLetter(rows) {

@@ -25,8 +25,13 @@
 <details><summary>{% say "查看" "Read" %}</summary><textarea data-source="{{ p.doc.language }}" id="notes" rows="6" aria-label="Translation prompt" readonly></textarea></details>
 <form method="post">{% csrf_token %}{% if story %}<input type="hidden" name="revision" value="{{ p.revision }}">{% endif %}
 <label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea id="raw" rows="3" name="bundle" required maxlength="500000" autocorrect="off" spellcheck="false" autocapitalize="none">{{ raw }}</textarea></label>
-<label>{% say "或上传译文 · ≤ 500 KB" "Or upload a translation (up to 500 KB)" %}<input type="file" id="reply-file" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label>
-<p id="file-error" role="alert" hidden>{% say "请选择 500 KB 以内的文本文件。" "Choose a text file up to 500 KB." %}</p>
+<label id="reply-picker" hidden>{% say "或上传译文 · ≤ 500 KB" "Or upload a translation (up to 500 KB)" %}<input type="file" id="reply-file" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label>
+<p id="reply-loading" role="status" hidden>{% say "正在读取文件…" "Reading file…" %}</p>
+<label id="reply-choice" hidden>{% say "预览哪一份？" "Which one should we preview?" %}
+<select id="reply-source"><option value="" disabled>—</option>
+<option value="text">{% say "粘贴的回复" "Pasted reply" %}</option>
+<option value="file">{% say "选中的文件" "Selected file" %}</option></select></label>
+<p id="file-error" role="alert" hidden data-retry="{% say '没读到译文，请重试或直接粘贴。' 'Could not read the translation. Try again or paste it.' %}">{% say "请选择 500 KB 以内的文本文件。" "Choose a text file up to 500 KB." %}</p>
 <p>{% say "核对原话、数字和单位。只更新这次贴回的语言。" "Check wording, numbers and units. Only the languages in this reply will be updated." %}</p>
 <ol id="review">{% for text in source %}<li>{{ text }}</li>{% endfor %}</ol>
 <label><input type="checkbox" required name="reviewed">{% say "已核对译文，家人同意随本版展示。" "Reviewed and authorized to display with this version." %}</label>
