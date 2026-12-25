@@ -67,6 +67,12 @@
 
 本地执行 `python manage.py test kitchen.test_cover_release kitchen.browser_direct`。覆盖手机视口建相册、导入、手写宣言、照片上传、同页确认、分享卡、访客读图及撤回，另测单独公开、过期预览和审核暂缓。
 
+## 整份导入后只补传承地
+
+采访没问到传承地时，登录后的核对页提供折叠的「补上传承地」。可留空私藏，也可从统一目录选国家或地区，再补省州。指的是家庭传承来源，不推定菜品发源地。注册时的居住地、浏览语言和上一版内容均不会代填。已有国家时只能补省州，已有完整地域时不展示这个入口。需要更正已确认信息可重新导入完整文档。
+
+本机运行 `python manage.py test kitchen.browser.MobileGuestPublication kitchen.test_retries`。测试使用模拟采访，核对跨国家庭、第一版私藏与公开、空白草稿、地域不匹配、整份更新及网络重试。已保存的版本不会被重试覆盖。
+
 ## 访客补访与发布（2026-12-26）
 
 用 `LOCAL_DEV=1 python manage.py test kitchen.browser.MobileGuestPublication` 重放日语、葡语、意大利语（WebKit），德语、法语、西班牙语、韩语（Chromium）的 320 像素触摸视口。使用[普通对话样本](chat-trials.md)和隔离测试数据库。

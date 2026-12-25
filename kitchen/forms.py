@@ -436,7 +436,7 @@ class Review(TaggedPhoto):
     warm = forms.BooleanField(initial=True, required=False)
     remove = forms.BooleanField(required=False)
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, recipe=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["pride"].label = t(*fields["pride"][:2])
         self.fields["warm"].label = t(
@@ -444,3 +444,41 @@ class Review(TaggedPhoto):
         )
         self.fields["remove"].label = t("不沿用上一版照片", "Leave out the previous photo")
         self.order_fields(["pride", "image", "permission", "warm", "remove"])
+
+        self.offer_origin(recipe)
+
+    def offer_origin(self, recipe):
+        # Only missing provenance can be completed here. Never take it from
+        # the account, a previous revision or the interface language.
+        if recipe and (
+            not recipe.get("country") or not (recipe.get("region") or recipe.get("no_region"))
+        ):
+            code = recipe.get("country", "")
+            self.initial.update(country=code, region="", no_region=False)
+            self.fields["country"] = forms.ChoiceField(
+                choices=places,
+                required=False,
+                disabled=bool(code),
+                label=t("国家或地区", "Country or territory"),
+            )
+            self.fields["region"] = forms.CharField(
+                required=False, max_length=80, label=t("省或州", "Region")
+            )
+            self.fields["no_region"] = forms.BooleanField(
+                required=False, label=t("当地没有对应的省或州", "No first-level region")
+            )
+
+    def clean(self):
+        data = super().clean()
+        if "country" not in data or "region" not in data:
+            return data
+        if not data["country"] and (data["region"] or data["no_region"]):
+            self.add_error("country", t("请选择国家或地区", "Choose a country or territory"))
+        elif data["country"]:
+            try:
+                geography.apply(data)
+            except ValueError:
+                self.add_error(
+                    "region", t("请选择列表里的省或州。", "Choose a listed province or state.")
+                )
+        return data

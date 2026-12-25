@@ -516,7 +516,7 @@ def keep_preview(r):
             doc=doc,
             entries=memories.extract(doc.copy()),
             gaps=intake.missing(doc),
-            form=Review(initial=tag_values(doc)),
+            form=Review(initial=tag_values(doc), recipe=doc),
             token=intake.seal(r, doc, 0, path="/record/"),
             resume=True,
         ),
@@ -557,6 +557,7 @@ def review_document(r, context, doc, base):
     compare = context["prev"] or context["parent"]
     if not context["form"].is_bound:
         context["form"].initial.update(tag_values(doc))
+        context["form"].offer_origin(doc)
     if context["branch"]:
         base = [base, context["source"].pk]
     return render(
@@ -591,6 +592,11 @@ def save_fingerprint(r, submission, data):
                 data["festivals"],
                 data["alignment"] or Book.Alignment.GOOD,
                 *r.POST.getlist("confirmed_highlights"),
+                *(
+                    [data["country"], data["region"], data["no_region"]]
+                    if data.get("country")
+                    else []
+                ),
             ]
         ),
         algorithm="sha256",
@@ -601,13 +607,13 @@ def adaptation_receipt(r, family):
     # A successful merge consumes the offer. A fork's source can also be
     # withdrawn after saving. Return only the caller's already saved receipt.
     try:
-        _, _, submission = intake.open_preview(r)
+        _, doc, submission = intake.open_preview(r)
     except (signing.BadSignature, ValueError, TypeError, KeyError):
         return None
     previous = Page.objects.filter(submission=submission, book__family=family).first()
     if not previous:
         return None
-    form = Review(r.POST)
+    form = Review(r.POST, recipe=doc)
     if (
         not r.FILES
         and form.is_valid()
@@ -689,8 +695,7 @@ def edit(r, pk=None, fork=None, proposal=None):
     base = data["base"]
     submission = None
     submitted_values = ""
-    form = Review(initial=data)
-    context["form"] = form
+    context["form"] = Review(initial=data)
     if r.method == "GET" and "manual" not in r.GET:
         if branch and "import" not in r.GET:
             return review_document(r, context, proposal_doc, base)
@@ -706,7 +711,7 @@ def edit(r, pk=None, fork=None, proposal=None):
                             status=409,
                         )
                     base = base[0]
-                form = Review(r.POST, r.FILES, initial=data)
+                form = Review(r.POST, r.FILES, initial=data, recipe=doc)
             else:
                 doc = intake.unpack(intake.read_input(r))
         except (
@@ -730,6 +735,8 @@ def edit(r, pk=None, fork=None, proposal=None):
                 return JsonResponse({"error": error}, status=400)
             messages.error(r, error)
             return render(r, "start.html", context)
+        if "preview" not in r.POST:
+            return review_document(r, context, doc, base)
         if not form.is_valid():
             if asynchronous:
                 return JsonResponse({"error": next(iter(form.errors.values()))[0]}, status=400)
@@ -741,6 +748,8 @@ def edit(r, pk=None, fork=None, proposal=None):
             return HttpResponse(status=400)
         if chosen:
             doc["highlights"] = chosen
+        if d.get("country"):
+            doc.update({key: d[key] for key in ("country", "region", "no_region")})
         doc["pride"] = d["pride"]
         form.apply_tags(doc)
         if safety.denied([d["pride"], doc.get("relation"), doc.get("festivals")], channel="review"):

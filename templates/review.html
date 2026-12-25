@@ -32,6 +32,12 @@
 <form id="save" method="post" enctype="multipart/form-data" class="paper"{% if resume %} action="/record/"{% endif %}>{% csrf_token %}
 <input type="hidden" name="preview" value="{{ token }}">
 {{ form.non_field_errors }}
+{% if form.country %}<details id="complete-origin" class="optional-place"{% if form.country.errors or form.region.errors or form.region.value %} open{% endif %}>
+<summary>{% say "补上传承地 · 可跳过" "Add family roots · optional" %}</summary>
+<p>{{ form.country.errors }}{{ form.country.label_tag }}{{ form.country }}</p>
+<p>{{ form.region.errors }}{{ form.region.label_tag }}{{ form.region }}</p>
+<label data-no-region>{{ form.no_region }} {{ form.no_region.label }}</label>
+</details>{% endif %}
 {% if doc.highlights %}<fieldset class="picks"><legend>{% say "菜谱亮点" "Recipe highlights" %}</legend>
 <small>{% say "只勾选核实过、愿意放上海报的细节。" "Only tick verified details you want on the poster." %}</small>
 {% for line in doc.highlights %}<label><input type="checkbox" name="confirmed_highlights" value="{{ forloop.counter0 }}" {% if forloop.counter0|stringformat:"s" in checked %}checked{% endif %}> <bdi>{{ line }}</bdi></label>{% endfor %}</fieldset>{% endif %}
