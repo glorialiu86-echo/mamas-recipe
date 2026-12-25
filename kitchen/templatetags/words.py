@@ -22,6 +22,13 @@ def next_language(code):
 
 
 @register.simple_tag
+def photo_pixels():
+    from kitchen.forms import PHOTO_PIXELS
+
+    return str(PHOTO_PIXELS)
+
+
+@register.simple_tag
 def save_messages():
     from django.utils.html import json_script
 

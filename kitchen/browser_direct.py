@@ -8,7 +8,21 @@ from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.core.cache import cache
 from playwright.sync_api import expect, sync_playwright
 
-from .tests import sample_image
+
+def camera_image(size=(5712, 4284)):
+    import io
+
+    from PIL import Image
+
+    # Half dark, half light. Orientation 6 should turn the left half into the top.
+    image = Image.new("L", size, 255)
+    image.paste(0, (0, 0, size[0] // 2, size[1]))
+    metadata = Image.Exif()
+    metadata[274] = 6
+    metadata[270] = "private camera note"
+    out = io.BytesIO()
+    image.save(out, "JPEG", exif=metadata)
+    return dict(name="camera.jpg", mimeType="image/jpeg", buffer=out.getvalue())
 
 
 class SameOriginJourney(StaticLiveServerTestCase):
@@ -55,7 +69,7 @@ class SameOriginJourney(StaticLiveServerTestCase):
                     owner.fill("#id_pride", "测试家庭的手写宣言")
                     owner.set_input_files(
                         "#id_image",
-                        dict(name="test.jpg", mimeType="image/jpeg", buffer=sample_image().read()),
+                        camera_image(),
                     )
                     owner.check("#id_permission")
                     owner.click("#save > button")
@@ -70,6 +84,7 @@ class SameOriginJourney(StaticLiveServerTestCase):
                     self.assertEqual(visitor.goto(link).status, 200)
                     self.assertEqual(visitor.request.get(link + "picture/?shared=1").status, 200)
                     expect(visitor.locator(".full-photo img")).to_be_visible()
+                    self.check_portrait(visitor.request.get(link + "picture/?shared=1").body())
                     owner.goto(link)
                     owner.click('a[href$="/memories/"]')
                     owner.click("[value=hide]")
@@ -79,6 +94,18 @@ class SameOriginJourney(StaticLiveServerTestCase):
                     expect(visitor.locator(".full-photo img")).to_have_count(0)
                 finally:
                     browser.close()
+
+    def check_portrait(self, data):
+        import io
+
+        from PIL import Image
+
+        with Image.open(io.BytesIO(data)) as img:
+            self.assertEqual(img.size, (1080, 1440))
+            self.assertFalse(img.getexif())
+            gray = img.convert("L")
+            self.assertLess(gray.getpixel((540, 100)), 40)
+            self.assertGreater(gray.getpixel((540, 1300)), 210)
 
     def journey(self, engine):
         cache.clear()
@@ -140,11 +167,20 @@ class SameOriginJourney(StaticLiveServerTestCase):
             a.tap("button[name=import]")
             a.fill("#id_pride", "测试家庭的手写宣言")
             expect(a.locator("#id_permission")).not_to_be_visible()
+            a.set_input_files("#id_image", camera_image((5001, 5000)))
+            invalid = a.locator("#id_image:invalid")
+            expect(invalid).to_have_count(1)
+            a.tap("#save > button")
+            expect(a.locator("#id_pride")).to_have_value("测试家庭的手写宣言")
+            a.tap(".clear-selection")
+            expect(invalid).to_have_count(0)
             a.set_input_files(
-                "#id_image",
-                {"name": "test.jpg", "mimeType": "image/jpeg", "buffer": sample_image().read()},
+                "#id_image", dict(name="camera.jpg", mimeType="image/jpeg", buffer=b"broken")
             )
+            expect(invalid).to_have_count(1)
+            a.set_input_files("#id_image", camera_image())
             expect(a.locator(".upload-preview")).to_be_visible()
+            expect(a.locator("#id_pride")).to_have_value("测试家庭的手写宣言")
             a.check("#id_permission")
             # Distinguish the reservation and JPEG submission from the final
             # form navigation. Never log keys, form data or photo bytes.
@@ -164,6 +200,7 @@ class SameOriginJourney(StaticLiveServerTestCase):
             a.tap('a[href="#release"]')
             expect(a.locator("[name=cover_release]")).not_to_be_checked()
             preview = a.locator(".cover-release img")
+            expect(preview).to_have_js_property("naturalWidth", 360)
             self.assertTrue(preview.evaluate("async i=>{await i.decode();return i.naturalWidth>0}"))
             a.check("[name=cover_release]")
             a.check("input[name=consent]")
@@ -188,6 +225,7 @@ class SameOriginJourney(StaticLiveServerTestCase):
             expect(guest.locator("body")).to_contain_text("测试家庭的手写宣言")
             self.assertEqual(guest.goto(link).status, 200)
             picture = photo(guest)
+            self.check_portrait(guest.request.get(picture).body())
             expect(guest.locator(".scan-open")).to_be_in_viewport()
             guest.tap(".honor-photo")
             expect(guest).to_have_url(book)

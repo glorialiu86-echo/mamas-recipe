@@ -115,7 +115,7 @@
   form.addEventListener("cover-release",()=>radios.forEach(r=>r.disabled=false));
   function prepareCover(){
     const w=original.naturalWidth,h=original.naturalHeight;
-    if(!input.files.length || input.disabled || w*h>24000000 || Math.min(w,h)<192 || w/h<.54 || w/h>2.2) return;
+    if(!input.files.length || input.disabled || w*h>Number(document.body.dataset.photoPixels) || Math.min(w,h)<192 || w/h<.54 || w/h>2.2) return;
     const current=revision;
     try{
       const canvas=square(),ctx=canvas.getContext("2d");
