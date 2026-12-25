@@ -1,3 +1,5 @@
+import re
+
 from django import template
 from django.utils.translation import get_language, get_language_info
 
@@ -27,12 +29,17 @@ def location(code, value=""):
 
 
 @register.simple_tag
-def line(page, raw):
+def line(page, raw, compact=False):
     from django.utils.html import format_html
 
     if not raw:
         return ""
     translated = getattr(page, "localized", {}).get(raw)
+    if compact:
+        # Hide pauses between Chinese words only. Never touch decimals or lists of numbers.
+        raw = compact_measure(raw)
+        if translated:
+            translated = compact_measure(translated)
     if not translated:
         return raw
     return format_html(
@@ -127,3 +134,7 @@ def distinct_measure(item):
     from kitchen.measures import reference
 
     return item.get("original") and item["original"].strip() != reference(item)
+
+
+def compact_measure(text):
+    return re.sub(r"(?<=[一-鿿])[,，][ \t]*(?=[一-鿿])", "", text)

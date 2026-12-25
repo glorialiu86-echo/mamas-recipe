@@ -326,13 +326,16 @@ class ChatImport(StaticLiveServerTestCase):
             cells = a.locator(".ingredient strong")
             expect(cells.first.locator("small")).to_have_text(rows[0]["original"])
             expect(cells.first.locator("small")).to_have_css("font-size", "11px")
-            expect(cells.nth(1)).to_have_text(rows[1]["original"])
+            expect(cells.nth(1)).to_have_text("奶奶平时吃饭的碗满满一碗")
             expect(cells.nth(1).locator("small")).to_have_count(0)
             expect(cells.last).to_contain_text("约 10 g")
             expect(cells.last).to_contain_text("AI 估算")
             a.evaluate("document.fonts.ready")
             for width in (320, 375, 430):
                 a.set_viewport_size({"width": width, "height": 840})
+                self.assertEqual(
+                    cells.nth(1).locator("span").evaluate("el=>el.getClientRects().length"), 1
+                )
                 self.assertTrue(
                     cells.evaluate_all(
                         "cells=>cells.every(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().right<=innerWidth)"
