@@ -8,6 +8,8 @@
 - SQLite FTS5 以规范化后的单字符编码做短语匹配，支持中文单字、部分词和拉丁字母重音折叠。国家名称来自 django-countries，常见菜名、食材、节日、称谓和地区的多语别名见 kitchen/vocabulary.py。覆盖范围有限，无法推断未标注的节日。
 - 没有直接结果时尝试拆分已知中文词组和单次拼写错误。候选限制为最多 800 个去重值和词表，每个词最多取 6 个近似写法。可能漏掉冷门词，也可能误匹配。界面会标出近似结果。
 
+完整国家名和省州名优先按统一地域表解析。筛选 Virginia 不会带出 West Virginia，输入 Virg 仍可部分匹配。没有结果时，搜索和随机发现都不会把 Iran 纠正成 Iraq。其他字段的拼写容错仍可与地域筛选一起使用。
+
 ## 验证与维护
 
 迁移 0015 需要 SQLite 启用 FTS5，迁移时会回填。常规保存自动更新。批量写入绕过 Django 信号或改变索引编码后，运行 `python manage.py rebuild_search`。运行 `python manage.py test kitchen.test_search kitchen.browser.MobileSearch kitchen.browser.MobileReading.test_first_visit_recovers_without_duplicate_translation` 检查多语匹配、可见性、翻页和随机跳转。

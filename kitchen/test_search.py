@@ -95,6 +95,41 @@ class Search(TestCase):
         a.refresh_from_db()
         self.assertEqual(a.doc["country"], "TW")
 
+    def test_country_picker_values_remain_one_filter_in_every_language(self):
+        from . import places, search
+
+        for lang in places.LANGS:
+            for code, name in places.labels(lang).items():
+                with self.subTest(lang=lang, name=name):
+                    terms = list(search.filter_terms({"country": name}))
+                    self.assertEqual(len(terms), 1)
+                    self.assertEqual(search.aliases()[terms[0][1]]["country"], {code.lower()})
+
+    def test_known_country_is_never_corrected_to_another_country(self):
+        iraq = self.make(self.family, country="IQ", region="", title="Test kitchen")
+        for filters in [
+            dict(country="Iran"),
+            dict(q="Iran"),
+            dict(country="Irán", title="test"),
+            dict(country="Iran", random="1"),
+        ]:
+            with self.subTest(filters=filters):
+                self.assertFalse(self.found(**filters))
+        self.assertEqual(self.found(country="Iraq", title="kithcen"), {iraq.pk})
+        self.assertEqual(self.found(country="Itlay"), {self.pasta.pk})
+
+    def test_complete_region_filter_keeps_its_identity_when_other_terms_are_fuzzy(self):
+        west = self.make(self.family, country="US", region="US-WV", title="West kitchen")
+        self.assertFalse(self.found(region="Virginia"))
+        self.assertFalse(self.found(country="USA", region="Virginia", random="1"))
+        east = self.make(self.family, country="US", region="US-VA", title="East kitchen")
+        self.assertEqual(self.found(country="美国", region="Virginia"), {east.pk})
+        self.assertEqual(
+            self.found(country="United States", region="Virginia", title="kithcen"), {east.pk}
+        )
+        self.assertEqual(self.found(country="US", region="West Virginia"), {west.pk})
+        self.assertEqual(self.found(country="US", region="Virg"), {west.pk, east.pk})
+
     def test_combined(self):
         for query in [
             dict(q="春节 饺子 番茄"),

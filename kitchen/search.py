@@ -58,6 +58,25 @@ def parts(kind, text):
             del words[:length]
 
 
+def filter_terms(values):
+    # Resolve the whole selection before punctuation or spaces split a place name.
+    for kind, text in values.items():
+        if not text:
+            continue
+        if kind in ("country", "region"):
+            name = vocab.normalize(text)
+            if kind == "country" and "country" in aliases().get(name, {}):
+                yield kind, name
+                continue
+            # The catalog already indexes every localized variant. Exact equality
+            # keeps namesakes across countries without matching a longer name.
+            if kind == "region" and any(name in places.subdivisions(c) for c in places.COUNTRIES):
+                yield "exact_region", name
+                continue
+        for word in parts(kind, text):
+            yield kind, word
+
+
 def contains(words, *, whole=False):
     # Parameterized, quoted phrases only. User input is normalized before
     # building FTS syntax and cannot supply operators or field names.
@@ -76,6 +95,8 @@ def kinds(kind):
 
 
 def match(kind, word):
+    if kind == "exact_region":
+        return Q(kind="region", value=word)
     lookup = aliases().get(word, {})
     where = Q(pk__in=[])
     if kind != "country":
@@ -146,7 +167,9 @@ def compounds(terms):
 
 
 def alternatives(kind, word, visible):
-    # A real province with no results must not become its near namesake.
+    # An empty result must not silently move a family across borders.
+    if kind == "exact_region" or (kind in ("country", "q") and "country" in aliases().get(word, {})):
+        return set()
     if kind in ("region", "q") and places.resolve("CN", word):
         return set()
     if not typo_candidate(word):
@@ -186,7 +209,7 @@ def explore(r):
     values = {k: r.GET.get(k, "").strip() for k in FIELDS}
     if any(len(v) > 100 for v in values.values()) or sum(map(len, values.values())) > 280:
         return HttpResponse(t("关键词太长了。", "Shorten your search."), status=400)
-    terms = list(dict.fromkeys((k, w) for k, v in values.items() if v for w in parts(k, v)))
+    terms = list(dict.fromkeys(filter_terms(values)))
     if len(terms) > MAX_TERMS:
         return HttpResponse(t("请减少关键词。", "Try fewer keywords."), status=400)
     pages = catalog.current_pages(Page.objects.all()).exclude(
