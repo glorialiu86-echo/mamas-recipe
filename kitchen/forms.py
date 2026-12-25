@@ -275,3 +275,16 @@ class Reply(PhotoForm):
         if (d.get("region") or d.get("city")) and not d.get("country"):
             self.add_error("country", t("请选择国家或地区", "Choose a country or territory"))
         return d
+
+
+class Review(PhotoForm):
+    pride = forms.CharField(max_length=180, strip=True)
+    warm = forms.BooleanField(initial=True, required=False)
+    remove = forms.BooleanField(required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["pride"].label = t(*fields["pride"][:2])
+        self.fields["warm"].label = t("暖色相纸，保留原图", "Warm print, keep original")
+        self.fields["remove"].label = t("不沿用上一版照片", "Leave out the previous photo")
+        self.order_fields(["pride", "image", "permission", "warm", "remove"])

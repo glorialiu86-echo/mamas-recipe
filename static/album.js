@@ -163,3 +163,104 @@ async function translateRecipe() {
 }
 translateRecipe().catch(()=>{});
 document.querySelector(".locale")?.addEventListener("change",event=>event.target.form.requestSubmit());
+
+// The plain text area remains the portable no-script editor.
+function ingredientRows(field) {
+  const initial = field.value.split(/\r?\n/).filter(s=>s.trim());
+  if (initial.some(line=>line.split("|").length>3)) return;
+  const box=document.createElement("fieldset");
+  box.className="ingredients";
+  const heading=document.createElement("legend");
+  heading.textContent=local("家人往里面放了什么？","What went into the dish?");
+  const rows=document.createElement("div");
+  const add=document.createElement("button");
+  add.type="button";
+  add.className="plain";
+  add.textContent=local("＋ 再记一种食材","＋ Another ingredient");
+  function sync(){
+    const entries=[];
+    for (const row of rows.children) {
+      const inputs=Array.from(row.querySelectorAll("input"));
+      const values=inputs.map(input=>input.value.trim());
+      inputs[0].required=Boolean(values[1] || values[2]);
+      if (values.some(Boolean)) entries.push(values.join("|").replace(/\|+$/,""));
+    }
+    field.value=entries.join("\n");
+    add.disabled=rows.children.length>=200;
+    rows.firstChild.firstChild.setCustomValidity(field.value.length>5000 ? local("食材记录最多 5000 字","Limit ingredients to 5000 characters") : "");
+  }
+  function append(line=""){
+    const values=line.split("|").map(s=>s.trim());
+    const row=document.createElement("div");
+    const prompts=[local("食材","Ingredient"),local("用量或原话","Amount or words"),local("单位","Unit")];
+    for (const [i,prompt] of prompts.entries()) {
+      const input=document.createElement("input");
+      input.setAttribute("aria-label",prompt);
+      input.placeholder=prompt;
+      input.value=values[i] || "";
+      input.maxLength=500;
+      input.pattern="[^|]*";
+      input.title=local("请勿输入竖线","Omit vertical bars");
+      input.oninput=sync;
+      row.append(input);
+    }
+    const remove=document.createElement("button");
+    remove.type="button";
+    remove.className="plain";
+    remove.textContent="×";
+    remove.setAttribute("aria-label",local("移除这一行","Remove row"));
+    remove.onclick=()=>{
+      row.remove();
+      if (!rows.children.length) append();
+      sync();
+    };
+    row.append(remove);
+    rows.append(row);
+    return row.firstChild;
+  }
+  for (const line of initial.length ? initial : [""]) append(line);
+  add.onclick=()=>{append().focus();sync();};
+  box.append(heading,rows,add);
+  const label=field.parentElement.querySelector("label");
+  field.hidden=true;
+  label.hidden=true;
+  field.parentElement.after(box);
+  sync();
+}
+if (byId("id_ingredients")) ingredientRows(byId("id_ingredients"));
+
+function languagePicker(field) {
+  if (!Intl.DisplayNames) return;
+  const names = new Intl.DisplayNames([document.documentElement.lang],{type:"language"});
+  const select=document.createElement("select");
+  select.setAttribute("aria-label",local("原话的语言","Language spoken"));
+  const codes = ["zh","zh-hans","zh-hant","en","es","it","fr","de","pt","ja","ko","ar","hi","ru","vi","th","id","tr","nl","pl","uk"];
+  const original=field.value;
+  for (const code of codes) select.add(new Option(names.of(code),code));
+  select.add(new Option(local("其他语言 · 手填代码","Other · enter code"),""));
+  select.value=codes.includes(original)?original:"";
+  const label=field.parentElement.querySelector("label");
+  label.textContent=local("家人用什么语言讲的？","What language did they speak?");
+  label.htmlFor=select.id="language-picker";
+  field.before(select);
+  field.placeholder=local("语言代码","Language code");
+  field.hidden=Boolean(select.value);
+  select.onchange=()=>{
+    field.hidden=Boolean(select.value);
+    field.value=select.value;
+    if (!select.value) field.focus();
+  };
+}
+if (byId("id_language")) languagePicker(byId("id_language"));
+if(byId("interview-copy")) byId("interview-copy").onclick=async function(){
+  const prompt=byId("interview-text");
+  try {
+    await navigator.clipboard.writeText(prompt.value);
+    this.textContent=local("已复制，去新对话粘贴吧","Copied · paste into a new chat");
+  } catch {
+    byId("instructions").open=true;
+    prompt.focus();
+    prompt.select();
+    this.textContent=local("已经选好，请复制","Selected · copy now");
+  }
+};

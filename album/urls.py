@@ -5,6 +5,7 @@ from django.urls import path
 from django.views.generic import TemplateView
 from django.views.i18n import set_language
 
+from kitchen import protocol
 from kitchen import views as k
 
 item = "r/<int:pk>/v/<int:v>/"
@@ -17,6 +18,7 @@ urlpatterns = [
     path("logout/", auth.LogoutView.as_view()),
     path("mine/", k.mine, name="mine"),
     path("family/<int:pk>/", k.shelf, name="family"),
+    path("start/", k.start),
     path("record/", k.edit),
     path("fork/<int:fork>/", k.edit),
     path("r/<int:pk>/", k.detail, name="book"),
@@ -30,6 +32,6 @@ urlpatterns = [
     path(item + "original/", k.picture, {"original": True}),
     path(item + "picture/<int:n>/", k.picture),
     path(item + "export/", k.export),
-    path("schema.json", lambda r: JsonResponse(k.protocol.schema)),
+    path("schema.json", lambda r: JsonResponse(protocol.schema)),
     path("about/", TemplateView.as_view(template_name="about.html")),
 ]

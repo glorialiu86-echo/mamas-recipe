@@ -1,0 +1,39 @@
+{% extends 'base.html' %}{% load words static %}{% block main %}
+<article class="narrow journal">
+<small>FROM OUR FAMILY TO YOURS</small>
+<h1>{% if prev %}{% say "又问到了一点？" "Learned a little more?" %}{% else %}{% say "不会做饭，也能记下这一道菜。" "You don’t need to know how to cook." %}{% endif %}</h1>
+{% if prev %}<p><a href="{{ prev.get_absolute_url }}">← {{ prev.doc.title }} · v{{ prev.number }}</a>　<a href="{{ prev.get_absolute_url }}export/">{% say "下载上一版" "Download previous version" %}</a></p>
+<p>{% say "继续上次的对话，或把旧版给自己的 AI。请它合并补充内容，再发一份完整记录。旧版仍会保留。" "Continue the conversation or give your AI the previous version. Ask for a complete updated document. Earlier versions stay intact." %}</p>{% endif %}
+<section class="paper prompt-card">
+<small>01　{% say "先去聊一聊" "Start a conversation" %}</small>
+<h2>{% say "把这段话交给你常用的 AI" "Paste this into a new chat" %}</h2>
+<p>{% say "新开一个普通对话。它会一次问一句，告诉你该拍哪里、怎么问家人。照片、视频或录音只在家人同意后交给你信任的 AI。" "Any ordinary chat will do. It will ask one question at a time and tell you what to photograph or ask. Share photos, videos or recordings with a trusted AI only with permission." %}</p>
+<button type="button" id="interview-copy">{% say "复制完整采访指令" "Copy interview instructions" %}</button>
+<details id="instructions"><summary>{% say "读一读这段话" "Read the instructions" %}</summary>
+<textarea id="interview-text" readonly rows="10" aria-label="Interview">{{ prompt }}</textarea></details>
+<p>{% say "还没问完也没关系。对它说「先出草稿」，把最后一条回复整段复制回来。" "It's okay to stop early. Say “Give me the draft” and copy the entire last reply back here." %}</p>
+</section>
+<section class="paper">
+<small>02　{% say "带回家人说的话" "Bring their words home" %}</small>
+<h2>{% say "看看这一页长什么样" "Preview your page" %}</h2>
+{% if user.is_authenticated %}
+<form method="post" enctype="multipart/form-data" action="{% if b %}{{ request.path }}{% else %}/record/{% endif %}">{% csrf_token %}
+<label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea id="raw" name="raw" rows="4" maxlength="500000" placeholder="{% say '不用删开头和结尾，也不用自己改格式。' 'No need to edit the formatting.' %}">{{ request.POST.raw }}</textarea></label>
+<p><label>{% say "或者选择它给你的文档（500 KB 以内）" "Or choose its document (up to 500 KB)" %}<input type="file" name="document" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label></p>
+<button name="import">{% say "翻开预览 →" "Preview →" %}</button></form>
+{% else %}
+<p>{% say "指令可以直接复制。登录后再带回整段回复或上传文件，预览仅你自己可见。" "Copy the prompt now. Sign in to privately preview the reply or file." %}</p>
+<a class="btn" href="/signup/">{% say "创建家庭相册" "Create a family album" %}</a>　<a href="/login/?next=/record/">{% say "登录" "Sign in" %}</a>
+{% endif %}
+</section>
+{% if user.is_authenticated %}
+<details><summary>{% say "已经有自己的 API Key？直接整理笔记" "Use your own API key" %}</summary>
+<p>{% say "仅向指定服务商发送采访笔记和指令，可能收费。请先移除隐私信息。" "Only notes and instructions are sent to the chosen provider. Charges may apply. Remove personal details." %}</p>
+<label>HTTPS<input id="endpoint" type="url" placeholder="https://…/v1/chat/completions"></label>
+<label>Model<input id="model"></label><label>API key<input id="key" type="password" autocomplete="off"></label>
+<label>{% say "采访笔记" "Interview notes" %}<textarea id="notes" rows="4"></textarea></label>
+<button type="button" id="organize">{% say "确认并整理到上方" "Confirm and fill reply above" %}</button><p id="status" role="status"></p></details>
+<a href="?manual=1">{% say "需要自己动笔？手动编辑" "Prefer to edit by hand?" %}</a>
+{% endif %}
+<details><summary>{% say "开放工具与格式" "Open tools and formats" %}</summary><a href="{% static 'SKILL.md' %}" download>SKILL.md</a>　<a href="/schema.json">mama/1</a></details>
+</article>{% endblock %}

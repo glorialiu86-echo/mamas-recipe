@@ -3,15 +3,7 @@
 <h1>{% say "今天，听谁讲一道菜？" "Whose dish are we keeping?" %}</h1>
 {% if source %}<p><a href="{{ source.get_absolute_url }}">{{ source.book.family }} · {{ source.doc.title }} v{{ source.number }}</a> {% if branch %}{% say "正在审阅改进，保存为私稿后请重新核对。" "Review proposal. Check again before publishing." %}{% endif %}</p>{% endif %}
 <details open class="guide"><summary>{% say "不会做饭也没关系，试着这样问" "Four prompts for a first interview" %}</summary>{% include 'guide.html' %}</details>
-<details><summary>{% say "用自己的 AI 整理笔记 · 可选" "Bring your own AI · optional" %}</summary>
-<p><a href="{% static 'SKILL.md' %}" download>↓ SKILL.md</a>　<a href="/schema.json">JSON Schema</a></p>
-<p>{% say "交给外部 AI 整理后将 JSON 粘贴在下方。也可以直接连接支持浏览器跨域的 OpenAI 兼容接口。只有笔记、整理指令和格式会发给你选择的服务商，费用由你承担。请先移除隐私信息。" "Paste JSON from your own assistant below, or connect to an OpenAI-compatible endpoint with browser access. Notes, instructions and schema go to that provider at your expense. Remove sensitive information first." %}</p>
-<label>HTTPS · /v1/chat/completions<input id="endpoint" type="url" placeholder="https://…/v1/chat/completions"></label>
-<label>Model<input id="model"></label><label>API key<input id="key" type="password" autocomplete="off"></label>
-<label>{% say "采访笔记" "Interview notes" %}<textarea rows="5" id="notes"></textarea></label>
-<button type="button" id="organize">{% say "确认服务商并整理" "Review provider and organize" %}</button><p id="status" role="status"></p>
-<form method="post">{% csrf_token %}<label>mama/1 JSON<textarea id="raw" name="raw" rows="6" required maxlength="100000">{{ request.POST.raw }}</textarea></label>
-<button name="import">{% say "载入并覆盖下方表格 · 尚未保存" "Replace form below · unsaved" %}</button></form></details>
+<a href="{{ request.path }}">{% say "整份导入" "Import whole document" %}</a>
 <form method="post" enctype="multipart/form-data" class="paper">{% csrf_token %}{{ form.non_field_errors }}
 {% for field in form %}
 {% if field.name == 'title' %}<h2>01　{% say "家人与来处" "Family roots" %}</h2>{% endif %}

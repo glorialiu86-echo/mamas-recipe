@@ -1,8 +1,10 @@
 import json
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+from django.core import signing
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Case, Count, OuterRef, Q, Subquery, Sum, Value, When
@@ -12,8 +14,8 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from jsonschema import ValidationError
 
-from . import protocol, translations
-from .forms import Recipe, Reply, Signup, initial, warm_print
+from . import intake, translations
+from .forms import Recipe, Reply, Review, Signup, initial, warm_print
 from .models import Book, Family, Note, Page, Portrait, Report
 from .templatetags.words import say as t
 
@@ -49,7 +51,7 @@ def signup(r):
             user = form.save()
             Family.objects.create(manager=user, name=form.cleaned_data["family"])
         login(r, user)
-        return redirect("mine")
+        return redirect("/record/")
     return render(
         r, "form.html", {"form": form, "heading": t("为家人建一本相册", "Start a family album")}
     )
@@ -90,7 +92,7 @@ def shelf(r, pk=None):
     cooks = []
     stars = 0
     if family:
-        cooks = sorted(set(shelf_pages.values_list("doc__cook", flat=True)))
+        cooks = sorted(set(shelf_pages.values_list("doc__cook", flat=True)) - {""})
         stars = shelf_pages.aggregate(total=Sum("star_count"))["total"] or 0
         if r.GET.get("cook"):
             shelf_pages = shelf_pages.filter(doc__cook=r.GET["cook"])
@@ -138,6 +140,7 @@ def detail(r, pk, v=None, reply=None):
             d=p.doc,
             owner=owner,
             public=public,
+            gaps=intake.missing(p.doc),
             versions=pages(r, b).order_by("-number"),
             reply=reply,
             current=p == pages(r, b).last(),
@@ -148,6 +151,15 @@ def detail(r, pk, v=None, reply=None):
             else [],
         ),
     )
+
+
+def interview(r):
+    suffix = "-zh" if r.LANGUAGE_CODE.startswith("zh") else ""
+    return (settings.BASE_DIR / "static" / f"interview{suffix}.txt").read_text()
+
+
+def start(r):
+    return render(r, "start.html", {"prompt": interview(r)})
 
 
 @login_required
@@ -172,58 +184,92 @@ def edit(r, pk=None, fork=None, proposal=None):
     if branch:
         data.update(cook=prev.doc["cook"], story=prev.doc["story"], pride=prev.doc.get("pride", ""))
     data.update(base=prev.number if prev else 0, warm=prev.warm if prev else True)
-    form = Recipe(initial=data)
-    if r.method == "POST" and "import" in r.POST:
+    context = dict(b=b, source=source, branch=branch, parent=parent, prev=prev, prompt=interview(r))
+    base = data["base"]
+    form = Review(initial=data)
+    context["form"] = form
+    if r.method == "GET" and "manual" not in r.GET and not (branch or parent):
+        return render(r, "start.html", context)
+    if r.method == "POST" and ("import" in r.POST or "preview" in r.POST):
         try:
-            obj = protocol.parse(r.POST["raw"], interview=True)
-            obj["recipe"].pop("pride", None)
-            form = Recipe(initial={**data, **initial(obj["recipe"])})
-            messages.info(
+            if "preview" in r.POST:
+                base, doc = intake.open_preview(r)
+                form = Review(r.POST, r.FILES, initial=data)
+            else:
+                doc = intake.unpack(intake.read_input(r))
+        except (
+            signing.BadSignature,
+            ValueError,
+            KeyError,
+            TypeError,
+            ValidationError,
+            RecursionError,
+        ):
+            messages.error(
                 r,
                 t(
-                    "仅载入配方正文，请核对原始出处与授权。",
-                    "Only recipe text loaded. Check sources and permission.",
+                    "还没读到一份完整记录。请只选一个文件或粘贴一份回复。也可以回到原对话说「请按最初约定重新发整份导入文档，不要省略结尾」。",
+                    "Please use one file or paste one complete reply. Ask your AI to resend the full document using the original instructions.",
                 ),
             )
-        except (ValueError, KeyError, ValidationError, RecursionError):
-            messages.error(r, t("无法读取，请检查 mama/1 格式。", "Invalid mama/1 document."))
-    elif r.method == "POST":
-        form = Recipe(r.POST, r.FILES)
-        if form.is_valid():
-            d = form.cleaned_data
-            with transaction.atomic():
-                if not b:
-                    b = Book.objects.create(family=family, parent=parent)
-                if d["base"] != b.pages.count():
-                    return HttpResponse(
-                        t("已有新版本，请返回核对", "Version changed. Review latest first."),
-                        status=409,
-                    )
-                portrait_id = prev.portrait_id if prev and not d["remove"] else None
-                if d["image"]:
-                    standard, original = d["image"]
-                    portrait_id = Portrait.objects.create(
-                        standard=standard, original=original, warm=warm_print(standard)
-                    ).pk
-                credits = list(prev.credits) if prev else []
-                if parent or branch:
-                    for entry in [credit(r, source), *source.credits]:
-                        if entry not in credits:
-                            credits.append(entry)
-                page = Page.objects.create(
-                    credits=credits,
-                    book=b,
-                    number=d["base"] + 1,
-                    doc=form.document(),
-                    portrait_id=portrait_id,
-                    warm=d["warm"],
-                    merged=source if branch else None,
-                )
-                if branch:
-                    branch.proposed = False
-                    branch.save(update_fields=["proposed"])
-            return redirect(page)
-    return render(r, "edit.html", dict(form=form, b=b, source=source, branch=branch, parent=parent))
+            return render(r, "start.html", context)
+        if not form.is_valid():
+            return render(
+                r,
+                "review.html",
+                {
+                    **context,
+                    "form": form,
+                    "doc": doc,
+                    "gaps": intake.missing(doc),
+                    "token": intake.seal(r, doc, base),
+                },
+            )
+        d = form.cleaned_data
+        doc["pride"] = d["pride"]
+    else:
+        form = Recipe(r.POST if r.method == "POST" else None, r.FILES, initial=data)
+        if not form.is_valid():
+            return render(r, "edit.html", {**context, "form": form})
+        d = form.cleaned_data
+        doc = form.document()
+        base = d["base"]
+    if base != data["base"]:
+        return HttpResponse(
+            t("已有新版本，请核对后再试", "Please review the latest version"), status=409
+        )
+    with transaction.atomic():
+        if not b:
+            b = Book.objects.create(family=family, parent=parent)
+        if base != b.pages.count():
+            return HttpResponse(
+                t("已有新版本，请返回核对", "Version changed. Review latest first."),
+                status=409,
+            )
+        portrait_id = prev.portrait_id if prev and not d["remove"] else None
+        if d["image"]:
+            standard, original = d["image"]
+            portrait_id = Portrait.objects.create(
+                standard=standard, original=original, warm=warm_print(standard)
+            ).pk
+        credits = list(prev.credits) if prev else []
+        if parent or branch:
+            for entry in [credit(r, source), *source.credits]:
+                if entry not in credits:
+                    credits.append(entry)
+        page = Page.objects.create(
+            credits=credits,
+            book=b,
+            number=base + 1,
+            doc=doc,
+            portrait_id=portrait_id,
+            warm=d["warm"],
+            merged=source if branch else None,
+        )
+        if branch:
+            branch.proposed = False
+            branch.save(update_fields=["proposed"])
+    return redirect(page)
 
 
 @require_POST
@@ -236,17 +282,18 @@ def action(r, pk, v):
     a = r.POST.get("action")
     if b.family == f:
         if a == "withdraw":
-            b.public = False
-            b.proposed = False
-            b.save(update_fields=["public", "proposed"])
+            with transaction.atomic():
+                b.public = False
+                b.proposed = False
+                b.save(update_fields=["public", "proposed"])
+                b.pages.update(approved=False)
             return redirect(b)
         if a == "publish" and not b.hidden and b.latest == p:
             if not (
                 r.POST.get("consent")
                 and (not p.photo or r.POST.get("photo_ok"))
-                and all(
-                    p.doc.get(k) for k in ("pride", "ingredients", "steps", "cues", "conditions")
-                )
+                and p.doc.get("pride")
+                and not intake.missing(p.doc)
             ):
                 messages.error(
                     r,

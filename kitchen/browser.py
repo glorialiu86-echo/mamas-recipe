@@ -23,6 +23,10 @@ class TwoKitchens(StaticLiveServerTestCase):
         self.assertEqual(Note.objects.count(), 1)
         self.assertEqual(Book.objects.get().stars.count(), 1)
         self.assertEqual(Page.objects.get().doc["pride"], pride)
+        self.assertEqual(
+            Page.objects.get().doc["ingredients"][1],
+            {"name": "第二种", "amount": "少许", "unit": ""},
+        )
 
     def journey(self, browser):
         base = self.live_server_url
@@ -40,7 +44,7 @@ class TwoKitchens(StaticLiveServerTestCase):
                 p.fill("#id_" + name, value)
             p.check("#id_authority")
             p.locator("form:has(#id_family) button").click()
-            expect(p).to_have_url(base + "/family/" + ("1" if login == "recorder" else "2") + "/")
+            expect(p).to_have_url(base + "/record/")
             return p
 
         a = household("recorder", "zh-CN", 390)
@@ -58,7 +62,10 @@ class TwoKitchens(StaticLiveServerTestCase):
                 region="测试省",
                 no_region=False,
                 city="",
-                ingredients=[dict(name="样本", amount="未知", unit="")],
+                ingredients=[
+                    dict(name="样本", amount="未知", unit=""),
+                    dict(name="第二种", amount="少许"),
+                ],
                 steps=["待家人示范"],
                 cues="未知",
                 conditions="未知",
@@ -101,7 +108,10 @@ class TwoKitchens(StaticLiveServerTestCase):
                 self.assertNotIn(b"test-only-BYOK", req.post_data_buffer or b"")
                 self.assertNotIn(b"test-only-notes", req.post_data_buffer or b"")
         pride = "这句话是我自己写下来的。"
+        expect(a.locator("#id_pride")).to_have_attribute("required", "")
         a.fill("#id_pride", pride)
+        expect(a.locator("#id_ingredients")).to_have_count(0)
+        expect(a.locator("body")).to_contain_text("第二种")
         a.set_input_files(
             "#id_image",
             {"name": "photo.jpg", "mimeType": "image/jpeg", "buffer": sample_image().read()},
@@ -128,10 +138,11 @@ class TwoKitchens(StaticLiveServerTestCase):
         b.click("button[value=note]")
         expect(b.locator("body")).to_contain_text("TEST result")
         self.assertEqual(b.request.get(url + "export/").json()["recipe"]["pride"], pride)
+        album_path = a.locator('a[href^="/family/"]').first.get_attribute("href")
         for page in [a, b]:
-            for path in ["/", "/family/1/", "/record/", url, "/about/"]:
+            for path in ["/", album_path, "/record/", url, "/about/"]:
                 page.goto(base + path if path.startswith("/") else path)
-                if path in ("/", "/family/1/", url):
+                if path in ("/", album_path, url):
                     expect(page.locator("blockquote.pride")).to_have_text(pride)
                 self.assertTrue(
                     page.evaluate("document.documentElement.scrollWidth<=innerWidth"),
@@ -161,3 +172,57 @@ class TwoKitchens(StaticLiveServerTestCase):
         self.assertEqual(b.request.get(url + "picture/").status, 404)
         self.assertFalse(errors, errors)
         return pride
+
+
+class ChatImport(StaticLiveServerTestCase):
+    def test_chat_and_file(self):
+        from pathlib import Path
+
+        fixtures = Path(__file__).parent / "fixtures"
+        cache.clear()
+        with sync_playwright() as tool:
+            browser = tool.chromium.launch()
+            p = browser.new_context(
+                locale="zh-CN",
+                permissions=["clipboard-read", "clipboard-write"],
+                viewport={"width": 390, "height": 844},
+            ).new_page()
+            p.set_default_timeout(4000)
+            p.goto(self.live_server_url + "/start/")
+            p.click("#interview-copy")
+            self.assertEqual(
+                p.evaluate("navigator.clipboard.readText()"),
+                (fixtures.parent.parent / "static/interview-zh.txt").read_text(),
+            )
+            p.click('a[href="/signup/"]')
+            password = secrets.token_urlsafe(24)
+            for field, value in {
+                "username": "chat-recorder",
+                "family": "TEST",
+                "password1": password,
+                "password2": password,
+            }.items():
+                p.fill("#id_" + field, value)
+            p.check("#id_authority")
+            p.locator("form:has(#id_family) button").click()
+            expect(p.locator("#id_ingredients")).to_have_count(0)
+            p.fill("#raw", (fixtures / "gemini-draft.txt").read_text())
+            p.click("button[name=import]")
+            expect(p.locator("h1")).to_have_text("厨房记忆")
+            expect(p.locator("#recipe")).to_contain_text("没标签的瓶子里是什么")
+            expect(p.locator("#id_pride")).to_have_value("")
+            p.fill("#id_pride", "测试用手写宣言")
+            p.locator("form:has(#id_pride) button").last.click()
+            expect(p.locator("button[value=publish]")).to_have_count(0)
+            p.locator('a[href$="/edit/"]').first.click()
+            p.set_input_files("input[name=document]", fixtures / "qwen-draft.txt")
+            p.click("button[name=import]")
+            expect(p.locator("#id_pride")).to_have_value("测试用手写宣言")
+            p.locator("form:has(#id_pride) button").last.click()
+            expect(p.locator(".memory")).to_contain_text("来一点儿")
+            browser.close()
+        self.assertEqual(Page.objects.count(), 2)
+        self.assertFalse(Book.objects.get().public)
+        for page in Page.objects.all():
+            self.assertEqual(page.doc["ingredients"], [])
+            self.assertEqual(page.doc["country"], "")

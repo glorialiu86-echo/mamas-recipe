@@ -60,7 +60,7 @@ schema = {
 # External assistants supply evidence, never the recorder's personal line.
 intake = {
     **schema,
-    "properties": {**schema["properties"], "recipe": record(doc, [k for k in doc if k != "pride"])},
+    "properties": {**schema["properties"], "recipe": record(doc, [])},
 }
 
 
@@ -68,9 +68,9 @@ def parse(raw, *, interview=False):
     obj = json.loads(raw)
     validate(obj, intake if interview else schema)
     d = obj["recipe"]
-    for item in d["ingredients"]:
+    for item in d.get("ingredients", []):
         if any("|" in v or len(v.splitlines()) > 1 for v in item.values()):
             raise ValueError
-    if any(len(s.splitlines()) > 1 for s in d["steps"]):
+    if any(len(s.splitlines()) > 1 for s in d.get("steps", [])):
         raise ValueError
     return obj

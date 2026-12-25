@@ -258,3 +258,16 @@ li::marker {color:var(--rust);font:bold 18px var(--serif)}
 [hidden] {display:none!important}
 nav select.locale {width:6.6em;margin:0;padding:5px 0;border:0;color:var(--rust);background:transparent;cursor:pointer;font-size:14px;font-weight:600}
 @media(max-width:460px){nav select.locale{width:5.5em;font-size:13px}nav .storylink{display:none}}
+.ingredients{padding:0;margin:12px 0;border:none;min-width:0}
+.ingredients legend{font-weight:600}
+.ingredients>div>div{display:grid;grid-template-columns:1.4fr 1.5fr 1fr 28px;gap:7px}
+.ingredients input{min-width:0}
+.ingredients .plain{font-size:16px}
+.ingredients div .plain{font-size:23px;align-self:center}
+@media(max-width:540px){
+  .ingredients>div>div{gap:5px;grid-template-columns:1.2fr 1.6fr .9fr 22px}
+  .ingredients input:not([type=checkbox]):not([type=hidden]){padding:9px 5px;font-size:15px}
+}
+.prompt-card{border-top:4px solid #c6aa77}
+.prompt-card details{box-shadow:none;padding:0;border:0}
+#raw,#interview-text{font-size:16px}

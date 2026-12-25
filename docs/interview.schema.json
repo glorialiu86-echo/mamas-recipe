@@ -124,24 +124,7 @@
           "type": "boolean"
         }
       },
-      "required": [
-        "title",
-        "cook",
-        "story",
-        "language",
-        "country",
-        "region",
-        "city",
-        "ingredients",
-        "steps",
-        "cues",
-        "conditions",
-        "yield_text",
-        "substitutes",
-        "storage",
-        "unknown",
-        "no_region"
-      ]
+      "required": []
     },
     "version": {
       "type": "integer",

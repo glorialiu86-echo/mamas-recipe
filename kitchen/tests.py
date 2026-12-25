@@ -240,3 +240,82 @@ class Journey(TestCase):
                 ),
                 doc,
             )
+
+    def test_partial_document_then_complete_file(self):
+        reply = 'Here it is.\n```json\n{"format":"mama/1","recipe":{"title":"厨房记忆","cook":"奶奶","story":"来一点儿"}}\n```'
+        response = self.client.post("/record/", {"import": "", "raw": reply})
+        self.assertContains(response, "来一点儿")
+        self.assertNotContains(response, "id_ingredients")
+        self.assertFalse(Page.objects.exists())
+        token = response.context["token"]
+        self.guest.post("/record/", {"preview": token, "pride": "wrong household"})
+        self.client.post("/record/", {"preview": token, "pride": " "})
+        self.assertFalse(Page.objects.exists())
+        self.client.post("/record/", {"preview": token, "pride": "我写的这句话"})
+        first = Page.objects.get()
+        self.assertEqual(first.doc["country"], "")
+        self.assertEqual(first.doc["steps"], [])
+        self.client.post(
+            first.get_absolute_url() + "action/", {"action": "publish", "consent": "yes"}
+        )
+        self.assertFalse(first.book.public)
+        edit = first.book.get_absolute_url() + "edit/"
+        doc = {
+            "format": "mama/1",
+            "recipe": {
+                "title": "厨房记忆",
+                "cook": "奶奶",
+                "language": "zh",
+                "country": "CN",
+                "region": "测试省",
+                "ingredients": [{"name": "待确认", "amount": "少许"}],
+                "steps": ["待示范"],
+                "conditions": "未知",
+                "cues": "未知",
+                "pride": "替写",
+            },
+        }
+        uploaded = SimpleUploadedFile("reply.md", json.dumps(doc).encode("utf-8-sig"))
+        response = self.client.post(edit, {"import": "", "document": uploaded})
+        self.assertContains(response, "我写的这句话")
+        self.assertNotContains(response, "替写")
+        payload = {"preview": response.context["token"], "pride": "我写的这句话"}
+        self.client.post(edit, payload)
+        self.assertEqual(self.client.post(edit, payload).status_code, 409)
+        self.assertEqual(first.book.pages.count(), 2)
+        second = first.book.latest
+        self.assertEqual(second.doc["ingredients"][0]["amount"], "少许")
+        self.assertEqual(first.doc["story"], "来一点儿")
+        self.client.post(
+            second.get_absolute_url() + "action/", {"action": "publish", "consent": "yes"}
+        )
+        self.assertContains(self.anon.get(second.get_absolute_url()), "我写的这句话")
+        self.assertEqual(self.anon.get(first.get_absolute_url()).status_code, 404)
+
+    def test_invalid_document_never_saves(self):
+        for text in [
+            "not a document",
+            '{"recipe":{"title":"X","title":"Y"}}',
+            '{"recipe":{"title":"X"}}{"recipe":{"title":"Y"}}',
+            '{"recipe":{"ingredients":"bad"}}',
+            '{"recipe":{"steps":[null]}}',
+            '{"recipe":{"title":"missing end"',
+            '{"recipe":{"pride":"AI only"}}',
+        ]:
+            response = self.client.post("/record/", {"import": "", "raw": text})
+            self.assertNotIn("token", response.context)
+        self.assertFalse(Page.objects.exists())
+
+    def test_republish_does_not_expose_old_images(self):
+        self.save(image=sample_image(), permission="on")
+        self.publish()
+        self.client.post(self.url + "action/", {"action": "withdraw"})
+        book = self.p.book
+        self.client.post(
+            book.get_absolute_url() + "edit/", {**self.form, "base": 1, "remove": "on"}
+        )
+        self.client.post(
+            book.latest.get_absolute_url() + "action/", {"action": "publish", "consent": "yes"}
+        )
+        self.assertEqual(self.anon.get(book.get_absolute_url()).status_code, 200)
+        self.assertEqual(self.anon.get(self.url + "picture/").status_code, 404)

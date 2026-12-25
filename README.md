@@ -19,7 +19,7 @@ python manage.py migrate
 python manage.py runserver 127.0.0.1:8765
 ```
 
-Open [the album](http://127.0.0.1:8765/). Create a household, ask the cook, record the original wording, save privately, and check the page together. A second household can leave a Star, share a recreation, raise a clarification or propose a variation. Use separate browser profiles. No demo families are seeded.
+Open [the interview](http://127.0.0.1:8765/start/). Copy the [English](static/interview.txt) or [Chinese](static/interview-zh.txt) instructions into an ordinary new chat. After the family agrees, answer in everyday language. Ask for a draft at any time. Paste the whole reply or upload its text file. Review it with the cook, write your own line of pride and save privately. Add a complete updated document later, keeping each version. No extensions, agent, API key or knowledge of the file format required. A second household can leave a Star, share a recreation, raise a clarification or propose a variation. Use separate browser profiles. No demo families are seeded.
 
 ## Check the release
 

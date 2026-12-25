@@ -32,7 +32,7 @@
           <div>
             {% include 'pride.html' %}
             <div class="byline">
-              <a href="{{ p.get_absolute_url }}">{% line p p.doc.title %}　→</a>
+              <a href="{{ p.get_absolute_url }}">{% if p.doc.title %}{% line p p.doc.title %}{% else %}{% say "还没取名的家常菜" "An unnamed family dish" %}{% endif %}　→</a>
               <span>☆ {{ p.star_count }}</span>
             </div>
             <a class="visit" href="{{ p.book.family.get_absolute_url }}">{% say "翻开这家人的相册" "Visit the family album" %} ↗</a>
@@ -45,7 +45,7 @@
       <div>
         <h2>{% say "妈妈，慢一点。" "Wait a bit, Mum." %}<br><i>{% say "我想把这道菜记下来。" "Let me write it down." %}</i></h2>
         <p>{% say "我也许一直都学不会。可要是把你的手艺记下来，说不定哪天，世界另一头的一家人，也能尝到我小时候的味道。" "I may never make it quite like you do. But if I write down how you do it, a family halfway around the world might taste a little of my childhood." %}</p>
-        <a class="btn" href="{% if user.is_authenticated %}/record/{% else %}/signup/{% endif %}">{% say "记下家人的拿手菜" "Save a family recipe" %}　→</a>
+        <a class="btn" href="{% if user.is_authenticated %}/record/{% else %}/start/{% endif %}">{% say "记下家人的拿手菜" "Save a family recipe" %}　→</a>
         <a class="under" href="/about/#guide">{% say "不知道怎么问？" "What should I ask?" %}</a>
       </div>
       <div class="print heroart">
@@ -66,7 +66,7 @@
         <a class="print" href="{{ p.get_absolute_url }}">
           {% if p.photo %}<img loading="lazy" src="{{ p.get_absolute_url }}picture/" alt="{{ p.doc.cook }}">{% endif %}
           {% include 'pride.html' %}
-          <div class="byline"><span>{% line p p.doc.title %}　→</span><span>☆ {{ p.star_count }}</span></div>
+          <div class="byline"><span>{% if p.doc.title %}{% line p p.doc.title %}{% else %}{% say "还没取名的家常菜" "An unnamed family dish" %}{% endif %}　→</span><span>☆ {{ p.star_count }}</span></div>
         </a>
       {% endif %}
     {% empty %}
@@ -74,7 +74,7 @@
         <img src="{% static 'bowl.svg' %}" alt="">
         <h3>{% say "这一页，留给家人的第一张合照。" "A space for the first family photo." %}</h3>
         <p>{% say "不用摆盘。拍下家人把菜端上桌的那一刻，就很好。" "No styling needed. Catch the moment someone brings the dish to the table." %}</p>
-        <a href="{% if user.is_authenticated %}/record/{% else %}/signup/{% endif %}">{% say "先私藏一页 →" "Save a private page →" %}</a>
+        <a href="{% if user.is_authenticated %}/record/{% else %}/start/{% endif %}">{% say "先私藏一页 →" "Save a private page →" %}</a>
       </div>
     {% endfor %}
   </div>
