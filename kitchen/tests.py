@@ -321,7 +321,15 @@ class Journey(TestCase):
         ]:
             self.assertEqual(self.client.post("/record/", {**self.form, **bad}).status_code, 200)
         self.assertEqual(Page.objects.count(), 0)
-        self.save(country="MC", region="", no_region="on", steps="", ingredients="")
+        self.save(
+            country="MC",
+            region="",
+            no_region="on",
+            steps="",
+            ingredients="",
+            cues="",
+            conditions="",
+        )
         self.client.post(self.url + "action/", dict(action="publish", consent="on"))
         self.assertFalse(Book.objects.get().public)
         self.assertEqual(
@@ -780,6 +788,8 @@ class Journey(TestCase):
                 self.assertIn("pride" if locale == "en" else "骄傲宣言", interview)
                 self.assertIn("pride", export)
                 for prompt in (interview, export):
+                    self.assertIn("玩笑" if locale == "zh-CN" else "jokes", prompt)
+                    self.assertIn("不固定" if locale == "zh-CN" else "variable", prompt)
                     self.assertIn("polish" if locale == "en" else "润色", prompt)
                 self.assertEqual(json.loads(export.splitlines()[-1]), protocol.intake)
                 self.assertNotIn("pride", protocol.intake["properties"]["recipe"]["properties"])
