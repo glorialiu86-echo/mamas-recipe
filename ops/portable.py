@@ -76,14 +76,80 @@ def verify(root, *, copy_to=None, index=None):
             raise ValueError("Unexpected files in manifest")
 
 
-def restore(root, target):
+def snapshot_option(args):
+    if not args:
+        return None
+    if len(args) != 3 or args[0] != "--snapshot" or not re.fullmatch("[a-f0-9]{64}", args[2]):
+        raise SystemExit("Expected --snapshot DATABASE TRUSTED_SHA256")
+    return Path(args[1]), args[2]
+
+
+def check_receipts(archive_db, snapshot_db):
+    # Detect a reversed or divergent pair without importing any old grants.
+    # An identical receipt history alone cannot establish snapshot freshness.
+    query = (
+        "select id, family_id, purpose, subject, version, recorded_at "
+        "from kitchen_confirmation order by id"
+    )
+    with (
+        closing(sqlite3.connect(archive_db.as_uri() + "?mode=ro&immutable=1", uri=True)) as old,
+        closing(
+            sqlite3.connect(snapshot_db.resolve().as_uri() + "?mode=ro&immutable=1", uri=True)
+        ) as new,
+    ):
+        current = new.execute(query)
+        if any(receipt != next(current, None) for receipt in old.execute(query)):
+            raise ValueError("Snapshot lacks the archive's confirmation history")
+
+
+def recover_snapshot(root, target, source, expected):
+    """Never merge old grants. Only verified image bytes come from the older package."""
+    if (
+        source.is_symlink()
+        or not source.is_file()
+        or any(Path(str(source) + suffix).exists() for suffix in ("-wal", "-shm", "-journal"))
+    ):
+        raise ValueError("Require a standalone offline database snapshot")
+    db = target / "db"
+    db.mkdir(mode=0o700)
+    copied = db / "album.sqlite3"
+    shutil.copyfile(source, copied)
+    if digest(copied, None) != expected:
+        raise ValueError("Snapshot differs from the trusted inventory")
+    index = {}
+    root = root.resolve(strict=True)
+    verify(root, index=index)
+    check_receipts(root / "album.sqlite3", copied)
+    for file, size, recorded in pieces(db):
+        if size is None:
+            continue
+        name = file.relative_to(db)
+        cached = index.get(name.as_posix())
+        if not recorded or not cached or cached[0] != recorded:
+            raise ValueError(
+                "Snapshot requires a new or unverified photo. Obtain a complete backup."
+            )
+        src = root / name
+        if src.resolve() != src or not src.is_file():
+            raise ValueError("Missing or linked photo")
+        dst = target / "media" / name
+        dst.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        shutil.copyfile(src, dst)
+        if digest(dst, size) != cached[1]:
+            raise ValueError("Photo changed during recovery")
+
+
+def restore(root, target, *, snapshot=None):
     """Prepare an offline working copy. Never write to the backup or a live tree."""
     if target.resolve().is_relative_to(root.resolve(strict=True)):
         raise ValueError("Restore outside the backup")
     target.mkdir(mode=0o700)
     try:
         (target / "media").mkdir(mode=0o700)
-        verify(root, copy_to=target)
+        if snapshot is None:
+            verify(root, copy_to=target)
+        else:
+            recover_snapshot(root, target, *snapshot)
         with closing(sqlite3.connect(target / "db/album.sqlite3")) as db:
             db.execute("pragma foreign_keys=on")
             with db:
@@ -145,8 +211,8 @@ def export(root, *, reuse=None):
 
 if __name__ == "__main__":
     os.umask(0o077)
-    if len(sys.argv) == 4 and sys.argv[1] == "restore":
-        restore(Path(sys.argv[2]), Path(sys.argv[3]))
+    if len(sys.argv) >= 4 and sys.argv[1] == "restore":
+        restore(Path(sys.argv[2]), Path(sys.argv[3]), snapshot=snapshot_option(sys.argv[4:]))
         print("Verified offline copy prepared. Reconcile withdrawals before use.")
         sys.exit(0)
     reuse = None
@@ -154,7 +220,7 @@ if __name__ == "__main__":
         reuse = Path(sys.argv[4])
     elif len(sys.argv) != 3 or sys.argv[1] not in ("export", "verify"):
         raise SystemExit(
-            "Usage: portable.py export NEW_PACKAGE [--reuse OLD_PACKAGE] or verify PACKAGE or restore PACKAGE NEW_DIRECTORY"
+            "Usage: portable.py export NEW_PACKAGE [--reuse OLD_PACKAGE] or verify PACKAGE or restore PACKAGE NEW_DIRECTORY [--snapshot DATABASE TRUSTED_SHA256]"
         )
     mode, directory = sys.argv[1:3]
     if mode == "export":

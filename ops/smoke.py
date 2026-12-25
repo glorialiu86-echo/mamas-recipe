@@ -14,7 +14,7 @@ from pathlib import Path
 from portable import restore, verify
 
 
-def exercise_offsite(package, destination):
+def exercise_offsite(package, destination, snapshot_args=()):
     """Synthetic data only. Temporary test identities are never operator keys."""
     root = destination.parent
     key = root / "test.key"
@@ -48,7 +48,10 @@ def exercise_offsite(package, destination):
     cut = root / "partial.age"
     cut.write_bytes(payload[:-1])
     reject(destination, "recover", key, cut, destination)
-    subprocess.run([*tool, "recover", key, archive, destination], check=True)
+    if snapshot_args:
+        subprocess.run([*tool, "recover", key, archive, root / "archive-only"], check=True)
+        reject(destination, "recover", key, archive, destination, *snapshot_args[:-1], "0" * 64)
+    subprocess.run([*tool, "recover", key, archive, destination, *snapshot_args], check=True)
     for args in (
         ["seal", recipients, archive, *tool, "stream", package],
         ["recover", key, archive, destination],
@@ -113,6 +116,7 @@ book.memories.create(kind='story',text='TEST_PRIVATE_MEMORY')
 data=BytesIO()
 Image.new('RGB',(100,80),'orange').save(data,'JPEG')
 book.memories.create(kind='photo',portrait=media.fallback(f,data.getvalue(),None), public=True)
+book.memories.create(kind='interview',text='TEST_WITHDRAWN_STORY',public=True)
 book.pages.create(number=1,approved=True,portrait=obj,doc=dict(title="TEST_DISH",pride="TEST_QUOTE",
     cook="TEST",country="CN",region="浙江",language="zh",ingredients=[],steps=["TEST"]))
 media.reserve(f,{"base":100,"thumb":100})
@@ -194,6 +198,7 @@ setup_test_environment()
 owner=Client(HTTP_HOST="localhost")
 owner.force_login(Family.objects.get().manager)
 assert owner.post("/memory/3/change/", {"action":"hide"}, secure=True).status_code==302
+assert owner.post("/memory/4/change/", {"action":"hide"}, secure=True).status_code==302
 for pk in (1,2):
     path=f"/memory/{pk}/change/"
     preview=owner.post(path,{"action":"check-delete"},secure=True)
@@ -212,10 +217,61 @@ for pk in (1,2):
         assert len(list(fresh.rglob("base.jpg"))) == 1
         for image in fresh.rglob("*.jpg"):
             assert not image.samefile(package / image.relative_to(fresh))
+        # Rehearse loss of the media store after deletions. Only the smaller
+        # database snapshot and the original complete archive survived.
+        restore(fresh, Path(d) / "fresh-check")
+        latest = Path(d) / "latest.sqlite3"
+        subprocess.run([sys.executable, "ops/snapshot.py", latest], check=True, env=env)
+        expected = hashlib.sha256(latest.read_bytes()).hexdigest()
+        manage(
+            "shell",
+            "-v",
+            "0",
+            "-c",
+            """from kitchen.models import Family,Book
+from kitchen import media
+from io import BytesIO
+from PIL import Image
+data=BytesIO()
+Image.new("RGB",(80,90),"blue").save(data,"JPEG")
+photo=media.fallback(Family.objects.get(),data.getvalue(),None)
+Book.objects.get().memories.create(kind="photo",portrait=photo)
+""",
+        )
+        missing = Path(d) / "needs-another-photo.sqlite3"
+        subprocess.run([sys.executable, "ops/snapshot.py", missing], check=True, env=env)
+        args = ["--snapshot", latest, expected]
+        tool = [sys.executable, "ops/portable.py", "restore"]
+        before = package / "album.sqlite3"
+        for source, db, digest, error in (
+            (package, latest, "0" * 64, b"trusted inventory"),
+            (
+                fresh,
+                before,
+                hashlib.sha256(before.read_bytes()).hexdigest(),
+                b"confirmation history",
+            ),
+            (
+                package,
+                missing,
+                hashlib.sha256(missing.read_bytes()).hexdigest(),
+                b"new or unverified photo",
+            ),
+        ):
+            bad = subprocess.run(
+                [*tool, source, updated, "--snapshot", db, digest], stderr=subprocess.PIPE
+            )
+            assert bad.returncode and error in bad.stderr and not updated.exists(), bad.stderr
         if offsite:
-            exercise_offsite(fresh, updated)
+            exercise_offsite(package, updated, args)
         else:
-            restore(fresh, updated)
+            subprocess.run([*tool, package, updated, *args], check=True, env=env)
+        assert hashlib.sha256(latest.read_bytes()).hexdigest() == expected
+        assert len(list(updated.rglob("base.jpg"))) == 1
+        assert sorted(path.relative_to(updated) for path in updated.rglob("*.jpg")) == sorted(
+            path.relative_to(Path(d) / "fresh-check")
+            for path in (Path(d) / "fresh-check").rglob("*.jpg")
+        )
         verify(package)
         env["PHOTO_ROOT"] = str(updated / "media")
         env["DATABASE"] = str(updated / "db/album.sqlite3")
@@ -226,17 +282,22 @@ for pk in (1,2):
             "-c",
             """from django.test import Client
 from kitchen.models import Family,Memory,Page,Portrait
-assert Memory.objects.count()==Portrait.objects.count()==1
+from django.contrib.sessions.models import Session
+assert not Session.objects.exists()
+assert Memory.objects.count()==2 and Portrait.objects.count()==1
 assert not Page.objects.get().portrait_id
 visitor=Client(HTTP_HOST="localhost")
 owner=Client(HTTP_HOST="localhost")
 owner.force_login(Family.objects.get().manager)
 for path in ("/memory/1/","/memory/1/image/","/memory/2/"):
     assert owner.get(path,secure=True).status_code==404
-for path in ("/memory/3/","/memory/3/image/","/memory/3/image/?thumb=1"):
+for path in ("/memory/4/","/memory/3/","/memory/3/image/","/memory/3/image/?thumb=1"):
     assert visitor.get(path,secure=True).status_code==404
     assert owner.get(path,secure=True).status_code==200
-assert visitor.get("/r/1/v/1/",secure=True).status_code==200
+for path in ("/r/1/v/1/","/r/1/v/1/export/"):
+    result=visitor.get(path,secure=True)
+    assert result.status_code==200 and b"TEST_WITHDRAWN_STORY" not in result.content
+assert b"TEST_WITHDRAWN_STORY" in owner.get("/memory/4/",secure=True).content
 """,
         )
         env["PHOTO_ROOT"] = str(restored / "media")
@@ -369,6 +430,7 @@ os.execv(sys.executable,[sys.executable,"-m","gunicorn",*sys.argv[1:]])""",
             check("/r/1/v/1/picture/", 404)
             check("/memory/1/image/", 404)
             check("/memory/2/", 404)
+            assert b"TEST_WITHDRAWN_STORY" in check("/memory/4/", 200)
             memory = check("/memory/3/", 200)
             head = memory.split(b"</head>")[0]
             assert b'property="og:image" content="https://localhost/static/share.jpg"' in head

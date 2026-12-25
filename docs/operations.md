@@ -48,6 +48,21 @@ Run restore on an authenticated offline package using a new path outside the bac
 
 Keep the package read-only. Transfer the recovered database and media tree to empty, separately capped locations under the app account. Use the recovered `media/` as PHOTO_ROOT, preserving the relative paths under it. Leave PHOTO_BUCKET empty. Start privately with matching code, no outbound traffic, fresh application secret and invalidated sessions. Reconcile withdrawals and deletions since the snapshot. An older snapshot can still contain a subsequently deleted story or photo. Test both public and private access before routing visitors. To change providers, copy only photos/ into an empty private bucket with the same keys, JPEG type and private no-store metadata. Re-export with read access and compare media hashes before switching. Never overwrite a live tree. Hold the old source read-only until acceptance. Full exports are for small deployments or moves. For large collections use incremental encrypted object backups, frequent consistent DB snapshots and restore drills. An offline monthly export by itself is insufficient.
 
+### Newer database snapshot with older media
+
+If only publication settings, stories or other database records have changed, an independently protected database snapshot can preserve withdrawals without transferring the entire photo collection again. Keep the existing full backup procedure. Take a fresh full backup whenever new or changed image files would be needed. A database snapshot cannot replace missing photos.
+
+Use `DATABASE=/path/to/album.sqlite3 python ops/snapshot.py /protected/newer.sqlite3` on the trusted source. This file contains private family data. Protect it like the complete package, including encryption, independent access control and expiry. Record its SHA-256, source and capture time in the independent inventory when created. On a private recovery machine verify both artifacts belong to the same project, that the snapshot is newer than the media package and that it is the latest available. Set `SNAPSHOT_SHA256` from the trusted inventory. A digest calculated from the received file alone cannot establish provenance or freshness.
+
+Choose one command. Both accept a standalone database from the current schema on a protected offline volume. The encrypted archive command expects the separate snapshot to have already been decrypted and authenticated there.
+
+```sh
+python ops/portable.py restore /protected/package /protected/recovery --snapshot /protected/newer.sqlite3 "$SNAPSHOT_SHA256"
+python ops/offsite.py recover /vault/recovery.key /backups/unique.tar.age /protected/recovery --snapshot /protected/newer.sqlite3 "$SNAPSHOT_SHA256"
+```
+
+Only the selected snapshot supplies database rows and permissions. The older package supplies verified files for its matching claimed photo keys and upload digests. The command aborts on a mismatched digest, missing or divergent confirmation history, unverified legacy image or unavailable photo. Obtain a matching complete backup if these checks fail. Do not bypass a failed recovery by serving the older package. The confirmation check cannot detect every stale snapshot. Some changes, including making a story private, have no separate receipt. Reconcile changes since the snapshot and test anonymous and owner access before opening traffic.
+
 ### Reducing repeated object reads
 
 When a trusted, complete earlier export of **the same installation** is local to the backup operator, keep it read-only. With the same write freeze and isolation as a full export, run:
