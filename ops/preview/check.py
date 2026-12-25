@@ -35,6 +35,32 @@ def check_invitation(page):
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 
+def check_regions(page):
+    """One browser session, varying only the requested interface language."""
+    url = URL + "/regions/?country=CN"
+    for lang, province in (
+        ("zh-CN", "浙江省"),
+        ("en", "Zhejiang"),
+        ("es", "Zhejiang"),
+        ("it", "Zhejiang"),
+        ("fr", "Zhejiang"),
+        ("ja", "浙江省"),
+        ("pt", "Zhejiang"),
+        ("de", "Zhejiang"),
+        ("ko", "저장성"),
+    ):
+        response = page.request.get(url, headers={"Accept-Language": lang})
+        assert response.status == 200
+        labels = dict(response.json()["items"])
+        assert len(labels) == len(set(labels.values())) == 34
+        assert labels["CN-ZJ"] == province
+        if lang == "it":
+            assert labels["CN-SN"] == "Shaanxi" and labels["CN-SX"] == "Shanxi"
+            assert labels["CN-XJ"] == "Xinjiang" and labels["CN-XZ"] == "Xizang"
+        if lang == "ja":
+            assert labels["CN-SN"] == "陝西省" and labels["CN-SX"] == "山西省"
+
+
 def run():
     root = Path(__file__).resolve().parents[2]
     code = getpass("Preview invite: ")
@@ -109,6 +135,7 @@ def run():
                 assert page.goto(URL + "/signup/").status == 200
                 expect(page.locator("#id_family")).to_be_visible()
                 assert page.goto(URL + "/admin/").status == 404
+                check_regions(page)
                 check_invitation(page)
                 print(engine.name, "OK")
             finally:
