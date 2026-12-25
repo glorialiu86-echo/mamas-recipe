@@ -30,15 +30,24 @@ ACTIONS = {
 # Only unambiguous units. No presumed densities, cup sizes or per-piece weights.
 GROUPS = [
     {
-        "mg 毫克 ミリグラム": 1,
-        "g 克 gram grams グラム 그램": 1000,
-        "kg 千克 公斤 キログラム": 1000000,
+        "mg 毫克 ミリグラム 밀리그램 milligram milligrams miligramo miligramos "
+        "milligrammo milligrammi milligramme milligrammes miligrama miligramas milligramm": 1,
+        "g 克 グラム 그램 gram grams gramo gramos grammo grammi gramme grammes grama gramas gramm": 1000,
+        "kg 千克 公斤 キログラム 킬로그램 kilogram kilograms kilogramo kilogramos "
+        "chilogrammo chilogrammi kilogramme kilogrammes quilograma quilogramas kilogramm": 1000000,
     },
-    {"ml 毫升 ミリリットル": 1, "l 升 リットル": 1000},
+    {
+        "ml 毫升 ミリリットル 밀리리터 milliliter milliliters millilitre millilitres "
+        "mililitro mililitros millilitro millilitri": 1,
+        "l 升 リットル 리터 liter liters litre litres litro litros litri": 1000,
+    },
     {
         "份 serving servings portion portions ración raciones porzione porzioni porção porções portionen": 1
     },
-    {"人 人份 person people 人分 인분": 1},
+    {
+        "人 人份 人分 人前 인분 명 person people persons persona personas persone "
+        "personne personnes pessoa pessoas personen": 1
+    },
     {"个 個 piece pieces pc pcs": 1},
     {"枚": 1},
     {"只": 1},
