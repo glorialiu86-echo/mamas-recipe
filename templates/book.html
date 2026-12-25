@@ -25,7 +25,7 @@
 {% if user.is_authenticated and not owner and not blocked %}
 <div id="star-thanks" role="status" aria-atomic="true" translate="no"><i class="crew" aria-hidden="true"></i><div><strong></strong></div></div>
 {% endif %}
-{% else %}<strong>{% say "私藏 · 只有管理员可见" "Private · manager only" %}</strong>{% endif %}
+{% else %}<strong>{% say "私藏 · 只有管理员可见" "Private · manager only" %}</strong>{% if owner and current and not b.hidden and not gaps %} · <a href="#release">{% say "核对发布" "Review & publish" %} ↓</a>{% endif %}{% endif %}
 </div></section>
 {% if public %}{% include 'reader.html' %}{% endif %}
 {% if owner or memories %}
@@ -33,7 +33,7 @@
 {% if memories %}<h2>{% include "icon.html" with name="album" only %} {% say "相册" "In our family album" %}</h2>
 <div class="reel shared-reel">{% for item in memories %}<a class="{% if item.portrait_id %}photo{% else %}entry{% endif %}" href="{{ item.get_absolute_url }}">{% include 'keepsake.html' with compact_image=True %}</a>{% endfor %}</div>{% endif %}
 {% if owner %}<a class="permalink" href="{% url 'memories' b.pk %}">{% say "管理记忆" "Family memories · write or add photos" %} →</a>
-{% if has_private_cover %}<small>{% say "这张封面照仍是私藏。想展示它，请到相册里单独确认。" "Your cover is private. Preview and share it separately in the album." %}</small>{% endif %}{% endif %}
+{% if private_cover and public %}<small>{% say "这张封面照仍是私藏。想展示它，请到相册里单独确认。" "Your cover is private. Preview and share it separately in the album." %}</small>{% endif %}{% endif %}
 </section>{% endif %}
 <article aria-labelledby="dish" class="paper narrow directions">
 {% if public %}<span class="crew taste" aria-hidden="true"></span>{% endif %}
@@ -60,11 +60,18 @@
 {% if current and not public and not b.hidden and gaps %}
 <p class="notice">{% say "这页已私藏。公开前还需要问问家人" "Saved privately. Before publishing, ask about" %} · {{ gaps|join:" · " }}</p>
 <a class="btn" href="/r/{{ b.id }}/edit/">{% say "带着新回答补充这一页" "Update the whole document" %}</a>
-{% elif current and not public and not b.hidden %}<form method="post" action="{{ p.get_absolute_url }}action/" class="paper">{% csrf_token %}
+{% elif current and not public and not b.hidden %}<form id="release" method="post" action="{{ p.get_absolute_url }}action/" class="paper">{% csrf_token %}
 <h2>{% say "一起核对，再翻开这一页" "Read it back together" %}</h2>
 <label><input type="checkbox" required name="consent">{% say "家人确认了内容、署名与地域，同意公开此版，并按以下许可分享文字。" "Our cooks reviewed text, credit and location and approve sharing this version under these terms." %}</label> <a href="/about/#terms">Family Share / 1</a>
 {% if not d.pride %}{% include "pride_input.html" with publishing=True only %}{% endif %}
-<p>{% say "只发布配方和亲笔宣言。每张照片和每段记忆由你在相册里单独决定。" "This publishes the recipe and your own words of pride. Choose visibility for each photo and memory in the album." %}</p>
+{% if cover_token %}
+<div class="cover-release">
+<a href="{{ private_cover.get_absolute_url }}image/" target="_blank" rel="noopener"><img src="{{ private_cover.get_absolute_url }}image/?thumb=1" loading="lazy" alt="{% say '查看完整照片' 'View full photo' %}"></a>
+<label><input type="checkbox" name="cover_release" aria-describedby="cover-terms" autocomplete="off" value="{{ cover_token }}"> <strong>{% say "同时公开这张封面照" "Share this cover photo too" %}</strong></label>
+<small>{% say "不选即私藏。公开后各版本可见，需在相册单独撤回。" "Private unless checked. Visible across versions once shared. Withdraw in the album." %}</small>
+<div id="cover-terms">{% include "portrait_terms.html" %}</div>
+</div>
+{% elif p.photo %}<p>{% say "封面照已公开，可在相册单独撤回。" "This photo is already public. Withdraw it separately in the album." %}</p>{% endif %}
 <p><button name="action" value="publish">{% say "公开给其他家庭" "Publish for other families" %}</button></p></form>{% endif %}
 {% if b.public %}<form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}
 <button class="plain" name="action" value="withdraw">{% say "撤回所有配方版本（不改变单独公开的记忆）" "Withdraw recipes only · shared memories stay visible" %}</button>

@@ -10,7 +10,7 @@
 <textarea dir="auto" name="text" maxlength="4000" rows="4" placeholder="{% say '哪怕只记得饭桌上的一句话……' 'Even one thing someone said at dinner…' %}">{{ request.POST.text }}</textarea></label>
 <label>{% say "选照片 · 一次最多 10 张，合计 10 MB" "Choose up to 10 photos, 10 MB total" %}<input type="file" name="photos" multiple accept="image/jpeg,image/png,image/webp"></label>
 <div class="reel picks"></div>
-<p><label><input type="checkbox" name="permission"> {% say "如有照片，我已获得保存许可。" "I have permission to save any photos." %}</label></p>
+<p data-photo-choice><label><input type="checkbox" name="permission"> {% say "如有照片，我已获得保存许可。" "I have permission to save any photos." %}</label></p>
 <button>{% say "放进私人相册" "Save privately" %}</button>
 </form>
 </details>

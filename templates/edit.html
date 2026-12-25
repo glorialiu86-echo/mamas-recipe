@@ -10,6 +10,6 @@
 {% if field.name == 'ingredients' %}<h2>02　{% say "灶台边的原话" "In their words" %}</h2><p>{% say "可以先留空，没把握的写「未知」。不必把一把、一撮换算成克。" "Leave gaps or write unknown. No need to convert handfuls into grams." %}</p>{% endif %}
 {% if field.name == 'image' %}<h2>03　{% say "端上桌的瞬间" "At the table" %}</h2>{% endif %}
 {% if field.name == 'pride' %}{% include "pride_input.html" with field=field only %}
-{% elif field.is_hidden %}{{ field }}{{ field.errors }}{% else %}<p>{{ field.errors }}{% if field.field.widget.input_type == 'checkbox' %}{{ field }} {{ field.label_tag }}{% else %}{{ field.label_tag }}{{ field }}{% endif %}</p>{% endif %}
+{% elif field.is_hidden %}{{ field }}{{ field.errors }}{% else %}<p{% if field.name == "permission" or field.name == "warm" and not prev.photo %} data-photo-choice{% endif %}>{{ field.errors }}{% if field.field.widget.input_type == 'checkbox' %}{{ field }} {{ field.label_tag }}{% else %}{{ field.label_tag }}{{ field }}{% endif %}</p>{% endif %}
 {% endfor %}<button>{% say "保存私稿，给家人看 →" "Save privately and review →" %}</button>
 </form></article>{% endblock %}

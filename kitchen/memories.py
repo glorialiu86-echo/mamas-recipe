@@ -14,7 +14,7 @@ from jsonschema import ValidationError as InvalidDocument
 
 from . import community, intake, media, protocol
 from .forms import photo
-from .models import Book, Confirmation, Memory
+from .models import TERMS_VERSION, Book, Confirmation, Memory
 from .templatetags.words import say as t
 
 
@@ -144,6 +144,44 @@ def album(r, pk):
     )
 
 
+def preview_identity(request, item, page=None):
+    # Album and recipe checkboxes are distinct decisions about one exact preview.
+    return [
+        request.user.pk,
+        item.pk,
+        item.revision,
+        item.portrait_id,
+        page.pk if page else None,
+        TERMS_VERSION,
+    ]
+
+
+def preview_token(request, item, page=None):
+    return signing.dumps(preview_identity(request, item, page), salt="memory-release")
+
+
+def matches(request, token, item, page=None):
+    try:
+        check = signing.loads(token, salt="memory-release", max_age=1800)
+        return check == preview_identity(request, item, page)
+    except signing.BadSignature:
+        return False
+
+
+def release(request, item):
+    Confirmation.record(
+        item.book.family,
+        "photo-public" if item.portrait_id else "story",
+        item.portrait if item.portrait_id else item,
+    )
+    if not item.public and community.gate(request, item):
+        return False
+    item.public = True
+    item.revision += 1
+    item.save(update_fields=["revision", "public"])
+    return True
+
+
 @login_required
 @require_POST
 @transaction.atomic
@@ -151,25 +189,15 @@ def change(r, pk):
     item = get(Memory.objects.select_for_update(), pk=pk, book__family__manager=r.user)
     action = r.POST.get("action")
     if action == "preview" and not item.book.hidden:
-        token = signing.dumps([item.pk, item.revision, r.user.pk], salt="memory-release")
+        token = preview_token(r, item)
         return render(r, "memory.html", dict(item=item, token=token))
     if action == "publish" and not item.book.hidden and r.POST.get("consent"):
-        try:
-            check = signing.loads(r.POST.get("token", ""), salt="memory-release", max_age=1800)
-        except signing.BadSignature:
-            check = None
-        if check != [item.pk, item.revision, r.user.pk]:
+        if not matches(r, r.POST.get("token", ""), item):
             return HttpResponse(t("请重新预览这一页。", "Preview this memory again."), status=409)
         if community.limited(f"contribute:{item.book.family_id}", 30, 600):
             return HttpResponse(status=429)
-        Confirmation.record(
-            item.book.family,
-            "photo-public" if item.portrait_id else "story",
-            item.portrait if item.portrait_id else item,
-        )
-        if not item.public and community.gate(r, item):
-            return redirect("memories", pk=item.book_id)
-        item.public = True
+        release(r, item)
+        return redirect("memories", pk=item.book_id)
     elif action == "hide":
         if item.portrait_id:
             Confirmation.record(item.book.family, "photo-withdrawn", item.portrait)

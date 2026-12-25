@@ -48,8 +48,8 @@
     <label><input type="radio" name="cover" value="plain">{% say "原照" "Original photo" %}</label>
   </div>
 </div>
-<p>{{ form.permission.errors }}{{ form.permission }} {{ form.permission.label_tag }}</p>
-<p>{{ form.warm }} {{ form.warm.label_tag }}</p>{% if prev.photo %}<p>{{ form.remove }} {{ form.remove.label_tag }}</p>{% endif %}
+<p data-photo-choice>{{ form.permission.errors }}{{ form.permission }} {{ form.permission.label_tag }}</p>
+<p{% if not prev.photo %} data-photo-choice{% endif %}>{{ form.warm }} {{ form.warm.label_tag }}</p>{% if prev.photo %}<p>{{ form.remove }} {{ form.remove.label_tag }}</p>{% endif %}
 <button>{% say "先私藏，再给家人确认 →" "Save privately and review →" %}</button>
 </form>
 <form id="resume-login" class="paper" method="post" action="/record/resume/" hidden>

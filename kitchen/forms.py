@@ -144,8 +144,8 @@ class PhotoForm(forms.Form):
             "照片 · 可选，只保留压缩版", "Photo · optional, compressed copies only"
         )
         self.fields["permission"].label = t(
-            "我有权上传，照片里的人已同意所选分享范围",
-            "I have permission from the photographer and everyone pictured for this use",
+            "摄影者和出镜人已同意我私藏这张照片",
+            "I have permission from the photographer and everyone pictured to save this photo privately",
         )
 
     def clean_image(self):
