@@ -21,7 +21,7 @@ class HouseholdMeasures(TestCase):
                 basis="measured",
             ),
             dict(name="水", amount="", unit="", original="水没过第一节指关节"),
-            dict(name="油", amount="", unit="", original="刚好盖住锅底"),
+            dict(name="油", amount="", unit="", original="油倒进去，刚好盖住锅底"),
             dict(name="肉", amount="", unit="", original="爸爸的手掌那么大一块肉"),
             dict(name="测试项", amount="10", unit="g", original="测试原话", basis="estimated"),
         ]
@@ -50,6 +50,7 @@ class HouseholdMeasures(TestCase):
         page = self.anon.get(self.url, HTTP_ACCEPT_LANGUAGE="zh-CN")
         self.assertContains(page, "AI 估算")
         self.assertContains(page, "水没过第一节指关节")
+        self.assertContains(page, ">油倒进去，刚好盖住锅底</span>")
         self.assertEqual(page.context["structured"]["recipeIngredient"][-1]["value"], "≈ 10")
         self.assertNotIn("value", page.context["structured"]["recipeIngredient"][1])
         self.assertIn(self.rows[0]["original"], page.context["teaching_prompt"])

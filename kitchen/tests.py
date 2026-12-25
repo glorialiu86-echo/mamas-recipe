@@ -787,6 +787,9 @@ class Journey(TestCase):
                 self.assertNotIn("recipe.memories", interview)
                 self.assertIn("pride" if locale == "en" else "骄傲宣言", interview)
                 self.assertIn("pride", export)
+                self.assertIn(
+                    "中间不用逗号" if locale == "zh-CN" else "without an internal comma", export
+                )
                 for prompt in (interview, export):
                     self.assertIn("玩笑" if locale == "zh-CN" else "jokes", prompt)
                     self.assertIn("不固定" if locale == "zh-CN" else "variable", prompt)

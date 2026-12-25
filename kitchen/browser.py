@@ -294,7 +294,7 @@ class ChatImport(StaticLiveServerTestCase):
                     original="约等于我妈妈捏的一撮",
                     basis="measured",
                 ),
-                dict(name="米饭", amount="", unit="", original="奶奶平时吃饭的碗，满满一碗"),
+                dict(name="米饭", amount="", unit="", original="用奶奶的饭碗盛满一碗"),
                 dict(name="肉", amount="", unit="", original="爸爸的手掌那么大一块肉"),
                 dict(name="油", amount="", unit="", original="刚好盖住锅底"),
                 dict(name="水", amount="", unit="", original="没过第一节指关节"),
@@ -326,7 +326,7 @@ class ChatImport(StaticLiveServerTestCase):
             cells = a.locator(".ingredient strong")
             expect(cells.first.locator("small")).to_have_text(rows[0]["original"])
             expect(cells.first.locator("small")).to_have_css("font-size", "11px")
-            expect(cells.nth(1)).to_have_text("奶奶平时吃饭的碗满满一碗")
+            expect(cells.nth(1)).to_have_text(rows[1]["original"])
             expect(cells.nth(1).locator("small")).to_have_count(0)
             expect(cells.last).to_contain_text("约 10 g")
             expect(cells.last).to_contain_text("AI 估算")

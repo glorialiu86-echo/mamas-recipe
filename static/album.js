@@ -227,7 +227,7 @@ function prepareReader(letter=null) {
     ...document.querySelectorAll("#story .dish-title"),
     ...document.querySelectorAll("#story .pride,#recipe .ingredient>span,#recipe [data-original],#steps li,#recipe p:not([translate=no])")
   ];
-  const rows = nodes.map(el => el.dataset.original || (el.querySelector(".source") || el).textContent);
+  const rows = nodes.map(el => (el.querySelector(".source") || el).textContent);
   const ref = Array.from(crypto.getRandomValues(new Uint32Array(2))).join("-");
   const subject = letter ? "public cooking letter" : "public family recipe from "+sourceLanguage;
   control("reader-prompt").value =
@@ -240,9 +240,7 @@ function prepareReader(letter=null) {
         lines.some((text,i) => typeof text !== "string" || !text.trim() ||
         text.length > 40000 || !sameNumbers(rows[i],text))) throw Error();
     nodes.forEach((el,i) => {
-      const compact = value => el.hasAttribute("data-original")
-        ? value.replace(/([一-鿿])[,，][ \t]*(?=[一-鿿])/g,"$1") : value;
-      el.replaceChildren(pairedText(compact(lines[i]),targetLanguage,compact(rows[i]),info.source || sourceLanguage || "und"));
+      el.replaceChildren(pairedText(lines[i],targetLanguage,rows[i],info.source || sourceLanguage || "und"));
     });
     activate(message);
   }
