@@ -1,148 +1,277 @@
 import io
 import random
-from PIL import Image, ImageOps, UnidentifiedImageError
+
 from django import forms
-from django.core.exceptions import ValidationError
 from django.contrib.auth.forms import UserCreationForm
+from django.core.exceptions import ValidationError
 from django_countries import countries
+from PIL import Image, ImageOps, UnidentifiedImageError
+
 from .templatetags.words import say as t
+
 
 class Signup(UserCreationForm):
     family = forms.CharField(max_length=60)
     authority = forms.BooleanField()
 
-    def __init__(self,*args,**kwargs):
-        super().__init__(*args,**kwargs)
-        self.fields['username'].label = t('管理员登录名（不公开）','Private login name')
-        self.fields['family'].label = t('家庭相册名（公开署名）','Family album name (public credit)')
-        self.fields['authority'].label = t('家人同意我代为记录并管理相册','My family authorized me to manage this album')
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["username"].label = t("管理员登录名（不公开）", "Private login name")
+        self.fields["family"].label = t(
+            "家庭相册名（公开署名）", "Family album name (public credit)"
+        )
+        self.fields["authority"].label = t(
+            "家人同意我代为记录并管理相册", "My family authorized me to manage this album"
+        )
+
 
 def places():
-    return [('', '—'), *countries]
+    return [("", "—"), *countries]
+
 
 def photo(file):
     if file.size > 10_000_000:
-        raise ValidationError(t('请选 10 MB 以内的照片','Choose a photo under 10 MB'))
+        raise ValidationError(t("请选 10 MB 以内的照片", "Choose a photo under 10 MB"))
     try:
-        with Image.open(file, formats=['JPEG','PNG','WEBP']) as src:
+        with Image.open(file, formats=["JPEG", "PNG", "WEBP"]) as src:
             if src.width * src.height > 24000000:
                 raise ValueError
-            img = ImageOps.exif_transpose(src).convert('RGB')
-            img.thumbnail((1440,1440))
+            img = ImageOps.exif_transpose(src).convert("RGB")
+            img.thumbnail((1440, 1440))
             result = io.BytesIO()
-            img.save(result, 'JPEG', quality=88)
+            img.save(result, "JPEG", quality=88)
             file.seek(0)
             return result.getvalue(), file.read()
-    except (OSError,ValueError,UnidentifiedImageError,Image.DecompressionBombError):
-        raise ValidationError(t('请选择有效的 JPG、PNG 或 WebP（最多 2400 万像素）','Use JPEG, PNG or WebP up to 24 MP'))
+    except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
+        raise ValidationError(
+            t(
+                "请选择有效的 JPG、PNG 或 WebP（最多 2400 万像素）",
+                "Use JPEG, PNG or WebP up to 24 MP",
+            )
+        )
+
 
 def warm_print(data):
-    img = Image.open(io.BytesIO(data)).convert('RGB')
-    channels = [c.point(lambda v,bias=bias: v*.93 + bias) for c,bias in zip(img.split(),(13,9,5))]
-    grain = Image.frombytes('L',img.size,random.Random(0).randbytes(img.width*img.height))
+    img = Image.open(io.BytesIO(data)).convert("RGB")
+    channels = [
+        c.point(lambda v, bias=bias: v * 0.93 + bias) for c, bias in zip(img.split(), (13, 9, 5))
+    ]
+    grain = Image.frombytes("L", img.size, random.Random(0).randbytes(img.width * img.height))
     out = io.BytesIO()
-    Image.blend(Image.merge('RGB',channels),grain.convert('RGB'),.026).save(out,'JPEG',quality=89)
+    Image.blend(Image.merge("RGB", channels), grain.convert("RGB"), 0.026).save(
+        out, "JPEG", quality=89
+    )
     return out.getvalue()
 
+
 class PhotoForm(forms.Form):
-    image = forms.FileField(required=False,widget=forms.FileInput(attrs={'accept':'image/jpeg,image/png,image/webp'}))
+    image = forms.FileField(
+        required=False, widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png,image/webp"})
+    )
     permission = forms.BooleanField(required=False)
-    def __init__(self,*args,**kwargs):
-        super().__init__(*args,**kwargs)
-        self.fields['image'].label = t('照片 · 可选','Photo · optional')
-        self.fields['permission'].label = t('我有权上传，照片里的人已同意所选分享范围','I have permission from the photographer and everyone pictured for this use')
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["image"].label = t("照片 · 可选", "Photo · optional")
+        self.fields["permission"].label = t(
+            "我有权上传，照片里的人已同意所选分享范围",
+            "I have permission from the photographer and everyone pictured for this use",
+        )
+
     def clean_image(self):
-        file = self.cleaned_data.get('image')
+        file = self.cleaned_data.get("image")
         return photo(file) if file else None
+
     def clean(self):
         data = super().clean()
-        if data.get('image') and not data.get('permission'):
-            self.add_error('permission',t('请先征得同意','Please obtain permission first'))
+        if data.get("image") and not data.get("permission"):
+            self.add_error("permission", t("请先征得同意", "Please obtain permission first"))
         return data
 
+
 fields = {
-'title': ('这道菜在家里叫什么？','What do you call this dish at home?',120),
-'cook': ('谁教你的？用家人认可的署名','Who taught you? Use their preferred credit',80),
-'pride': ('这道菜最让我骄傲的地方 · 必填，亲手写一句','What makes me proud of this dish · required, in your own words',180),
-'story': ('什么时候最想念这道菜？','When do you miss it most?',2000),
-'language': ('原话的语言代码，如 zh、en、fr','Original language code, e.g. zh, en, fr',35),
-'country': ('手艺来自哪个国家或地区？','Country or territory of origin',2),
-'region': ('省 / 州 / 一级行政区','Province, state or first-level region',80),
-'city': ('城市 · 可选','City · optional',60),
-'ingredients': ('每行一种食材 · 名称 | 用量 | 单位，没量过就写「未知」','One per line · ingredient | amount | unit. Write unknown if unmeasured',5000),
-'steps': ('每行一步，按顺序记下手上的动作','Actions in order, one step per line',10000),
-'cues': ('看到、闻到或摸到什么，就可以做下一步？','What do they see, smell or feel before moving on?',3000),
-'conditions': ('锅具、火候、时间和温度，哪些实测过？','Equipment, heat, time and temperature. What was measured?',2000),
-'yield_text': ('做出来有多少？','How much did it make?',200),
-'substitutes': ('家里换过哪些材料？','Substitutions tried at home',1000),
-'storage': ('家人怎么保存？','How does the family store it?',1000),
-'unknown': ('还有哪些疑问？下次见面再问','Questions for the next visit',2000),
+    "title": ("这道菜在家里叫什么？", "What do you call this dish at home?", 120),
+    "cook": ("谁教你的？用家人认可的署名", "Who taught you? Use their preferred credit", 80),
+    "pride": (
+        "这道菜最让我骄傲的地方 · 必填，亲手写一句",
+        "What makes me proud of this dish · required, in your own words",
+        180,
+    ),
+    "story": ("什么时候最想念这道菜？", "When do you miss it most?", 2000),
+    "language": ("原话的语言代码，如 zh、en、fr", "Original language code, e.g. zh, en, fr", 35),
+    "country": ("手艺来自哪个国家或地区？", "Country or territory of origin", 2),
+    "region": ("省 / 州 / 一级行政区", "Province, state or first-level region", 80),
+    "city": ("城市 · 可选", "City · optional", 60),
+    "ingredients": (
+        "每行一种食材 · 名称 | 用量 | 单位，没量过就写「未知」",
+        "One per line · ingredient | amount | unit. Write unknown if unmeasured",
+        5000,
+    ),
+    "steps": ("每行一步，按顺序记下手上的动作", "Actions in order, one step per line", 10000),
+    "cues": (
+        "看到、闻到或摸到什么，就可以做下一步？",
+        "What do they see, smell or feel before moving on?",
+        3000,
+    ),
+    "conditions": (
+        "锅具、火候、时间和温度，哪些实测过？",
+        "Equipment, heat, time and temperature. What was measured?",
+        2000,
+    ),
+    "yield_text": ("做出来有多少？", "How much did it make?", 200),
+    "substitutes": ("家里换过哪些材料？", "Substitutions tried at home", 1000),
+    "storage": ("家人怎么保存？", "How does the family store it?", 1000),
+    "unknown": ("还有哪些疑问？下次见面再问", "Questions for the next visit", 2000),
 }
+
+
 class Recipe(PhotoForm):
     no_region = forms.BooleanField(required=False)
-    warm = forms.BooleanField(required=False,initial=True)
+    warm = forms.BooleanField(required=False, initial=True)
     remove = forms.BooleanField(required=False)
-    base = forms.IntegerField(widget=forms.HiddenInput,initial=0)
+    base = forms.IntegerField(widget=forms.HiddenInput, initial=0)
 
-    def __init__(self,*args,**kwargs):
-        super().__init__(*args,**kwargs)
-        for k,(zh,en,n) in fields.items():
-            self.fields[k] = forms.CharField(label=t(zh,en),max_length=n,required=k in ("title","cook","pride","language","country"),
-                widget=forms.Textarea(attrs={'rows':4 if k in ('steps','ingredients') else 2}) if n>200 else forms.TextInput)
-        self.fields['country'] = forms.ChoiceField(label=self.fields['country'].label,choices=places)
-        self.fields['language'] = forms.RegexField(label=self.fields['language'].label,regex=r'^[a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*$',max_length=35)
-        self.fields['no_region'].label = t('当地无适用一级行政区','No applicable first-level region')
-        self.fields['warm'].label = t('使用暖色相纸，保留原图','Warm print, keep original')
-        self.fields['remove'].label = t('此版不沿用旧照片','Leave out previous photo')
-        self.order_fields([*list(fields)[:7],'no_region',*list(fields)[7:],'image','permission','warm','remove','base'])
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for k, (zh, en, n) in fields.items():
+            self.fields[k] = forms.CharField(
+                label=t(zh, en),
+                max_length=n,
+                required=k in ("title", "cook", "pride", "language", "country"),
+                widget=forms.Textarea(attrs={"rows": 4 if k in ("steps", "ingredients") else 2})
+                if n > 200
+                else forms.TextInput,
+            )
+        self.fields["country"] = forms.ChoiceField(
+            label=self.fields["country"].label, choices=places
+        )
+        self.fields["language"] = forms.RegexField(
+            label=self.fields["language"].label,
+            regex=r"^[a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*$",
+            max_length=35,
+        )
+        self.fields["no_region"].label = t(
+            "当地无适用一级行政区", "No applicable first-level region"
+        )
+        self.fields["warm"].label = t("使用暖色相纸，保留原图", "Warm print, keep original")
+        self.fields["remove"].label = t("此版不沿用旧照片", "Leave out previous photo")
+        self.order_fields(
+            [
+                *list(fields)[:7],
+                "no_region",
+                *list(fields)[7:],
+                "image",
+                "permission",
+                "warm",
+                "remove",
+                "base",
+            ]
+        )
 
     def clean(self):
         data = super().clean()
-        if bool(data.get('region')) == bool(data.get('no_region')):
-            self.add_error('region',t('填写一级行政区，或勾选不适用，二选一','Enter a region or mark it inapplicable, choose one'))
+        if bool(data.get("region")) == bool(data.get("no_region")):
+            self.add_error(
+                "region",
+                t(
+                    "填写一级行政区，或勾选不适用，二选一",
+                    "Enter a region or mark it inapplicable, choose one",
+                ),
+            )
         return data
 
     def clean_ingredients(self):
-        lines = self.cleaned_data['ingredients'].splitlines()
-        if len(lines)>200 or any(not line.split('|')[0].strip() or len(line.split('|'))>3 or
-            any(len(part)>500 for part in line.split('|')) for line in lines if line.strip()):
-            raise ValidationError(t('请检查食材名，每行最多三列，最多 200 行，每列最多 500 字','Include a name. Max 200 lines of 3 fields, 500 characters each.'))
-        return self.cleaned_data['ingredients']
+        lines = self.cleaned_data["ingredients"].splitlines()
+        if len(lines) > 200 or any(
+            not line.split("|")[0].strip()
+            or len(line.split("|")) > 3
+            or any(len(part) > 500 for part in line.split("|"))
+            for line in lines
+            if line.strip()
+        ):
+            raise ValidationError(
+                t(
+                    "请检查食材名，每行最多三列，最多 200 行，每列最多 500 字",
+                    "Include a name. Max 200 lines of 3 fields, 500 characters each.",
+                )
+            )
+        return self.cleaned_data["ingredients"]
 
     def clean_steps(self):
-        if len(self.cleaned_data['steps'].splitlines())>200:
-            raise ValidationError(t('最多 200 步','Up to 200 steps'))
-        return self.cleaned_data['steps']
+        if len(self.cleaned_data["steps"].splitlines()) > 200:
+            raise ValidationError(t("最多 200 步", "Up to 200 steps"))
+        return self.cleaned_data["steps"]
 
     def document(self):
-        d = {k:self.cleaned_data[k] for k in [*fields,'no_region']}
-        d['ingredients'] = [dict(zip(('name','amount','unit'),(parts+['',''])[:3]))
-            for line in d['ingredients'].splitlines() if (parts:=[v.strip() for v in line.split('|',2)])[0]]
-        d['steps'] = [s.strip() for s in d['steps'].splitlines() if s.strip()]
+        d = {k: self.cleaned_data[k] for k in [*fields, "no_region"]}
+        d["ingredients"] = [
+            dict(zip(("name", "amount", "unit"), (parts + ["", ""])[:3]))
+            for line in d["ingredients"].splitlines()
+            if (parts := [v.strip() for v in line.split("|", 2)])[0]
+        ]
+        d["steps"] = [s.strip() for s in d["steps"].splitlines() if s.strip()]
         return d
 
+
 def initial(doc):
-    return {**doc,'ingredients':'\n'.join(' | '.join(i[k] for k in ('name','amount','unit')) for i in doc['ingredients']),
-        'steps':'\n'.join(doc['steps'])}
+    return {
+        **doc,
+        "ingredients": "\n".join(
+            " | ".join(i[k] for k in ("name", "amount", "unit")) for i in doc["ingredients"]
+        ),
+        "steps": "\n".join(doc["steps"]),
+    }
+
 
 class Reply(PhotoForm):
     kind = forms.ChoiceField()
-    changes = forms.CharField(required=False,max_length=2000,widget=forms.Textarea(attrs={'rows':2}))
-    result = forms.CharField(max_length=3000,widget=forms.Textarea(attrs={'rows':3}))
-    country = forms.ChoiceField(choices=places,required=False)
-    region = forms.CharField(max_length=80,required=False)
-    city = forms.CharField(max_length=60,required=False)
+    changes = forms.CharField(
+        required=False, max_length=2000, widget=forms.Textarea(attrs={"rows": 2})
+    )
+    result = forms.CharField(max_length=3000, widget=forms.Textarea(attrs={"rows": 3}))
+    country = forms.ChoiceField(choices=places, required=False)
+    region = forms.CharField(max_length=80, required=False)
+    city = forms.CharField(max_length=60, required=False)
     consent = forms.BooleanField()
 
-    def __init__(self,*args,**kwargs):
-        super().__init__(*args,**kwargs)
-        self.fields['kind'].choices = [('success',t('我做出来了','I made it')),('attempt',t('尝试记录','Attempt')),('issue',t('提问或纠错','Clarification')),('safety',t('食品安全提醒','Safety concern'))]
-        for k,zh,en in [('kind','来信类型','Letter type'),('changes','做法差异','What changed'),('result','实际结果、心得或问题','Result, reflections or question'),('country','复现地 · 自愿公开','Where you tried it · optional'),('region','省 / 州 · 可选','Region · optional'),('city','城市 · 可选','City · optional'),('consent','同意以家庭署名公开这封来信及填写的地域，不含详细地址','Publish this letter and any supplied location under our family name. No addresses')]:
-            self.fields[k].label = t(zh,en)
-        self.order_fields(['kind','changes','result','country','region','city','image','permission','consent'])
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["kind"].choices = [
+            ("success", t("我做出来了", "I made it")),
+            ("attempt", t("尝试记录", "Attempt")),
+            ("issue", t("提问或纠错", "Clarification")),
+            ("safety", t("食品安全提醒", "Safety concern")),
+        ]
+        for k, zh, en in [
+            ("kind", "来信类型", "Letter type"),
+            ("changes", "做法差异", "What changed"),
+            ("result", "实际结果、心得或问题", "Result, reflections or question"),
+            ("country", "复现地 · 自愿公开", "Where you tried it · optional"),
+            ("region", "省 / 州 · 可选", "Region · optional"),
+            ("city", "城市 · 可选", "City · optional"),
+            (
+                "consent",
+                "同意以家庭署名公开这封来信及填写的地域，不含详细地址",
+                "Publish this letter and any supplied location under our family name. No addresses",
+            ),
+        ]:
+            self.fields[k].label = t(zh, en)
+        self.order_fields(
+            [
+                "kind",
+                "changes",
+                "result",
+                "country",
+                "region",
+                "city",
+                "image",
+                "permission",
+                "consent",
+            ]
+        )
 
     def clean(self):
         d = super().clean()
-        if (d.get('region') or d.get('city')) and not d.get('country'):
-            self.add_error('country',t('请选择国家或地区','Choose a country or territory'))
+        if (d.get("region") or d.get("city")) and not d.get("country"):
+            self.add_error("country", t("请选择国家或地区", "Choose a country or territory"))
         return d

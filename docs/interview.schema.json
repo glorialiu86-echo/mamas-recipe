@@ -1,0 +1,303 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "format": {
+      "const": "mama/1"
+    },
+    "recipe": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 0
+        },
+        "cook": {
+          "type": "string",
+          "maxLength": 80,
+          "minLength": 0
+        },
+        "pride": {
+          "type": "string",
+          "maxLength": 180,
+          "minLength": 1,
+          "pattern": "\\S"
+        },
+        "story": {
+          "type": "string",
+          "maxLength": 2000,
+          "minLength": 0
+        },
+        "language": {
+          "type": "string",
+          "maxLength": 35,
+          "minLength": 0
+        },
+        "country": {
+          "type": "string",
+          "maxLength": 2,
+          "minLength": 0
+        },
+        "region": {
+          "type": "string",
+          "maxLength": 80,
+          "minLength": 0
+        },
+        "city": {
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 0
+        },
+        "ingredients": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              "amount": {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 0
+              },
+              "unit": {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 0
+              }
+            },
+            "required": [
+              "name",
+              "amount",
+              "unit"
+            ]
+          }
+        },
+        "steps": {
+          "type": "array",
+          "maxItems": 200,
+          "items": {
+            "type": "string",
+            "maxLength": 10000,
+            "minLength": 1
+          }
+        },
+        "cues": {
+          "type": "string",
+          "maxLength": 3000,
+          "minLength": 0
+        },
+        "conditions": {
+          "type": "string",
+          "maxLength": 2000,
+          "minLength": 0
+        },
+        "yield_text": {
+          "type": "string",
+          "maxLength": 200,
+          "minLength": 0
+        },
+        "substitutes": {
+          "type": "string",
+          "maxLength": 1000,
+          "minLength": 0
+        },
+        "storage": {
+          "type": "string",
+          "maxLength": 1000,
+          "minLength": 0
+        },
+        "unknown": {
+          "type": "string",
+          "maxLength": 2000,
+          "minLength": 0
+        },
+        "no_region": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "title",
+        "cook",
+        "story",
+        "language",
+        "country",
+        "region",
+        "city",
+        "ingredients",
+        "steps",
+        "cues",
+        "conditions",
+        "yield_text",
+        "substitutes",
+        "storage",
+        "unknown",
+        "no_region"
+      ]
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "license": {
+      "enum": [
+        "private",
+        "family-share/1"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "family": {
+          "type": "string",
+          "maxLength": 60,
+          "minLength": 0
+        },
+        "cook": {
+          "type": "string",
+          "maxLength": 80,
+          "minLength": 0
+        },
+        "version": {
+          "type": "integer"
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 500,
+          "minLength": 0
+        }
+      },
+      "required": [
+        "family",
+        "cook",
+        "version",
+        "url"
+      ]
+    },
+    "credits": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "family": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 0
+          },
+          "cook": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 0
+          },
+          "version": {
+            "type": "integer"
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "family",
+          "cook",
+          "version",
+          "url"
+        ]
+      }
+    },
+    "translations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "type": "string",
+            "maxLength": 35,
+            "minLength": 0
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 40000,
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "language",
+          "lines"
+        ]
+      }
+    },
+    "responses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "family": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 0
+          },
+          "kind": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 0
+          },
+          "changes": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 0
+          },
+          "result": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 0
+          },
+          "country": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 0
+          },
+          "region": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 0
+          },
+          "city": {
+            "type": "string",
+            "maxLength": 3000,
+            "minLength": 0
+          }
+        },
+        "required": [
+          "family",
+          "kind",
+          "changes",
+          "result",
+          "country",
+          "region",
+          "city"
+        ]
+      }
+    }
+  },
+  "required": [
+    "format",
+    "recipe"
+  ]
+}

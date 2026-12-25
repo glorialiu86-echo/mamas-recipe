@@ -1,33 +1,35 @@
 from django.contrib import admin
 from django.contrib.auth import views as auth
+from django.http import JsonResponse
 from django.urls import path
 from django.views.generic import TemplateView
 from django.views.i18n import set_language
-from django.http import JsonResponse
+
 from kitchen import views as k
 
-item='r/<int:pk>/v/<int:v>/'
+item = "r/<int:pk>/v/<int:v>/"
 urlpatterns = [
-    path('admin/',admin.site.urls),
-    path('',k.shelf,name='home'),
-    path('language/',set_language),
-    path('signup/',k.signup),
-    path('login/',auth.LoginView.as_view(template_name='form.html')),
-    path('logout/',auth.LogoutView.as_view()),
-    path('mine/',k.mine,name='mine'),
-    path('family/<int:pk>/',k.shelf,name='family'),
-    path('record/',k.edit),
-    path('fork/<int:fork>/',k.edit),
-    path('r/<int:pk>/',k.detail,name='book'),
-    path('r/<int:pk>/edit/',k.edit),
-    path('r/<int:pk>/merge/<int:proposal>/',k.edit),
-    path('r/<int:pk>/report/',k.report),
-    path(item,k.detail,name='page'),
-    path(item+'action/',k.action),
-    path(item+'picture/',k.picture),
-    path(item+'original/',k.picture,{'original':True}),
-    path(item+'picture/<int:n>/',k.picture),
-    path(item+'export/',k.export),
-    path('schema.json',lambda r:JsonResponse(k.protocol.schema)),
-    path('about/',TemplateView.as_view(template_name='about.html')),
+    path("admin/", admin.site.urls),
+    path("", k.shelf, name="home"),
+    path("language/", set_language),
+    path("signup/", k.signup),
+    path("login/", auth.LoginView.as_view(template_name="form.html")),
+    path("logout/", auth.LogoutView.as_view()),
+    path("mine/", k.mine, name="mine"),
+    path("family/<int:pk>/", k.shelf, name="family"),
+    path("record/", k.edit),
+    path("fork/<int:fork>/", k.edit),
+    path("r/<int:pk>/", k.detail, name="book"),
+    path("r/<int:pk>/edit/", k.edit),
+    path("r/<int:pk>/merge/<int:proposal>/", k.edit),
+    path("r/<int:pk>/report/", k.report),
+    path(item, k.detail, name="page"),
+    path(item + "languages/", k.languages),
+    path(item + "action/", k.action),
+    path(item + "picture/", k.picture),
+    path(item + "original/", k.picture, {"original": True}),
+    path(item + "picture/<int:n>/", k.picture),
+    path(item + "export/", k.export),
+    path("schema.json", lambda r: JsonResponse(k.protocol.schema)),
+    path("about/", TemplateView.as_view(template_name="about.html")),
 ]

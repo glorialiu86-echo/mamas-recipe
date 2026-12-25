@@ -1,11 +1,15 @@
 """Run explicitly with LOCAL_DEV=1 python manage.py test kitchen.browser."""
+
 import json
 import secrets
+
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.core.cache import cache
-from playwright.sync_api import sync_playwright, expect
-from .models import Page, Note, Book
+from playwright.sync_api import expect, sync_playwright
+
+from .models import Book, Note, Page
 from .tests import sample_image
+
 
 class TwoKitchens(StaticLiveServerTestCase):
     def test_journey(self):
@@ -13,86 +17,147 @@ class TwoKitchens(StaticLiveServerTestCase):
         with sync_playwright() as tool:
             browser = tool.chromium.launch()
             try:
-                pride=self.journey(browser)
+                pride = self.journey(browser)
             finally:
                 browser.close()
-        self.assertEqual(Note.objects.count(),1)
-        self.assertEqual(Book.objects.get().stars.count(),1)
-        self.assertEqual(Page.objects.get().doc['pride'],pride)
+        self.assertEqual(Note.objects.count(), 1)
+        self.assertEqual(Book.objects.get().stars.count(), 1)
+        self.assertEqual(Page.objects.get().doc["pride"], pride)
 
-    def journey(self,browser):
+    def journey(self, browser):
         base = self.live_server_url
         errors = []
-        def household(login,lang,width):
-            p=browser.new_page(locale=lang,viewport={'width':width,'height':850})
-            p.on('pageerror',lambda e:errors.append(str(e)))
+
+        def household(login, lang, width):
+            p = browser.new_page(locale=lang, viewport={"width": width, "height": 850})
+            p.on("pageerror", lambda e: errors.append(str(e)))
             p.set_default_timeout(5000)
-            p.goto(base+'/signup/')
-            password=secrets.token_urlsafe(20)
-            for name,value in dict(username=login,family='TEST '+login,password1=password,password2=password).items():
-                p.fill('#id_'+name,value)
-            p.check('#id_authority')
-            p.locator('form:has(#id_family) button').click()
-            expect(p).to_have_url(base+'/family/'+('1' if login=='recorder' else '2')+'/')
+            p.goto(base + "/signup/")
+            password = secrets.token_urlsafe(20)
+            for name, value in dict(
+                username=login, family="TEST " + login, password1=password, password2=password
+            ).items():
+                p.fill("#id_" + name, value)
+            p.check("#id_authority")
+            p.locator("form:has(#id_family) button").click()
+            expect(p).to_have_url(base + "/family/" + ("1" if login == "recorder" else "2") + "/")
             return p
-        a=household('recorder','zh-CN',390)
-        b=household('guest','en',1200)
-        a.goto(base+'/record/')
+
+        a = household("recorder", "zh-CN", 390)
+        b = household("guest", "en", 1200)
+        a.goto(base + "/record/")
         # No real keys, model calls, personal data or recipe measurements.
-        fake={'format':'mama/1','recipe':dict(title='TEST 菜',cook='TEST 家人',story='',language='zh',country='CN',
-            region='测试省',no_region=False,city='',ingredients=[dict(name='样本',amount='未知',unit='')],
-            steps=['待家人示范'],cues='未知',conditions='未知',yield_text='',substitutes='',storage='',unknown='待复核',pride='DO NOT AUTOFILL')}
-        requests=[]
+        fake = {
+            "format": "mama/1",
+            "recipe": dict(
+                title="TEST 菜",
+                cook="TEST 家人",
+                story="",
+                language="zh",
+                country="CN",
+                region="测试省",
+                no_region=False,
+                city="",
+                ingredients=[dict(name="样本", amount="未知", unit="")],
+                steps=["待家人示范"],
+                cues="未知",
+                conditions="未知",
+                yield_text="",
+                substitutes="",
+                storage="",
+                unknown="待复核",
+                pride="DO NOT AUTOFILL",
+            ),
+        }
+        requests = []
+
         def provider(route):
             requests.append(route.request)
-            route.fulfill(json={'choices':[{'message':{'content':json.dumps(fake)}}]},headers={'Access-Control-Allow-Origin':'*'})
-        a.route('https://provider.invalid/**',provider)
-        a.on('dialog',lambda d:d.accept())
-        a.locator('details:has(#key)').evaluate('(el)=>el.open=true')
-        outbound=[]
-        a.on('request',lambda r:outbound.append(r))
-        for name,value in dict(endpoint='https://provider.invalid/v1/chat/completions',key='test-only-BYOK',model='stub',notes='test-only-notes').items():
-            a.fill('#'+name,value)
-        a.click('#organize')
-        expect(a.locator('#raw')).not_to_have_value('')
-        self.assertEqual(requests[-1].headers.get('authorization'),'Bearer test-only-BYOK')
-        self.assertEqual(a.input_value('#key'),'')
-        a.click('button[name=import]')
-        expect(a.locator('#id_pride')).to_have_value('')
+            route.fulfill(
+                json={"choices": [{"message": {"content": json.dumps(fake)}}]},
+                headers={"Access-Control-Allow-Origin": "*"},
+            )
+
+        a.route("https://provider.invalid/**", provider)
+        a.on("dialog", lambda d: d.accept())
+        a.locator("details:has(#key)").evaluate("(el)=>el.open=true")
+        outbound = []
+        a.on("request", lambda r: outbound.append(r))
+        for name, value in dict(
+            endpoint="https://provider.invalid/v1/chat/completions",
+            key="test-only-BYOK",
+            model="stub",
+            notes="test-only-notes",
+        ).items():
+            a.fill("#" + name, value)
+        a.click("#organize")
+        expect(a.locator("#raw")).not_to_have_value("")
+        self.assertEqual(requests[-1].headers.get("authorization"), "Bearer test-only-BYOK")
+        self.assertEqual(a.input_value("#key"), "")
+        a.click("button[name=import]")
+        expect(a.locator("#id_pride")).to_have_value("")
         for req in outbound:
             if req.url.startswith(base):
-                self.assertNotIn(b'test-only-BYOK',req.post_data_buffer or b'')
-                self.assertNotIn(b'test-only-notes',req.post_data_buffer or b'')
-        pride='这句话是我自己写下来的。'
-        a.fill('#id_pride',pride)
-        a.set_input_files('#id_image',{'name':'photo.jpg','mimeType':'image/jpeg','buffer':sample_image().read()})
-        a.check('#id_permission')
-        a.locator('form:has(#id_pride) button[type=submit], form:has(#id_pride) button:not([type])').last.click()
-        expect(a.locator('button[value=publish]')).to_be_visible()
-        url=a.url
-        self.assertEqual(b.request.get(url).status,404)
-        a.check('input[name=consent]')
-        a.check('input[name=photo_ok]')
-        a.click('button[value=publish]')
-        expect(a.locator('button[value=withdraw]')).to_be_visible()
-        self.assertEqual(b.goto(url).status,200)
-        b.click('button[value=star]')
-        expect(b.locator('button[value=unstar]')).to_be_visible()
-        b.locator('details:has(#id_result)').evaluate('(el)=>el.open=true')
-        b.select_option('#id_kind','success')
-        b.fill('#id_result','TEST result')
-        b.select_option('#id_country','FR')
-        b.check('#id_consent')
-        b.click('button[value=note]')
-        expect(b.locator('body')).to_contain_text('TEST result')
-        self.assertEqual(b.request.get(url+'export/').json()['recipe']['pride'],pride)
-        for page in [a,b]:
-            for path in ['/','/family/1/','/record/',url,'/about/']:
-                page.goto(base+path if path.startswith('/') else path)
-                self.assertTrue(page.evaluate('document.documentElement.scrollWidth<=innerWidth'),(page.url,page.viewport_size))
+                self.assertNotIn(b"test-only-BYOK", req.post_data_buffer or b"")
+                self.assertNotIn(b"test-only-notes", req.post_data_buffer or b"")
+        pride = "这句话是我自己写下来的。"
+        a.fill("#id_pride", pride)
+        a.set_input_files(
+            "#id_image",
+            {"name": "photo.jpg", "mimeType": "image/jpeg", "buffer": sample_image().read()},
+        )
+        a.check("#id_permission")
+        a.locator(
+            "form:has(#id_pride) button[type=submit], form:has(#id_pride) button:not([type])"
+        ).last.click()
+        expect(a.locator("button[value=publish]")).to_be_visible()
+        url = a.url
+        self.assertEqual(b.request.get(url).status, 404)
+        a.check("input[name=consent]")
+        a.check("input[name=photo_ok]")
+        a.click("button[value=publish]")
+        expect(a.locator("button[value=withdraw]")).to_be_visible()
+        self.assertEqual(b.goto(url).status, 200)
+        b.click("button[value=star]")
+        expect(b.locator("button[value=unstar]")).to_be_visible()
+        b.locator("details:has(#id_result)").evaluate("(el)=>el.open=true")
+        b.select_option("#id_kind", "success")
+        b.fill("#id_result", "TEST result")
+        b.select_option("#id_country", "FR")
+        b.check("#id_consent")
+        b.click("button[value=note]")
+        expect(b.locator("body")).to_contain_text("TEST result")
+        self.assertEqual(b.request.get(url + "export/").json()["recipe"]["pride"], pride)
+        for page in [a, b]:
+            for path in ["/", "/family/1/", "/record/", url, "/about/"]:
+                page.goto(base + path if path.startswith("/") else path)
+                if path in ("/", "/family/1/", url):
+                    expect(page.locator("blockquote.pride")).to_have_text(pride)
+                self.assertTrue(
+                    page.evaluate("document.documentElement.scrollWidth<=innerWidth"),
+                    (page.url, page.viewport_size),
+                )
+        a.goto(url + "languages/")
+        rows = json.loads(a.locator("#lines").text_content())
+        a.fill("#raw", json.dumps({"it": ["IT " + s for s in rows]}))
+        a.check("input[name=reviewed]")
+        a.locator("form:has(#raw) button").click()
+        expect(a).to_have_url(url)
+        visitor = browser.new_page(locale="it-IT", viewport={"width": 390, "height": 820})
+        visitor.add_init_script("Object.defineProperty(window,'Translator',{value:undefined});")
+        visitor.goto(base + "/")
+        expect(visitor.locator(".pride .reading")).to_have_text("IT " + pride)
+        visitor.goto(url)
+        expect(visitor.locator(".pride .reading")).to_be_visible()
+        visitor.click("#original")
+        expect(visitor.locator(".pride .reading")).to_be_hidden()
+        expect(visitor.locator(".pride .source")).to_have_text(pride)
+        visitor.select_option("select.locale", "zh-hans")
+        expect(visitor.locator("html")).to_have_attribute("lang", "zh-hans")
+        expect(visitor.locator(".pride")).to_have_text(pride)
         a.goto(url)
-        a.click('button[value=withdraw]')
-        expect(a.locator('button[value=publish]')).to_be_visible()
-        self.assertEqual(b.request.get(url+'picture/').status,404)
-        self.assertFalse(errors,errors)
+        a.click("button[value=withdraw]")
+        expect(a.locator("button[value=publish]")).to_be_visible()
+        self.assertEqual(b.request.get(url + "picture/").status, 404)
+        self.assertFalse(errors, errors)
         return pride

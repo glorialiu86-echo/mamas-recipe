@@ -1,0 +1,21 @@
+[Unit]
+Description=Mama's Recipe
+After=network.target
+
+[Service]
+WorkingDirectory=/srv/mamas-recipe
+User=mama
+Group=mama
+EnvironmentFile=/etc/mamas-recipe.env
+ExecStart=/srv/mamas-recipe/.venv/bin/gunicorn --no-control-socket --workers 1 --threads 4 --timeout 60 --bind 127.0.0.1:8077 album.wsgi:application
+Restart=on-failure
+StateDirectory=mamas-recipe
+StateDirectoryMode=0700
+UMask=0077
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=multi-user.target

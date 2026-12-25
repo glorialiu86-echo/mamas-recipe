@@ -4,12 +4,12 @@
 <div class="row"><a href="{{ b.family.get_absolute_url }}">← {{ b.family }}</a>
 {% for version in versions %}<a href="{{ version.get_absolute_url }}">v{{ version.number }}{% if not version.approved or not b.public %} · {% say "私藏" "private" %}{% endif %}</a>{% endfor %}
 {% if owner %}<a href="/r/{{ b.id }}/edit/">{% say "编辑最新版" "Edit latest" %}</a>{% endif %}</div>
-<section class="hero compact"><div>
+<section class="hero compact" id="story"><div>
 <small>{{ d.country|country }}　{{ d.region }} {{ d.city }}　 /　 v{{ p.number }} · {{ d.language }}</small>
-<h1>{{ d.title }}</h1><h3>{% say "手艺来自" "By" %} {{ d.cook }} · {{ b.family }}</h3>
-<p>{{ d.story|linebreaksbr }}</p>
-{% if b.parent %}<p>Fork · <a href="{{ b.parent.get_absolute_url }}">{{ b.parent.book.family }} / {{ b.parent.doc.cook }} v{{ b.parent.number }}</a></p>{% endif %}
-{% if p.merged %}<p>PR · <a href="{{ p.merged.get_absolute_url }}">{{ p.merged.book.family }} / {{ p.merged.doc.cook }} v{{ p.merged.number }}</a></p>{% endif %}
+<h1>{% line p d.title %}</h1><h3>{% say "手艺来自" "By" %} {{ d.cook }} · {{ b.family }}</h3>
+{% if d.pride %}<blockquote class="pride">{% line p d.pride %}</blockquote>{% endif %}
+{% if d.story %}<p class="memory">{% line p d.story %}</p>{% endif %}
+{% for source in p.credits %}<div class="credit">{% say "手艺传自" "Adapted from" %} · <a href="{{ source.url }}">{{ source.family }} / {{ source.cook }} v{{ source.version }}</a></div>{% endfor %}
 {% if public %}<div class="row">
 {% if not owner %}<form action="{{ p.get_absolute_url }}action/" method="post">{% csrf_token %}<button name="action" value="{% if starred %}unstar{% else %}star{% endif %}">{% if starred %}★{% else %}☆{% endif %} Star · {{ b.stars.count }}</button></form>{% else %}★ {{ b.stars.count }} Stars{% endif %}
 <button class="plain share">{% say "分享 ↗" "Share ↗" %}</button><a href="/fork/{{ p.id }}/">Fork</a></div>
@@ -19,19 +19,20 @@
 <div class="row"><button class="plain" id="original">{% say "原文" "Original" %} · {{ d.language }}</button>
 <button class="plain" id="copy">{% say "复制原文" "Copy original" %}</button>
 <a href="{{ p.get_absolute_url }}export/">↓ JSON</a>
+{% if owner %}<a href="{{ p.get_absolute_url }}languages/">{% say "添加或校对译文" "Add or review translations" %}</a>{% endif %}
 {% if owner and p.photo %}<a href="{{ p.get_absolute_url }}original/">{% say "下载原图" "Original photo" %}</a>{% endif %}</div>
-<p id="translation" data-source="{{ d.language }}" data-public="{{ public|yesno:'yes,no' }}">{% say "原文为准。设备不支持本地翻译时可复制原文。" "The original is authoritative. Copy it if on-device translation is unavailable." %}</p>
+<p id="translation" data-source="{{ d.language }}" data-prepared="{{ p.localized|yesno:'yes,no' }}" data-public="{{ public|yesno:'yes,no' }}">{% say "原文为准。设备不支持本地翻译时可复制原文。" "The original is authoritative. Copy it if on-device translation is unavailable." %}</p>
 {% say "未确认" "Unconfirmed" as gap %}
 <section id="recipe">
 <h2>{% say "食材" "Ingredients" %}</h2>
-{% for item in d.ingredients %}<div class="ingredient"><span>{{ item.name }}</span><strong translate="no">{{ item.amount|default:gap }} {{ item.unit }}</strong></div>{% empty %}{{ gap }}{% endfor %}
-<h2>{% say "做法" "Method" %}</h2><ol>{% for step in d.steps %}<li>{{ step }}</li>{% empty %}{{ gap }}{% endfor %}</ol>
-<h3>{% say "怎么判断" "What to look for" %}</h3><p>{{ d.cues|default:gap|linebreaksbr }}</p>
-<h3>{% say "火候与条件" "Cooking conditions" %}</h3><p>{{ d.conditions|default:gap|linebreaksbr }}</p>
+{% for item in d.ingredients %}<div class="ingredient"><span>{% line p item.name %}</span><strong translate="no">{{ item.amount|default:gap }} {{ item.unit }}</strong></div>{% empty %}{{ gap }}{% endfor %}
+<h2>{% say "做法" "Method" %}</h2><ol>{% for step in d.steps %}<li>{% line p step %}</li>{% empty %}{{ gap }}{% endfor %}</ol>
+<h3>{% say "怎么判断" "What to look for" %}</h3><p>{% if d.cues %}{% line p d.cues %}{% else %}{{ gap }}{% endif %}</p>
+<h3>{% say "火候与条件" "Cooking conditions" %}</h3><p>{% if d.conditions %}{% line p d.conditions %}{% else %}{{ gap }}{% endif %}</p>
 <h3>{% say "产量" "Yield" %}</h3><p translate="no">{{ d.yield_text|default:gap }}</p>
-<h3>{% say "替代材料" "Substitutions" %}</h3><p>{{ d.substitutes|default:gap|linebreaksbr }}</p>
-<h3>{% say "保存" "Storage" %}</h3><p>{{ d.storage|default:gap|linebreaksbr }}</p>
-<h3>{% say "还要问家人的事" "Open questions" %}</h3><p>{{ d.unknown|default:gap|linebreaksbr }}</p></section>
+<h3>{% say "替代材料" "Substitutions" %}</h3><p>{% if d.substitutes %}{% line p d.substitutes %}{% else %}{{ gap }}{% endif %}</p>
+<h3>{% say "保存" "Storage" %}</h3><p>{% if d.storage %}{% line p d.storage %}{% else %}{{ gap }}{% endif %}</p>
+<h3>{% say "还要问家人的事" "Open questions" %}</h3><p>{% if d.unknown %}{% line p d.unknown %}{% else %}{{ gap }}{% endif %}</p></section>
 {{ d|json_script:"doc" }}
 <p class="notice">{% say "这是家庭经验，未经食品安全验证。请核对过敏原及当地食品安全指引，关键条件不明时先向家人确认。" "Unverified family knowledge. Check allergens and local food safety guidance. Clarify uncertain conditions before cooking." %}</p>
 {% if public %}<a href="/about/#terms">Family Share / 1</a>{% endif %}</article>

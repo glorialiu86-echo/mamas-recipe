@@ -1,0 +1,24 @@
+{% extends 'base.html' %}{% load words %}
+{% block main %}
+<article class="narrow paper">
+<a href="{{ p.get_absolute_url }}">← {{ p.doc.title }} · v{{ p.number }}</a>
+<h1>{% say "让远方的家人也读得懂" "Make this page travel" %}</h1>
+<p>{% say "只翻译你已写下的原话。用量和单位单独保留。请逐行核对，尤其是工序、时间和温度。保存后，访客打开公开配方就会看到对应译文。" "Translate only what the family wrote. Amounts and units stay separate. Check each line, especially actions, time and temperature. Readers see matching translations automatically on public pages." %}</p>
+<label>{% say "希望翻译成哪些语言？" "Target languages" %}<input id="targets" placeholder="en, es, it, fr, ja"></label>
+{{ source|json_script:"lines" }}
+<label>{% say "复制给你自己的 AI，先征得家人同意" "Copy into your own AI with permission" %}<textarea id="notes" rows="6" readonly></textarea></label>
+<button class="plain" id="copy-prompt" type="button">{% say "复制提示词" "Copy prompt" %}</button>
+<details><summary>{% say "或使用自己的 API Key" "Or use your own API key" %}</summary>
+<p>{% say "仅向你指定的服务商发送上方内容与翻译要求，可能产生费用。" "The provider receives the text above and translation instructions. Charges may apply." %}</p>
+<label>HTTPS<input id="endpoint" type="url" placeholder="https://…/v1/chat/completions"></label>
+<label>Model<input id="model"></label><label>API key<input id="key" type="password" autocomplete="off"></label>
+<button type="button" id="organize">{% say "确认并翻译" "Review and translate" %}</button><p id="status" role="status"></p>
+</details>
+<form method="post">{% csrf_token %}
+<label>{% say "粘贴译文 JSON · 保存后替换此版本的译文" "Translation JSON · replaces this version’s translations" %}<textarea id="raw" rows="8" name="bundle" required maxlength="500000">{{ raw }}</textarea></label>
+<ol id="review">{% for text in source %}<li>{{ text }}</li>{% endfor %}</ol>
+<label><input type="checkbox" required name="reviewed">{% say "已核对译文，家人同意随本版展示。" "Reviewed and authorized to display with this version." %}</label>
+<p><button>{% say "保存译文" "Save translations" %}</button></p>
+</form>
+{% if p.translations %}<form method="post">{% csrf_token %}<button class="plain" name="remove" value="1">{% say "移除此版全部译文" "Remove translations" %}</button></form>{% endif %}
+</article>{% endblock %}

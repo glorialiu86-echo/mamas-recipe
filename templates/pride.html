@@ -1,0 +1,10 @@
+{% load words %}
+<div class="origin">
+  <span aria-hidden="true">♡</span>
+  {{ p.doc.country|country }}{% if p.doc.region %} · {{ p.doc.region }}{% endif %}{% if p.doc.city %} · {{ p.doc.city }}{% endif %}
+  {% if not p.approved or not p.book.public %}　{% say "私藏" "Private" %}{% endif %}
+</div>
+{% if p.doc.pride %}
+  <blockquote class="pride" {% if p.approved and p.book.public and not p.book.hidden and not p.localized %}data-pride-lang="{{ p.doc.language }}"{% endif %}>{% line p p.doc.pride %}</blockquote>
+{% endif %}
+<h3>{{ p.book.family }} · {{ p.doc.cook }}</h3>

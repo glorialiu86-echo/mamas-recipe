@@ -2,6 +2,7 @@ from django.contrib.auth.models import User
 from django.db import models
 from django.urls import reverse
 
+
 class Family(models.Model):
     manager = models.OneToOneField(User, on_delete=models.PROTECT)
     name = models.CharField(max_length=60)
@@ -10,56 +11,73 @@ class Family(models.Model):
         return self.name
 
     def get_absolute_url(self):
-        return reverse('family', args=[self.pk])
+        return reverse("family", args=[self.pk])
+
 
 class Book(models.Model):
-    family = models.ForeignKey(Family, on_delete=models.PROTECT, related_name='books')
-    parent = models.ForeignKey('Page', null=True, blank=True, on_delete=models.PROTECT, related_name='branches')
+    family = models.ForeignKey(Family, on_delete=models.PROTECT, related_name="books")
+    parent = models.ForeignKey(
+        "Page", null=True, blank=True, on_delete=models.PROTECT, related_name="branches"
+    )
     public = models.BooleanField(default=False)
     hidden = models.BooleanField(default=False)
-    stars = models.ManyToManyField(Family, blank=True, related_name='stars')
+    stars = models.ManyToManyField(Family, blank=True, related_name="stars")
     proposed = models.BooleanField(default=False)
 
     def get_absolute_url(self):
-        return reverse('book', args=[self.pk])
+        return reverse("book", args=[self.pk])
 
     @property
     def latest(self):
         return self.pages.last()
 
+
+class Portrait(models.Model):
+    original = models.BinaryField()
+    standard = models.BinaryField()
+    warm = models.BinaryField()
+
+
 class Page(models.Model):
-    book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name='pages')
+    book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name="pages")
     number = models.PositiveIntegerField()
     created = models.DateTimeField(auto_now_add=True)
     doc = models.JSONField()
     approved = models.BooleanField(default=False)
-    photo = models.BinaryField(blank=True, default=bytes)
-    original = models.BinaryField(blank=True, default=bytes)
+    portrait = models.ForeignKey(Portrait, null=True, blank=True, on_delete=models.PROTECT)
+
+    @property
+    def photo(self):
+        return self.portrait_id is not None
+
     warm = models.BooleanField(default=True)
-    credits = models.JSONField(default=list,blank=True)
-    merged = models.ForeignKey('self', null=True, blank=True, on_delete=models.PROTECT)
+    translations = models.JSONField(default=dict, blank=True)
+    credits = models.JSONField(default=list, blank=True)
+    merged = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT)
 
     class Meta:
-        unique_together = [('book','number')]
+        unique_together = [("book", "number")]
 
     def get_absolute_url(self):
-        return reverse('page', args=[self.book_id,self.number])
+        return reverse("page", args=[self.book_id, self.number])
+
 
 class Note(models.Model):
-    page = models.ForeignKey(Page, on_delete=models.CASCADE, related_name='notes')
+    page = models.ForeignKey(Page, on_delete=models.CASCADE, related_name="notes")
     family = models.ForeignKey(Family, on_delete=models.PROTECT)
     kind = models.CharField(max_length=15)
-    country = models.CharField(max_length=2,blank=True)
-    region = models.CharField(max_length=80,blank=True)
-    city = models.CharField(max_length=60,blank=True)
+    country = models.CharField(max_length=2, blank=True)
+    region = models.CharField(max_length=80, blank=True)
+    city = models.CharField(max_length=60, blank=True)
     changes = models.TextField(blank=True)
     result = models.TextField()
     photo = models.BinaryField(blank=True, default=bytes)
     hidden = models.BooleanField(default=False)
     created = models.DateTimeField(auto_now_add=True)
 
+
 class Report(models.Model):
-    book = models.ForeignKey(Book,on_delete=models.CASCADE)
+    book = models.ForeignKey(Book, on_delete=models.CASCADE)
     reason = models.TextField()
     created = models.DateTimeField(auto_now_add=True)
     resolved = models.BooleanField(default=False)
