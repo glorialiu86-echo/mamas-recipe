@@ -11,10 +11,10 @@
 <div class="memory-heading"><h1>{{ item.kind|memory_label }}</h1><span class="youjiang read" aria-hidden="true"></span></div>
 <div class="keepsake">
 <p class="memory" dir="auto"{% if reading %} lang="{{ chosen }}"{% endif %}>{{ reading|default:item.text|linebreaksbr }}</p>
-{% if item.public and item.translations and not token %}
+{% if item.public and readings and not token %}
 <div class="story-languages">
 {% if chosen %}<a href="{{ item.get_absolute_url }}">{% say "原文" "Original" %}</a>{% else %}<strong>{% say "原文" "Original" %}</strong>{% endif %}
-{% for lang in item.translations %}{% if lang == chosen %}<strong>{{ lang|language_name }}</strong>{% else %}<a href="?read={{ lang }}">{{ lang|language_name }}</a>{% endif %}{% endfor %}
+{% for lang in readings %}{% if lang == chosen %}<strong>{{ lang|language_name }}</strong>{% else %}<a href="?read={{ lang }}">{{ lang|language_name }}</a>{% endif %}{% endfor %}
 </div>
 <small>{% say "家人核对过的译文" "Translation reviewed by the family" %}</small>
 {% endif %}

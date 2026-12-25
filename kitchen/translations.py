@@ -60,11 +60,25 @@ def numbers(text):
     # Keep this aligned with sameNumbers in album.js. This detects common
     # token changes, not the meaning of natural-language instructions.
     tokens = re.findall(
-        r"[+−-]?\d+(?:[.,/:⁄]\d+)*(?:[ \t]*(?:°[ \t]*[CF]|℃|℉|%|‰|(?:kg|mg|g|ml|l|tsp|tbsp|oz|lb)(?![a-z])))?|[¼½¾⅐-⅞]",
+        r"[+−-]?(?:\d+(?:[.,/:⁄／：．，]\d+)*|[¼½¾⅐-⅞])"
+        r"(?:[ \t\u00a0\u202f\u3000]*(?:°[ \t\u00a0\u202f\u3000]*[CF]|℃|℉|%|‰|"
+        r"(?:kg|mg|g|ml|l|tsp|tbsp|oz|lb)(?![a-z])))?",
         text,
         flags=re.I,
     )
-    return [re.sub(r"[ \t]", "", token) for token in tokens]
+    return [re.sub(r"[ \t\u00a0\u202f\u3000]", "", token) for token in tokens]
+
+
+def matching_measures(source, translated):
+    return len(source) == len(translated) and all(
+        numbers(a) == numbers(b) for a, b in zip(source, translated)
+    )
+
+
+def readings(source, saved):
+    # A prior version may have accepted changed units. Keep the saved text
+    # available in the manager's editor while omitting it from public views.
+    return {code: values for code, values in saved.items() if matching_measures(source, values)}
 
 
 def unique_languages(pairs):
@@ -123,9 +137,7 @@ def family_lines(page, target):
     translated = page.translations.get(target)
     if translated:
         source = lines(page.doc)
-        if len(translated) == len(source) and all(
-            numbers(a) == numbers(b) for a, b in zip(source, translated)
-        ):
+        if matching_measures(source, translated):
             return dict(zip(source, translated))
     return {}
 

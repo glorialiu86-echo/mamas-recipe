@@ -481,12 +481,19 @@ class Journey(TestCase):
             ("12g", "12kg"),
             ("1/2", "1:2"),
             ("½", "¼"),
+            ("½ kg", "½ g"),
+            ("1½ tsp", "1½ tbsp"),
+            ("⅔ ml", "⅔ l"),
+            ("−¼ °C", "¼ °C"),
+            ("１／２ g", "１：２ g"),
             ("3%", "3"),
             ("2 ml", "2 oz"),
             ("7", "٧"),
         ]:
             self.assertNotEqual(numbers(value), numbers(changed))
         self.assertEqual(numbers("12°C"), numbers("12 °C"))
+        self.assertEqual(numbers("½ kg"), numbers("½ kg"))
+        self.assertEqual(numbers("⅔ g"), numbers("⅔g"))
 
     def test_public_schema_matches_files(self):
         from pathlib import Path

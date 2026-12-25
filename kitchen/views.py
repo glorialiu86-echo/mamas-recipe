@@ -390,7 +390,12 @@ def detail(r, pk, v=None, reply=None):
         )
     p.reader_target = translations.preferred(r)
     choice = r.GET.get("read")
-    p.chosen = bool(public and choice in p.translations)
+    readings = (
+        translations.readings(translations.lines(p.doc), p.translations)
+        if public and p.translations
+        else {}
+    )
+    p.chosen = choice in readings
     translations.prepare(p, r, display=choice if p.chosen else None)
     shared = b.memories.filter(public=True) if public else b.memories.none()
     show_photo = public_cover(p) or (p.photo and owner and not public)
@@ -439,6 +444,7 @@ def detail(r, pk, v=None, reply=None):
                 or hasattr(reply, "import_error")
                 or hasattr(reply, "origin_mismatch")
             ),
+            readings=readings,
             poster_info=posters.info(r, p) if public else None,
             tribute=public and Tribute.objects.filter(page=p, enabled=True).exists(),
             measure_photos=shared.filter(kind="measure", portrait__isnull=False),
@@ -1282,7 +1288,9 @@ def export(r, pk, v):
         version=p.number,
         source=credit(r, p),
         translations=[
-            {"language": lang, "lines": values} for lang, values in p.translations.items()
+            {"language": lang, "lines": values}
+            for lang, values in p.translations.items()
+            if translations.family_lines(p, lang)
         ],
         license="family-share/1" if public else "private",
         credits=p.credits,

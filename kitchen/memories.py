@@ -56,7 +56,10 @@ def show(r, pk):
     if shared and item.book.public:
         recipe = item.book.pages.filter(approved=True).order_by("-number").first()
     chosen = r.GET.get("read")
-    reading = item.translations.get(chosen) if item.public and item.text else None
+    readings = (
+        translations.readings([item.text], item.translations) if item.public and item.text else {}
+    )
+    reading = readings.get(chosen)
     return render(
         r,
         "memory.html",
@@ -64,6 +67,7 @@ def show(r, pk):
             item=item,
             shared=shared,
             recipe=recipe,
+            readings=readings,
             chosen=chosen if reading else None,
             reading=reading[0] if reading else None,
             target=translations.preferred(r),
