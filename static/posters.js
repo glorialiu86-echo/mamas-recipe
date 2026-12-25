@@ -149,9 +149,9 @@
     const foot=y+4;
     const qrY=foot+4;
     const signature=[info.family,info.location].filter(Boolean).join("  ·  ");
-    rows.push({line:signature,face:font(32,550),left:92,width:code?650:895,color:token("faint"),top:foot+162});
+    rows.push({line:signature,face:font(32,550),left:92,width:code?650:895,color:token("faint"),top:foot+172});
     canvas.width=1080;
-    canvas.height=Math.ceil(foot+232);
+    canvas.height=Math.ceil(foot+251);
     function box(x,top,width,height,r,fill,stroke){
       c.beginPath();
       if(c.roundRect) c.roundRect(x,top,width,height,r);else c.rect(x,top,width,height);
@@ -164,7 +164,7 @@
     for(let i=0;i<1080;i+=17)for(let j=0;j<scene+40;j+=17){
       c.beginPath();c.arc(i+(j%2)*8,j,2.6,0,Math.PI*2);c.fill();
     }
-    c.drawImage(logo,86,foot+33,310,75);
+    c.drawImage(logo,86,foot+43,310,75);
     function stick(x,top,size,angle){
       c.save();c.translate(x,top);c.rotate(angle);
       c.drawImage(star,-size/2,-size/2,size,size);c.restore();
@@ -213,10 +213,10 @@
     }
     if(code){
       const modules=code.naturalWidth/12;
-      const n=Math.max(1,Math.floor(210/modules))*modules;
+      const n=Math.max(1,Math.floor(252/modules))*modules;
       c.imageSmoothingEnabled=true;
       c.imageSmoothingQuality="high";
-      c.drawImage(code,Math.round(898-n/2),Math.round(qrY+101-n/2),n,n);
+      c.drawImage(code,Math.round(891-n/2),Math.round(qrY+112-n/2),n,n);
     }
     await verify();
     return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(),"image/png"));
