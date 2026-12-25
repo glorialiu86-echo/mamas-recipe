@@ -33,6 +33,33 @@ class SameOriginJourney(StaticLiveServerTestCase):
     def test_webkit(self):
         self.journey("webkit")
 
+    def test_language_submit_without_scripts(self):
+        with sync_playwright() as pw:
+            for engine in (pw.webkit, pw.chromium):
+                browser = engine.launch()
+                try:
+                    reader = browser.new_page(
+                        java_script_enabled=False,
+                        is_mobile=True,
+                        has_touch=True,
+                        locale="zh-CN",
+                        viewport={"width": 320, "height": 740},
+                    )
+                    reader.set_default_timeout(3000)
+                    reader.goto(self.live_server_url + "/search/?q=test")
+                    picker = reader.locator("nav .locale")
+                    submit = reader.locator('nav form[action="/language/"] button')
+                    expect(picker).to_have_css("opacity", "1")
+                    picker.select_option("es")
+                    submit.tap()
+                    expect(reader.locator("html")).to_have_attribute("lang", "es")
+                    expect(reader.locator('input[name="q"]')).to_have_value("test")
+                    self.assertTrue(
+                        reader.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                    )
+                finally:
+                    browser.close()
+
     def test_publish_and_hide_without_scripts(self):
         from django.contrib.auth.models import User
 

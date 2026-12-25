@@ -639,3 +639,19 @@ label[for=id_authority] a{display:inline-block;text-decoration:underline;text-un
 #preferences form{padding:.35rem .5rem}
 #preferences input{margin:.6rem 0}
 #preferences small{margin-bottom:.7rem}
+
+/* Without auto-submit, keep the selected language and its submit button reachable. */
+nav form[action="/language/"]:has(noscript button) {
+  display:flex;align-items:center;justify-content:center;gap:8px;width:auto
+}
+nav form[action="/language/"]:has(noscript button)::before {display:none}
+nav select.locale:has(+ noscript button) {
+  position:static;opacity:1;width:auto;min-width:0;height:44px;padding:5px 10px
+}
+nav noscript:has(button) {display:contents}
+nav noscript button {padding:5px 13px;white-space:nowrap}
+@media(max-width:900px) {
+  nav:has(noscript button) {flex-wrap:wrap;row-gap:10px}
+  nav:has(noscript button) .logo {flex:1;max-width:228px}
+  nav form[action="/language/"]:has(noscript button) {order:1;flex-basis:100%}
+}
