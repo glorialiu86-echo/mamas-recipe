@@ -58,7 +58,7 @@ class SameOriginJourney(StaticLiveServerTestCase):
                         dict(name="test.jpg", mimeType="image/jpeg", buffer=sample_image().read()),
                     )
                     owner.check("#id_permission")
-                    owner.click("#save button")
+                    owner.click("#save > button")
                     link = owner.url
                     self.assertEqual(visitor.request.get(link).status, 404)
                     owner.click('a[href="#release"]')
@@ -270,7 +270,7 @@ class CoverFlow(StaticLiveServerTestCase):
                 else:
                     expect(page.locator(".upload-preview")).to_be_visible()
                 page.check("#id_permission")
-                page.tap("#save button")
+                page.tap("#save > button")
                 expect(page.locator("[value=publish]")).to_be_visible(timeout=5000)
                 url = page.url
                 mask = url + "picture/?mask=1&shared=1"
@@ -356,10 +356,27 @@ class CoverFlow(StaticLiveServerTestCase):
                     expect(p.locator("#cover-preview.layered")).to_be_visible(timeout=2500)
                     self.assertEqual(len(workers), 1)
                     p.check("#id_permission")
-                    p.set_input_files("#id_image", [])
+                    p.fill("#id_pride", "TEST!")
+                    p.route("**/photos/upload/", lambda route: route.abort())
+                    p.click("#save > button")
+                    zh = p.locator("html").get_attribute("lang").startswith("zh")
+                    expect(p.locator("#save > [role=status]")).to_contain_text(
+                        "重试" if zh else "Retry"
+                    )
+                    clear = p.locator(".clear-selection")
+                    expect(clear).to_be_visible(timeout=1500)
+                    expect(clear).to_have_text("取消选图" if zh else "Clear selection")
+                    clear.click()
+                    expect(clear).to_be_hidden()
+                    expect(p.locator("#save > [role=status]")).to_be_empty()
+                    expect(p.locator("#id_pride")).to_have_value("TEST!")
                     expect(p.locator("#cover-options")).to_be_hidden()
                     expect(p.locator("#id_permission")).not_to_be_checked()
                     p.set_input_files("#id_image", sample)
                     expect(p.locator("#cover-preview.layered")).to_be_visible()
                     self.assertEqual(len(workers), 2)
+                    clear.click()
+                    p.click("#save > button")
+                    expect(p.locator(".pride")).to_have_text("TEST!")
+                    expect(p.locator(".full-photo")).to_have_count(0)
                     browser.close()

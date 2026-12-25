@@ -141,16 +141,20 @@ class TwoKitchens(StaticLiveServerTestCase):
         a.click("button[value=publish]")
         a.locator("details summary").first.click()
         a.fill('textarea[name="text"]', "PRIVATE TABLE TALK")
-        a.set_input_files(
-            'input[name="photos"]',
-            [
-                {"name": name, "mimeType": "image/jpeg", "buffer": sample_image().read()}
-                for name in ["a.jpg", "b.jpg"]
-            ],
-        )
+        batch = [
+            {"name": name, "mimeType": "image/jpeg", "buffer": sample_image().read()}
+            for name in ["a.jpg", "b.jpg"]
+        ]
+        a.set_input_files('input[name="photos"]', batch)
         expect(a.locator(".picks img")).to_have_count(2)
         a.check("input[name=permission]")
-        a.locator('form:has(input[name="photos"]) button').click()
+        a.click(".clear-selection")
+        expect(a.locator(".picks img")).to_have_count(0)
+        expect(a.locator("textarea[name=text]")).to_have_value("PRIVATE TABLE TALK")
+        a.set_input_files('input[name="photos"]', batch)
+        expect(a.locator("input[name=permission]")).not_to_be_checked()
+        a.check("input[name=permission]")
+        a.locator('form:has(input[name="photos"]) > button').click()
         expect(a.locator(".reel article")).to_have_count(4)
         # All three images, including both private ones, must survive parallel
         # fetches. Check again after navigating away with the same session.
@@ -773,7 +777,7 @@ class DirectStorage(StaticLiveServerTestCase):
             )
             p.check("[name=permission]")
             with p.expect_navigation(timeout=6000):
-                p.locator("form:has([name=photos]) button").click()
+                p.locator("form:has([name=photos]) > button").click()
             browser.close()
         item = book.memories.get()
         self.assertEqual(len(puts), 2)
@@ -1186,7 +1190,7 @@ class GuestInterview(StaticLiveServerTestCase):
                 expect(p.locator("#id_pride")).to_have_value("")
                 expect(p.locator("h1")).to_have_text(title)
                 expect(p.locator("#keep")).to_contain_text("Kitchen")
-                p.click("form:has(#id_pride) button")
+                p.click("form:has(#id_pride) > button")
                 p.wait_for_url("**/r/**")
                 browser.close()
         self.assertEqual(Page.objects.count(), 2)
@@ -1513,7 +1517,7 @@ class InterruptedSave(StaticLiveServerTestCase):
                     return result;
                   };
                 }""")
-                save = p.locator("#save button").last
+                save = p.locator("#save > button").last
                 for index in range(3):
                     save.click()
                     expect(p.locator("#save > [role=status]").last).to_contain_text(
@@ -1580,7 +1584,7 @@ class InterruptedSave(StaticLiveServerTestCase):
                     )
                     p.check("#id_permission")
                 p.context.clear_cookies()
-                save = p.locator("#save button")
+                save = p.locator("#save > button")
                 save.click()
                 expect(p.locator("#resume-login")).to_be_visible()
                 p.fill("#resume-login [name=username]", user.username)
@@ -1846,7 +1850,7 @@ class MobileAdaptation(StaticLiveServerTestCase):
                 expect(p.locator(".revision")).to_contain_text("测试动作二")
                 expect(p.locator("#id_pride")).to_have_value("")
                 p.fill("#id_pride", "测试亲笔")
-                p.click("#save button")
+                p.click("#save > button")
                 expect(p.locator(".credit a")).to_have_attribute(
                     "href", self.live_server_url + page.get_absolute_url()
                 )
@@ -2340,10 +2344,16 @@ class MobilePractice(StaticLiveServerTestCase):
                     p.fill(f"#id_diff-{i}-name", "新增原料")
                     p.select_option("#id_kind", "attempt")
                     expect(p.locator("#note-permission")).not_to_be_visible()
-                    p.set_input_files(
-                        "#id_image",
-                        dict(name="test.jpg", mimeType="image/jpeg", buffer=sample_image().read()),
+                    photo = dict(
+                        name="test.jpg", mimeType="image/jpeg", buffer=sample_image().read()
                     )
+                    p.set_input_files("#id_image", photo)
+                    p.check("#id_permission")
+                    p.click(".clear-selection")
+                    expect(p.locator("#note-permission")).not_to_be_visible()
+                    expect(p.locator(f"#id_diff-{i}-name")).to_have_value("新增原料")
+                    p.set_input_files("#id_image", photo)
+                    expect(p.locator("#id_permission")).not_to_be_checked()
                     p.check("#id_permission")
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
                     p.click("button[value=note]")

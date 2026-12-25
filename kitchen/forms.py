@@ -146,6 +146,7 @@ class PhotoForm(forms.Form):
         super().__init__(*args, **kwargs)
         self.fields["image"].widget.attrs.update(
             {
+                "data-clear": t("取消选图", "Clear selection"),
                 "data-preview": t("上传前预览", "Photo preview"),
                 "data-invalid": t(
                     "请选择 10 MB、2400 万像素以内的 JPG、PNG 或 WebP 照片。",
