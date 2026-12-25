@@ -765,6 +765,8 @@ class Journey(TestCase):
                 self.assertNotIn("recipe.memories", interview)
                 self.assertIn("pride" if locale == "en" else "骄傲宣言", interview)
                 self.assertIn("pride", export)
+                for prompt in (interview, export):
+                    self.assertIn("polish" if locale == "en" else "润色", prompt)
                 self.assertEqual(json.loads(export.splitlines()[-1]), protocol.intake)
                 self.assertNotIn("pride", protocol.intake["properties"]["recipe"]["properties"])
                 self.assertContains(response, 'id="export-copy"')
