@@ -49,11 +49,13 @@ A family can request private correspondence from a public recipe. The other fami
 
 ## Check the release
 
+**Public launch requires [mainland direct access](docs/mainland.md).** All three carriers must pass on real phones in WeChat and system browsers without a proxy. Local tests alone cannot clear this requirement.
+
 ```sh
 python -m playwright install chromium webkit
 python manage.py collectstatic --noinput
 python manage.py makemigrations --check --dry-run
-python manage.py test kitchen kitchen.browser
+python manage.py test kitchen kitchen.browser kitchen.browser_direct
 python ops/smoke.py
 ruff check album kitchen ops
 ```
