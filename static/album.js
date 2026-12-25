@@ -118,6 +118,7 @@ if (byId("lines")) {
   const prompt = () => {
     const targets = [...choices.querySelectorAll("input:checked:not([data-original])")].map(el=>el.value);
     if (byId("targets").value.trim()) targets.push(byId("targets").value.trim());
+    byId("copy-prompt").cancelCopy?.();
     byId("copy-prompt").disabled = !targets.length;
     const task=origin ? "Translate these family recipe lines into "+targets.join(", ")+
       ". Original language: "+byId("notes").dataset.source+". "+originRule+JSON.stringify(origin) :
@@ -618,24 +619,51 @@ coachReturn?.addEventListener("click", event => {
   raw.focus({preventScroll:true});
   raw.scrollIntoView({block:"center"});
 });
+// Some embedded browsers never settle a clipboard request. Fall back to
+// manual selection only while the user is still waiting on this action.
 async function copyPrompt(){
-  const prompt=byId(this.dataset.copyPrompt);
-  const original=[...this.childNodes];
-  this.disabled=true;
+  const prompt = byId(this.dataset.copyPrompt);
+  const original = [...this.childNodes];
+  let timer;
+  const stopWaiting = () => {
+    clearTimeout(timer);
+    document.removeEventListener("pointerdown", reset, true);
+    document.removeEventListener("focusin", reset, true);
+    document.removeEventListener("visibilitychange", reset);
+  };
+  const reset = () => {
+    stopWaiting();
+    this.replaceChildren(...original);
+    this.disabled = false;
+    delete this.cancelCopy;
+  };
+  this.cancelCopy = reset;
+  this.disabled = true;
+  document.addEventListener("pointerdown", reset, true);
+  document.addEventListener("focusin", reset, true);
+  document.addEventListener("visibilitychange", reset);
+  let copied = false;
   try {
-    await navigator.clipboard.writeText(prompt.value);
-    const sameChat=["export-text","repair-text"].includes(prompt.id);
-    this.textContent=sameChat ? document.body.dataset.sameChat :
+    await Promise.race([
+      navigator.clipboard.writeText(prompt.value),
+      new Promise((_, reject) => { timer = setTimeout(reject, 2500); })
+    ]);
+    copied = true;
+  } catch { /* manual selection below */ }
+  if (this.cancelCopy !== reset) return;
+  stopWaiting();
+  if (copied) {
+    const sameChat = ["export-text","repair-text"].includes(prompt.id);
+    this.textContent = sameChat ? document.body.dataset.sameChat :
       document.body.dataset.copied || local("已复制 · 贴到新对话","Copied · paste into a new chat");
-  } catch {
-    prompt.closest("details").open=true;
+  } else {
+    prompt.closest("details").open = true;
     prompt.focus();
     prompt.select();
-    this.textContent=document.body.dataset.selected || local("已经选好，请复制","Selected · copy now");
-  } finally {
-    if (prompt.id === "coach-prompt" && coachReturn) coachReturn.hidden = false;
-    setTimeout(()=>{this.replaceChildren(...original);this.disabled=false;},1800);
+    this.textContent = document.body.dataset.selected || local("已经选好，请复制","Selected · copy now");
   }
+  if (prompt.id === "coach-prompt" && coachReturn) coachReturn.hidden = false;
+  timer = setTimeout(reset, 1800);
 }
 
 for (const input of document.querySelectorAll('input[type=file][name=image]')) {
