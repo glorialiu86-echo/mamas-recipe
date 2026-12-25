@@ -65,7 +65,9 @@
   }
   const oriented=new WeakMap();
   let pending=Promise.resolve();
+  const formats=new Set(["image/jpeg","image/png","image/webp","image/heic","image/heif"]);
   function source(file){
+    if(!formats.has(file.type)) throw Error(retry);
     if(file.type!=="image/webp") return file;
     // Album batches can contain ten large files. Decode rotated originals serially.
     if(!oriented.has(file)){
@@ -146,7 +148,6 @@
     const src=reuse ? null : URL.createObjectURL(await source(file));
     const parts={};
     try {
-      if (!["image/jpeg","image/webp","image/png"].includes(file.type)) throw Error(retry);
       if(src) image.src=src;
       await image.decode();
       if (image.naturalWidth*image.naturalHeight>maxPixels) throw Error(retry);
@@ -205,7 +206,19 @@
     return key;
   }
 
-  for (const input of document.querySelectorAll('input[type=file][name=image],input[type=file][name=photos]')) {
+  const pickers=document.querySelectorAll('input[type=file][name=image],input[type=file][name=photos]');
+  // Synthetic 64×32 two-tone HEIC. Keep the original picker on devices that
+  // rely on OS conversion. Actual photos must still decode and pass size limits.
+  if(pickers.length && Image.prototype.decode){
+    const probe=new Image();
+    probe.src="data:image/heic;base64,AAAAJGZ0eXBoZWljAAAAAG1pZjFNaVBybWlhZk1pSEJoZWljAAABhm1ldGEAAAAAAAAAIWhkbHIAAAAAAAAAAHBpY3QAAAAAAAAAAAAAAAAAAAAAJGRpbmYAAAAcZHJlZgAAAAAAAAABAAAADHVybCAAAAABAAAADnBpdG0AAAAAAAEAAAAjaWluZgAAAAAAAQAAABVpbmZlAgAAAAABAABodmMxAAAAAOZpcHJwAAAAxWlwY28AAAATY29scm5jbHgAAgACAAaAAAAADGNsbGkAywBAAAAAFGlzcGUAAAAAAAAAQAAAACAAAAAJaXJvdAAAAAAQcGl4aQAAAAADCAgIAAAAcWh2Y0MBA3AAAACwAAAAAAAe8AD8/fj4AAALA6AAAQAXQAEMAf//A3AAAAMAsAAAAwAAAwAecCShAAEAI0IBAQNwAAADALAAAAMAAAMAHqAUIEHBjCOIe5FlU3AgIGAIogABAAlEAcBhcshEU2QAAAAZaXBtYQAAAAAAAAABAAEGgQIDBYaEAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAAboAAAAvAAAAAW1kYXQAAAAAAAAAPwAAACsoAa+i1kft2//+JRW3Lon8ZvWMf//w5EZn9/QiOkw//h5gf+HplfwVWB82";
+    probe.decode().then(()=>{
+      if(probe.naturalWidth===64 && probe.naturalHeight===32){
+        for(const input of pickers) input.accept+=",image/heic,image/heif";
+      }
+    }).catch(()=>{});
+  }
+  for (const input of pickers) {
     const form=input.form, status=document.createElement("p");
     status.setAttribute("role","status");
     // WebKit may recreate File wrappers between submits. Associate a retry
