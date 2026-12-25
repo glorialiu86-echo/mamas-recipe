@@ -65,7 +65,7 @@
 {% elif current and not public and not b.hidden %}<form id="release" method="post" action="{{ p.get_absolute_url }}action/" class="paper">{% csrf_token %}
 <h2>{% say "一起核对，再翻开这一页" "Read it back together" %}</h2>
 {% if ingredient_check %}<p class="notice" id="ingredient-hint">{{ ingredient_check }}</p>{% endif %}
-<label><input type="checkbox" autocomplete="off" required name="consent"{% if ingredient_check %} value="reviewed" aria-describedby="ingredient-hint"{% endif %}>{% say "我已核对食材和内容，确认记录准确。家人同意公开，并按约定分享。" "I checked the ingredients and the record for accuracy. My family agrees to publish and share under these terms." %}</label> <a href="/about/#terms">Family Share / 1</a>
+<label><input type="checkbox" autocomplete="off" required name="consent"{% if ingredient_check %} value="reviewed" aria-describedby="ingredient-hint"{% endif %}>{% say "我已核对食材和内容，确认记录准确。家人同意公开，并按约定分享。" "I checked the ingredients and the record for accuracy. My family agrees to publish and share under these terms." %}</label> <a href="/about/#terms">{% say "分享约定" "Family Share / 1" %}</a>
 {% if not d.pride %}{% include "pride_input.html" with publishing=True only %}{% endif %}
 {% if cover_token %}
 <div class="cover-release">

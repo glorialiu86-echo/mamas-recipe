@@ -19,6 +19,7 @@ Use one existing Linux host with Python 3.13, local SQLite, systemd and Caddy. R
 .venv/bin/python manage.py collectstatic --noinput
 .venv/bin/python manage.py migrate
 .venv/bin/python manage.py check_ingredients
+.venv/bin/python manage.py review_load --preflight
 .venv/bin/python manage.py check --deploy
 .venv/bin/python manage.py createsuperuser
 ```

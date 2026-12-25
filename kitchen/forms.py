@@ -40,9 +40,12 @@ class HomeLocation(forms.Form):
 
 class Signup(HomeLocation, UserCreationForm):
     def clean_family(self):
+        from . import safety
         from .community import risk
 
         value = self.cleaned_data["family"]
+        if safety.denied(value, channel="family", include_review=True):
+            raise ValidationError(safety.message())
         if risk(value):
             raise ValidationError(
                 t(

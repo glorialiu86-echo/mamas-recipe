@@ -12,7 +12,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from jsonschema import ValidationError as InvalidDocument
 
-from . import community, intake, media, protocol, translations
+from . import community, intake, media, protocol, safety, translations
 from .forms import photo
 from .models import TERMS_VERSION, Book, Confirmation, Memory
 from .templatetags.words import say as t
@@ -89,6 +89,9 @@ def album(r, pk):
             context = intake.instructions(r)
             messages.error(r, intake.feedback(r, context, error))
         else:
+            if safety.denied(entries, channel="story_import"):
+                messages.error(r, safety.message())
+                return redirect("memories", pk=pk)
             with transaction.atomic():
                 attach(book, entries)
             messages.success(
@@ -117,6 +120,8 @@ def album(r, pk):
                         "Add a photo or up to 4,000 characters.",
                     )
                 )
+            if safety.denied(text, channel="story"):
+                raise ValidationError(safety.message())
             if (files or keys) and (
                 not r.POST.get("permission")
                 or sum(f.size for f in files) > 10000000
@@ -220,6 +225,9 @@ def change(r, pk):
         text = r.POST.get("text", "").strip()
         if not text or len(text) > 4000 or "\x00" in text:
             return HttpResponse(status=400)
+        if safety.denied(text, channel="story_edit"):
+            messages.error(r, safety.message())
+            return redirect("memories", pk=item.book_id)
         community.close_submission(r, item)
         if text != item.text:
             item.translations = {}

@@ -155,6 +155,8 @@ class Report(models.Model):
         indexes = [models.Index(fields=["kind", "target", "state"], name="case_target")]
 
     book = models.ForeignKey(Book, on_delete=models.CASCADE)
+    # Only a maintained decision on an exact base image, never a general report.
+    prohibited_digest = models.CharField(max_length=64, blank=True, db_index=True)
     reason = models.TextField()
     created = models.DateTimeField(auto_now_add=True)
     resolved = models.BooleanField(default=False)
@@ -292,4 +294,4 @@ class Confirmation(models.Model):
         )
 
 
-TERMS_VERSION = "2026-12-25.1"
+TERMS_VERSION = "2026-12-25.2"
