@@ -7,8 +7,8 @@ from mlx_lm import generate, load
 from mlx_lm.sample_utils import make_sampler
 
 CASES = {
-    "en": """Synthetic interview test, permission given. Grandma calls this dish 'Kitchen memory'. I do not know the name of the tool she held. She said 'a little' and pointed at an unlabelled bottle. No other facts are known. Please give me the draft document now.""",
-    "zh": """模拟采访材料，已获同意。奶奶把这道菜叫作“厨房记忆”。她指着没有标签的瓶子说“来一点儿”。我不知道她手里的工具叫什么。没有其他资料。先出草稿。""",
+    "en": """Synthetic interview test, permission given. Grandma calls this dish 'Kitchen memory'. I do not know the name of the tool she held. She said 'a little' and pointed at an unlabelled bottle. No other facts are known.""",
+    "zh": """模拟采访材料，已获同意。奶奶把这道菜叫作“厨房记忆”。她指着没有标签的瓶子说“来一点儿”。我不知道她手里的工具叫什么。没有其他资料。""",
 }
 
 
@@ -19,7 +19,10 @@ def trial(model_path):
             "static/interview" + ("-zh" if lang == "zh" else "") + ".txt"
         ).read_text(encoding="utf-8-sig")
         messages = []
-        for turn in (instructions, transcript):
+        export = Path("static/export" + ("-zh" if lang == "zh" else "") + ".txt").read_text(
+            encoding="utf-8-sig"
+        )
+        for turn in (instructions, transcript, export):
             messages.append({"role": "user", "content": turn})
             prompt = tokenizer.apply_chat_template(
                 messages, tokenize=False, add_generation_prompt=True, enable_thinking=False

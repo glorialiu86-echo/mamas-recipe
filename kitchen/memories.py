@@ -12,7 +12,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from jsonschema import ValidationError as InvalidDocument
 
-from . import community, intake, media
+from . import community, intake, media, protocol
 from .forms import photo
 from .models import Book, Memory
 from .templatetags.words import say as t
@@ -61,19 +61,17 @@ def image(r, pk):
 @login_required
 def album(r, pk):
     book = get(Book, pk=pk, family__manager=r.user)
+    context = {}
     if r.method == "POST" and "import" in r.POST:
         try:
             entries = extract(intake.unpack(intake.read_input(r)))
             if not entries:
-                raise ValueError
-        except (ValueError, KeyError, TypeError, InvalidDocument, RecursionError):
-            messages.error(
-                r,
-                t(
-                    "没读到家庭记忆。可以把家人说的话直接贴进「写几句」。",
-                    "No memories found. You can paste a recollection directly into a note.",
-                ),
-            )
+                raise protocol.FieldError(
+                    "recipe.memories missing. Include only explicitly requested, confirmed memories. If none, ask for permission first."
+                )
+        except (ValueError, KeyError, TypeError, InvalidDocument, RecursionError) as error:
+            context = intake.instructions(r)
+            messages.error(r, intake.feedback(r, context, error))
         else:
             with transaction.atomic():
                 attach(book, entries)
@@ -129,7 +127,13 @@ def album(r, pk):
     return render(
         r,
         "memories.html",
-        dict(b=book, latest=book.latest, items=book.memories.order_by("-id"), choices=labels()),
+        dict(
+            b=book,
+            latest=book.latest,
+            items=book.memories.order_by("-id"),
+            choices=labels(),
+            **context,
+        ),
     )
 
 

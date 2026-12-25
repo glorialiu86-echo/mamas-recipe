@@ -85,13 +85,20 @@ intake = {
 }
 
 
+class FieldError(ValueError):
+    def __init__(self, hint):
+        self.hint = hint
+        super().__init__(hint)
+
+
 def parse(raw, *, interview=False):
     obj = json.loads(raw)
     validate(obj, intake if interview else schema)
     d = obj["recipe"]
-    for item in d.get("ingredients", []):
+    for i, item in enumerate(d.get("ingredients", [])):
         if any("|" in v or len(v.splitlines()) > 1 for v in item.values()):
-            raise ValueError
-    if any(len(s.splitlines()) > 1 for s in d.get("steps", [])):
-        raise ValueError
+            raise FieldError(f"recipe.ingredients[{i}] · no | or line breaks")
+    for i, step in enumerate(d.get("steps", [])):
+        if len(step.splitlines()) > 1:
+            raise FieldError(f"recipe.steps[{i}] · one action per string, no line breaks")
     return obj

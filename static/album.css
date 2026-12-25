@@ -219,10 +219,12 @@ nav form[action="/language/"]:before {content:"";position:absolute;inset:0;point
 .holiday .youjiang {width:min(35vw,230px)}
 .interview-intro p {margin:6px 0;color:var(--faint)}
 .prompt-card {border:var(--frame);box-shadow:var(--lift)}
-.prompt-card p {margin:12px 0}
-#instructions {display:inline-block;margin:0 12px}
-#instructions[open] {display:block;margin:16px 0}
-#instructions summary {font-size:14px}
+.prompt-card p {margin:8px 0 0;font-size:15px}
+.prompt-card hr {border:0;border-top:1px dashed var(--line);margin:16px 0}
+.import-card h2 {margin-top:0;font-size:1.3rem}
+.prompt-card details {display:inline-block;margin:0 12px}
+.prompt-card details[open] {display:block;margin:16px 0}
+.prompt-card details summary {font-size:14px}
 .no-cover {background:radial-gradient(#fff5e427 1px,transparent 1.5px) 0 0/7px 7px,var(--rust)}
 .no-cover:before {height:24cqi;min-height:95px}
 .no-cover .pride:before {display:none}

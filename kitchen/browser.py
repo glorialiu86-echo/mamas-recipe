@@ -294,6 +294,12 @@ class ChatImport(StaticLiveServerTestCase):
                     encoding="utf-8-sig"
                 ),
             )
+            p.click("#export-copy")
+            self.assertEqual(
+                p.evaluate("navigator.clipboard.readText()"),
+                (fixtures.parent.parent / "static/export-zh.txt").read_text(encoding="utf-8-sig"),
+            )
+            expect(p.locator("#export-copy")).to_contain_text("原对话")
             p.click('a[href="/signup/"]')
             password = secrets.token_urlsafe(24)
             for field, value in {
