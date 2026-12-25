@@ -12,13 +12,19 @@ def guard(get_response):
             if cache.incr(key) > 60:
                 return HttpResponse("Please try again in a minute.", status=429)
         response = get_response(request)
-        response["Cache-Control"] = "private, no-store"
+        response.setdefault("Cache-Control", "private, no-store")
         response["Referrer-Policy"] = "same-origin"
         if not request.path.startswith("/admin/"):
+            from urllib.parse import urlsplit
+
+            origin = urlsplit(settings.PHOTO_ENDPOINT)
+            images = f" {origin.scheme}://{origin.netloc}" if settings.PHOTO_BUCKET else ""
+            if images and settings.PHOTO_STYLE == "virtual":
+                images += f" {origin.scheme}://{settings.PHOTO_BUCKET}.{origin.netloc}"
             response["Content-Security-Policy"] = (
-                "default-src 'self'; img-src 'self' blob: data:; "
+                f"default-src 'self'; img-src 'self' blob: data:{images}; "
                 "object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; "
-                "connect-src 'self' https:"
+                f"connect-src 'self' https:{images}"
             )
         return response
 

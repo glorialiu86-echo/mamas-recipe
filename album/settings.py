@@ -1,4 +1,5 @@
 import os
+import sys
 from pathlib import Path
 
 from kitchen.locales import LANGUAGES as LANGUAGES
@@ -71,6 +72,7 @@ WSGI_APPLICATION = "album.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
+        "OPTIONS": {"transaction_mode": "IMMEDIATE", "timeout": 5},
         "NAME": os.getenv("DATABASE", BASE_DIR / "db.sqlite3"),
     }
 }
@@ -127,3 +129,28 @@ CACHES = {
         "OPTIONS": {"MAX_ENTRIES": 512},
     },
 }
+
+# A private directory outside static files, or an explicitly configured S3 bucket.
+PHOTO_ROOT = Path(
+    os.getenv("PHOTO_ROOT", Path(DATABASES["default"]["NAME"]).resolve().parent / "data" / "photos")
+)
+PHOTO_BUCKET = os.getenv("PHOTO_BUCKET", "")
+PHOTO_ENDPOINT = os.getenv("PHOTO_ENDPOINT", "")
+PHOTO_REGION = os.getenv("PHOTO_REGION", "auto")
+PHOTO_STYLE = os.getenv("PHOTO_STYLE", "path")
+PHOTO_PROJECT_CAP = int(os.getenv("PHOTO_PROJECT_CAP", "5500000000"))
+PHOTO_CAP = int(os.getenv("PHOTO_CAP", "250000000"))
+PHOTO_DAILY = int(os.getenv("PHOTO_DAILY", "40"))
+PHOTO_ACCESS_KEY = os.getenv("PHOTO_ACCESS_KEY", "")
+PHOTO_SECRET_KEY = os.getenv("PHOTO_SECRET_KEY", "")
+
+DB_MAX_BYTES = int(os.getenv("DB_MAX_BYTES", "2000000000"))
+PHOTO_MIN_FREE = int(os.getenv("PHOTO_MIN_FREE", "5000000000"))
+
+if "test" in sys.argv:
+    PHOTO_MIN_FREE = 0
+    import tempfile
+
+    _test_media = tempfile.TemporaryDirectory()
+    PHOTO_BUCKET = PHOTO_ACCESS_KEY = PHOTO_SECRET_KEY = ""
+    PHOTO_ROOT = Path(_test_media.name)

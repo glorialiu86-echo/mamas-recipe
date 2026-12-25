@@ -1,0 +1,284 @@
+"""Independent private image objects. Only the final database reference is public-facing."""
+
+import io
+import json
+import shutil
+from datetime import timedelta
+from functools import lru_cache
+from urllib.parse import urlsplit
+from uuid import uuid4
+
+from botocore.exceptions import BotoCoreError, ClientError
+from django.conf import settings
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
+from django.core.files.storage import FileSystemStorage
+from django.db import transaction
+from django.db.models import Sum
+from django.http import Http404, HttpResponse, HttpResponseRedirect, JsonResponse
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+from PIL import Image
+
+from .models import Portrait
+from .templatetags.words import say as t
+
+LIMITS = {"base": (1440, 600000), "thumb": (480, 100000), "warm": (1440, 600000)}
+WINDOW = timedelta(minutes=15)
+
+
+def path(key, part, folder="photos"):
+    return f"{folder}/{key[:2]}/{key}/{part}.jpg"
+
+
+def local():
+    return FileSystemStorage(
+        location=settings.PHOTO_ROOT, file_permissions_mode=0o600, directory_permissions_mode=0o700
+    )
+
+
+@lru_cache(maxsize=4)
+def client(endpoint, region, style, access, secret):
+    import boto3
+    from botocore.config import Config
+
+    if not access or not secret:
+        raise ValueError("Dedicated photo credentials required")
+    u = urlsplit(endpoint)
+    if u.scheme != "https" and u.hostname not in ("127.0.0.1", "localhost"):
+        raise ValueError("PHOTO_ENDPOINT must use HTTPS")
+    return boto3.client(
+        "s3",
+        endpoint_url=endpoint,
+        aws_access_key_id=access,
+        aws_secret_access_key=secret,
+        region_name=region,
+        config=Config(
+            signature_version="s3v4",
+            s3={"addressing_style": style},
+            request_checksum_calculation="when_required",
+            connect_timeout=4,
+            read_timeout=12,
+            retries={"total_max_attempts": 2},
+        ),
+    )
+
+
+def s3():
+    return client(
+        settings.PHOTO_ENDPOINT,
+        settings.PHOTO_REGION,
+        settings.PHOTO_STYLE,
+        settings.PHOTO_ACCESS_KEY,
+        settings.PHOTO_SECRET_KEY,
+    )
+
+
+def encode(image, part):
+    side, cap = LIMITS[part]
+    im = image.convert("RGB")
+    im.thumbnail((side, side))
+    for quality in (84, 74, 64, 50, 38):
+        out = io.BytesIO()
+        im.save(out, "JPEG", quality=quality)
+        if out.tell() <= cap:
+            return out.getvalue()
+    raise ValidationError(t("请换一张较小的照片", "Choose a smaller photo"))
+
+
+def variants(data, warm=None):
+    base = Image.open(io.BytesIO(data))
+    result = {"base": encode(base, "base"), "thumb": encode(base, "thumb")}
+    if warm:
+        result["warm"] = encode(Image.open(io.BytesIO(warm)), "warm")
+    return result
+
+
+def put_local(key, parts):
+    disk = local()
+    for name, body in parts.items():
+        target = path(key, name)
+        if disk.save(target, ContentFile(body)) != target:
+            raise ValueError("Duplicate object name")
+
+
+def reserve(family, sizes):
+    if not isinstance(sizes, dict) or set(sizes) not in ({"base", "thumb"}, set(LIMITS)):
+        raise ValueError
+    if not all(type(v) is int and 0 < v <= LIMITS[k][1] for k, v in sizes.items()):
+        raise ValueError
+    if not settings.PHOTO_BUCKET:
+        root = settings.PHOTO_ROOT
+        while not root.exists():
+            root = root.parent
+        if shutil.disk_usage(root).free < settings.PHOTO_MIN_FREE + sum(sizes.values()):
+            raise ValidationError(t("相册空间不足", "Album storage low"))
+    with transaction.atomic():
+        qs = Portrait.objects.filter(family=family)
+        if (
+            qs.filter(created__gte=timezone.now() - timedelta(days=1)).count()
+            >= settings.PHOTO_DAILY
+        ):
+            raise ValidationError(t("今天的照片额度已用完", "Daily photo allowance reached"))
+        if (qs.aggregate(n=Sum("byte_size"))["n"] or 0) + sum(sizes.values()) > settings.PHOTO_CAP:
+            raise ValidationError(t("相册已达到容量上限", "Album storage limit reached"))
+        used = Portrait.objects.aggregate(n=Sum("byte_size"))["n"] or 0
+        if used + sum(sizes.values()) > settings.PHOTO_PROJECT_CAP:
+            raise ValidationError(t("相册空间不足", "Album storage low"))
+        return Portrait.objects.create(
+            family=family,
+            key=uuid4().hex,
+            state="pending",
+            sizes=sizes,
+            byte_size=sum(sizes.values()),
+        )
+
+
+def fallback(family, data, warm):
+    # Only private disk mode accepts a legacy multipart upload.
+    if settings.PHOTO_BUCKET:
+        raise ValidationError(
+            t("请开启浏览器脚本后重新选图", "Enable browser scripts and reselect your photo")
+        )
+    parts = variants(data, warm)
+    image = reserve(family, {k: len(v) for k, v in parts.items()})
+    put_local(image.key, parts)
+    image.state = "claimed"
+    image.save(update_fields=["state"])
+    return image
+
+
+def claim(family, key):
+    qs = Portrait.objects.filter(
+        family=family, key=key, state="ready", created__gte=timezone.now() - WINDOW
+    )
+    if not key or qs.update(state="claimed") != 1:
+        raise ValidationError(t("照片已失效，请重新选图", "Please reselect the expired photo"))
+    return Portrait.objects.get(key=key)
+
+
+def validate_header(data, part):
+    # Browser canvas output must be a JPEG of bounded dimensions without EXIF.
+    try:
+        with Image.open(io.BytesIO(data), formats=["JPEG"]) as im:
+            if (
+                max(im.size) > LIMITS[part][0]
+                or "exif" in im.info
+                or "comment" in im.info
+                or "photoshop" in im.info
+            ):
+                raise ValueError
+    except (OSError, Image.DecompressionBombError) as exc:
+        raise ValueError from exc
+
+
+def promote(obj, files):
+    bucket = settings.PHOTO_BUCKET
+    parts = {}
+    for part, size in obj.sizes.items():
+        if bucket:
+            tmp = path(obj.key, part, "incoming")
+            response = s3().get_object(Bucket=bucket, Key=tmp, Range="bytes=0-16383")
+            with response["Body"] as stream:
+                header = stream.read(16384)
+            if response["ContentType"] != "image/jpeg" or response.get("ContentRange", "").split(
+                "/"
+            )[-1] != str(size):
+                raise ValueError
+            validate_header(header, part)
+            # Freeze exactly the checked staging object. A reused PUT URL can
+            # never mutate a published key, including during a visibility change.
+            s3().copy_object(
+                Bucket=bucket,
+                Key=path(obj.key, part),
+                CopySource={"Bucket": bucket, "Key": tmp},
+                CopySourceIfMatch=response["ETag"],
+                MetadataDirective="REPLACE",
+                ContentType="image/jpeg",
+                CacheControl="private, no-store",
+            )
+        else:
+            f = files.get(part)
+            if not f or f.size != size:
+                raise ValueError
+            body = f.read()
+            validate_header(body, part)
+            with Image.open(io.BytesIO(body)) as im:
+                im.load()
+            parts[part] = body
+    if not bucket:
+        put_local(obj.key, parts)
+
+
+@require_POST
+@login_required
+def upload(request):
+    family = getattr(request.user, "family", None)
+    if not family or not request.POST.get("permission"):
+        return JsonResponse(
+            {"error": t("请先确认上传许可", "Confirm permission first")}, status=403
+        )
+    try:
+        if "sizes" in request.POST:
+            obj = reserve(family, json.loads(request.POST["sizes"]))
+            urls = {}
+            if settings.PHOTO_BUCKET:
+                for name, size in obj.sizes.items():
+                    urls[name] = s3().generate_presigned_url(
+                        "put_object",
+                        Params=dict(
+                            Bucket=settings.PHOTO_BUCKET,
+                            Key=path(obj.key, name, "incoming"),
+                            ContentType="image/jpeg",
+                            ContentLength=size,
+                        ),
+                        ExpiresIn=180,
+                    )
+            return JsonResponse({"key": obj.key, "urls": urls})
+        key = request.POST.get("key", "")
+        qs = Portrait.objects.filter(key=key, family=family, created__gte=timezone.now() - WINDOW)
+        if not key or qs.filter(state="pending").update(state="checking") != 1:
+            raise ValueError
+        promote(qs.get(), request.FILES)
+        qs.update(state="ready")
+        return JsonResponse({"ready": True})
+    except ValidationError as exc:
+        return JsonResponse({"error": exc.messages[0]}, status=429)
+    except (ClientError, BotoCoreError):
+        return JsonResponse(
+            {"error": t("存储暂时不可用，请重试", "Storage unavailable. Retry later.")}, status=502
+        )
+    except (ValueError, OSError, RecursionError):
+        return JsonResponse(
+            {"error": t("图片不符合要求，请重新选择", "Invalid photo. Choose another image.")},
+            status=400,
+        )
+
+
+def serve(request, photo, *, warm=False, download=False, public=False):
+    if photo is None or photo.state != "claimed":
+        raise Http404
+    part = "warm" if warm and "warm" in photo.sizes else "base"
+    if not download and request.GET.get("thumb") == "1":
+        part = "thumb"
+    name = path(photo.key, part)
+    if settings.PHOTO_BUCKET:
+        params = dict(Bucket=settings.PHOTO_BUCKET, Key=name)
+        if download:
+            params["ResponseContentDisposition"] = 'attachment; filename="family.jpg"'
+        if public and not download:
+            params["ResponseCacheControl"] = "private, max-age=30, must-revalidate"
+        return HttpResponseRedirect(
+            s3().generate_presigned_url("get_object", Params=params, ExpiresIn=60)
+        )
+    try:
+        with local().open(name, "rb") as f:
+            response = HttpResponse(f.read(), content_type="image/jpeg")
+    except FileNotFoundError:
+        raise Http404
+    if download:
+        response["Content-Disposition"] = 'attachment; filename="family.jpg"'
+    elif public:
+        response["Cache-Control"] = "private, max-age=60, must-revalidate"
+    return response

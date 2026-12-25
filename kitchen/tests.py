@@ -62,9 +62,9 @@ class Journey(TestCase):
         self.publish()
         self.assertContains(self.client.get(home), 'data-kind="family"')
         self.assertContains(self.anon.get(self.url), 'data-qr=""')
-        with self.settings(ALLOWED_HOSTS=["mama.spectrumlab.tech"]):
+        with self.settings(ALLOWED_HOSTS=["album.example.org"]):
             for path in ["/spring/", home, self.url]:
-                response = self.anon.get(path, secure=True, HTTP_HOST="mama.spectrumlab.tech")
+                response = self.anon.get(path, secure=True, HTTP_HOST="album.example.org")
                 self.assertContains(response, 'data-qr="data:image/png;base64,')
                 self.assertContains(response, f'data-path="{path}"')
         self.client.post(self.url + "action/", {"action": "withdraw"})
@@ -124,7 +124,7 @@ class Journey(TestCase):
         self.assertEqual(self.anon.get(self.url + "picture/").status_code, 200)
         self.assertNotIn(b"private-location", self.anon.get(self.url + "picture/").content)
         self.assertEqual(self.anon.get(self.url + "original/").status_code, 404)
-        self.assertIn(b"private-location", self.client.get(self.url + "original/").content)
+        self.assertNotIn(b"private-location", self.client.get(self.url + "original/").content)
         self.assertNotContains(self.anon.get(self.url), "private-login")
         self.client.post(self.url + "action/", {"action": "withdraw"})
         for path in ("", "export/", "picture/"):

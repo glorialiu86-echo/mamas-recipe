@@ -1,4 +1,4 @@
-"""Exercise production settings and restore on an isolated loopback instance."""
+"""Exercise production settings and restore on an isolated inherited Unix socket."""
 
 import os
 import secrets
@@ -10,15 +10,19 @@ import time
 from http.client import HTTPConnection
 from pathlib import Path
 
-from snapshot import snapshot
+from portable import verify
 
 
 def run():
     with tempfile.TemporaryDirectory() as d:
         database = Path(d) / "family.sqlite3"
-        restored = Path(d) / "restored.sqlite3"
+        package = Path(d) / "backup"
+        restored = package / "album.sqlite3"
         env = {
             **os.environ,
+            "PHOTO_BUCKET": "",
+            "PHOTO_MIN_FREE": "0",
+            "PHOTO_ROOT": str(Path(d) / "media"),
             "LOCAL_DEV": "0",
             "SECRET_KEY": secrets.token_urlsafe(64),
             "HOSTS": "localhost",
@@ -45,39 +49,72 @@ def run():
             "-v",
             "0",
             "-c",
-            "from django.contrib.auth.models import User; User.objects.create(username='restore-check')",
+            """from django.contrib.auth.models import User
+from kitchen import media
+from kitchen.models import Family,Book
+from io import BytesIO
+from PIL import Image
+f=Family.objects.create(manager=User.objects.create(username='restore-check'),name='smoke')
+data=BytesIO()
+Image.new('RGB',(100,80),'brown').save(data,'JPEG')
+obj=media.fallback(f,data.getvalue(),None)
+Book.objects.create(family=f).memories.create(kind='photo',portrait=obj)
+""",
         )
-        snapshot(database, restored)
+        subprocess.run(
+            [sys.executable, "ops/portable.py", "export", str(package)], check=True, env=env
+        )
+        part = next(package.rglob("thumb.jpg"))
+        original = part.read_bytes()
+        part.write_bytes(bytes(len(original)))
+        try:
+            verify(package)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Corrupted backup accepted")
+        part.write_bytes(original)
+        verify(package)
+        env["PHOTO_ROOT"] = str(package)
         env["DATABASE"] = str(restored)
         manage(
             "shell",
             "-v",
             "0",
             "-c",
-            "from django.contrib.auth.models import User; assert User.objects.filter(username='restore-check').exists()",
+            "from kitchen.models import Memory; from kitchen import media; obj=Memory.objects.get(book__family__manager__username='restore-check').portrait; assert media.local().exists(media.path(obj.key,'thumb'))",
         )
-        with socket.socket() as sock:
-            sock.bind(("127.0.0.1", 0))
-            port = sock.getsockname()[1]
+        address = str(Path(d) / "web.sock")
+        listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        listener.bind(address)
+        listener.listen()
+        env["SOCKET_FD"] = str(listener.fileno())
         server = subprocess.Popen(
             [
                 sys.executable,
-                "-m",
-                "gunicorn",
+                "-c",
+                """import os,sys
+os.dup2(int(os.environ['SOCKET_FD']),3)
+os.set_inheritable(3,True)
+os.environ.update(LISTEN_PID=str(os.getpid()),LISTEN_FDS="1")
+os.execv(sys.executable,[sys.executable,"-m","gunicorn",*sys.argv[1:]])""",
                 "--no-control-socket",
                 "--workers",
                 "1",
                 "--threads",
                 "4",
-                "--bind",
-                f"127.0.0.1:{port}",
                 "album.wsgi:application",
             ],
             env=env,
+            pass_fds=(listener.fileno(),),
         )
+        listener.close()
 
         def check(path, expected, https=True):
-            conn = HTTPConnection("127.0.0.1", port, timeout=5)
+            conn = HTTPConnection("localhost", timeout=5)
+            conn.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+            conn.sock.settimeout(5)
+            conn.sock.connect(address)
             conn.request(
                 "GET",
                 path,
@@ -114,6 +151,7 @@ def run():
                 "/schema.json",
                 "/static/album.css",
                 "/static/album.js",
+                "/static/photos.js",
                 "/static/kitchen.svg",
                 "/static/SKILL.md",
             ]:

@@ -24,6 +24,8 @@ def weight(doc, has_public_memory):
 
 
 def shuffle(rows, rng):
+    if hasattr(rows, "iterator"):
+        rows = rows.iterator(chunk_size=8)
     # An exponential draw per dish gives weighted sampling without replacement.
     tickets = [
         (rng.expovariate(weight(doc, extra)), book, shows) for book, shows, doc, extra in rows
@@ -51,7 +53,30 @@ def shuffle(rows, rng):
     return [book for _, book, _ in tickets]
 
 
-def draw(request, pages):
+def candidates(books, rng):
+    # Limit document parsing even on large shelves. Sample separate windows
+    # to mix unrelated families, plus windows for new and overlooked books.
+    ids = books.order_by("pk").values_list("pk", flat=True)
+    ceiling = ids.last()
+    if not ceiling:
+        return set()
+    small = list(ids[:199])
+    if len(small) < 199:
+        return set(small)
+    sample = set()
+    for _ in range(6):
+        pivot = rng.randint(1, ceiling)
+        batch = list(ids.filter(pk__gte=pivot)[:24])
+        if len(batch) < 24:
+            batch.extend(ids.filter(pk__lt=pivot)[: 24 - len(batch)])
+        sample.update(batch)
+    sample.update(ids.order_by("-pk")[:18])
+    sample.update(ids.filter(front_shows__gt=0).order_by("front_shows", "pk")[:18])
+    sample.update(ids.filter(front_shows=0)[:18])
+    return sample
+
+
+def draw(request, books, pages):
     cache = caches["discovery"]
     token = request.GET.get("draw", "")
     order = cache.get(token) if len(token) == 32 and token.isalnum() else None
@@ -60,16 +85,19 @@ def draw(request, pages):
         # Only IDs live in this short-lived pagination snapshot. Re-check all
         # publication, current version and photo permissions on every request.
         public_memory = Memory.objects.filter(book_id=OuterRef("book_id"), public=True)
-        rows = pages.order_by().values_list(
-            "book_id", "book__front_shows", "doc", Exists(public_memory)
+        rng = random.SystemRandom()
+        rows = (
+            pages(candidates(books, rng))
+            .order_by()
+            .values_list("book_id", "book__front_shows", "doc", Exists(public_memory))
         )
-        order = shuffle(rows, random.SystemRandom())
+        order = shuffle(rows, rng)
         token = ""
         if len(order) > PAGE_SIZE:
             token = uuid4().hex
             cache.set(token, order, timeout=1800)
     cards = Paginator(order, PAGE_SIZE).get_page(request.GET.get("page"))
-    current = {p.book_id: p for p in pages.filter(book_id__in=cards.object_list)}
+    current = {p.book_id: p for p in pages(cards.object_list)}
     cards.object_list = [current[k] for k in cards.object_list if k in current]
     if fresh and cards.number == 1 and request.method == "GET" and cards:
         Book.objects.filter(

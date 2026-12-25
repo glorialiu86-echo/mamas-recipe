@@ -2,6 +2,7 @@ import io
 import random
 
 from django import forms
+from django.conf import settings
 from django.contrib.auth.forms import UserCreationForm
 from django.core.exceptions import ValidationError
 from django_countries import countries
@@ -30,6 +31,10 @@ def places():
 
 
 def photo(file):
+    if settings.PHOTO_BUCKET:
+        raise ValidationError(
+            t("请开启脚本并重新选择照片", "Enable browser scripts and reselect your photo")
+        )
     if file.size > 10_000_000:
         raise ValidationError(t("请选 10 MB 以内的照片", "Choose a photo under 10 MB"))
     try:
@@ -40,8 +45,7 @@ def photo(file):
             img.thumbnail((1440, 1440))
             result = io.BytesIO()
             img.save(result, "JPEG", quality=88)
-            file.seek(0)
-            return result.getvalue(), file.read()
+            return result.getvalue()
     except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError):
         raise ValidationError(
             t(
@@ -72,7 +76,9 @@ class PhotoForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["image"].label = t("照片 · 可选", "Photo · optional")
+        self.fields["image"].label = t(
+            "照片 · 可选，只保留压缩版", "Photo · optional, compressed copies only"
+        )
         self.fields["permission"].label = t(
             "我有权上传，照片里的人已同意所选分享范围",
             "I have permission from the photographer and everyone pictured for this use",
@@ -80,6 +86,11 @@ class PhotoForm(forms.Form):
 
     def clean_image(self):
         file = self.cleaned_data.get("image")
+        key = self.data.get("photo_key")
+        if key and file:
+            raise ValidationError(t("请重新选图", "Reselect the photo"))
+        if key:
+            return key
         return photo(file) if file else None
 
     def clean(self):
@@ -153,7 +164,9 @@ class Recipe(PhotoForm):
         self.fields["no_region"].label = t(
             "当地无适用一级行政区", "No applicable first-level region"
         )
-        self.fields["warm"].label = t("使用暖色相纸，保留原图", "Warm print, keep original")
+        self.fields["warm"].label = t(
+            "使用暖色相纸，保留未加滤镜的压缩版", "Warm print, keep unfiltered compressed copy"
+        )
         self.fields["remove"].label = t("此版不沿用旧照片", "Leave out previous photo")
         self.order_fields(
             [
@@ -285,6 +298,8 @@ class Review(PhotoForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["pride"].label = t(*fields["pride"][:2])
-        self.fields["warm"].label = t("暖色相纸，保留原图", "Warm print, keep original")
+        self.fields["warm"].label = t(
+            "暖色相纸，保留未加滤镜的压缩版", "Warm print, keep unfiltered compressed copy"
+        )
         self.fields["remove"].label = t("不沿用上一版照片", "Leave out the previous photo")
         self.order_fields(["pride", "image", "permission", "warm", "remove"])

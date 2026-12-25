@@ -12,9 +12,9 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from jsonschema import ValidationError as InvalidDocument
 
-from . import intake
+from . import intake, media
 from .forms import photo
-from .models import Book, Memory, Portrait
+from .models import Book, Memory
 from .templatetags.words import say as t
 
 
@@ -55,10 +55,7 @@ def show(r, pk):
 
 def image(r, pk):
     item = get(visible(r), pk=pk, portrait__isnull=False)
-    return HttpResponse(
-        bytes(Portrait.objects.only("standard").get(pk=item.portrait_id).standard),
-        content_type="image/jpeg",
-    )
+    return media.serve(r, item.portrait, public=item.public and not item.book.hidden)
 
 
 @login_required
@@ -90,20 +87,26 @@ def album(r, pk):
             return redirect("memories", pk=pk)
     elif r.method == "POST":
         files = r.FILES.getlist("photos")
+        keys = r.POST.getlist("photo_key")
         text = r.POST.get("text", "").strip()
         kind = r.POST.get("kind", "story")
         try:
-            if not (text or files) or len(text) > 4000 or kind not in labels() or "\x00" in text:
+            if (
+                not (text or files or keys)
+                or len(text) > 4000
+                or kind not in labels()
+                or "\x00" in text
+            ):
                 raise ValidationError(
                     t(
                         "写几句或挑一张照片吧，文字最多 4000 字。",
                         "Add a photo or up to 4,000 characters.",
                     )
                 )
-            if files and (
+            if (files or keys) and (
                 not r.POST.get("permission")
                 or sum(f.size for f in files) > 10000000
-                or len(files) > 10
+                or len(files) + len(keys) > 10
             ):
                 raise ValidationError(
                     t(
@@ -115,8 +118,10 @@ def album(r, pk):
             with transaction.atomic():
                 if text:
                     book.memories.create(kind=kind, text=text)
-                for img, original in pictures:
-                    portrait = Portrait.objects.create(standard=img, original=original, warm=b"")
+                for key in keys:
+                    book.memories.create(kind="photo", portrait=media.claim(book.family, key))
+                for img in pictures:
+                    portrait = media.fallback(book.family, img, None)
                     book.memories.create(kind="photo", portrait=portrait)
             return redirect("memories", pk=pk)
         except ValidationError as exc:

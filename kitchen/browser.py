@@ -405,3 +405,120 @@ class MobileShare(StaticLiveServerTestCase):
         for book in family.books.all():
             self.assertTrue(book.latest.photo)
             self.assertFalse(book.public)
+
+
+class DirectStorage(StaticLiveServerTestCase):
+    def test_browser_bucket(self):
+        import io
+        import logging
+
+        from django.contrib.auth.models import User
+        from django.test import Client, override_settings
+        from moto.server import ThreadedMotoServer
+        from PIL import Image
+
+        from . import media
+        from .models import Book, Family
+
+        cache.clear()
+        user = User.objects.create_user("direct")
+        family = Family.objects.create(manager=user, name="test")
+        book = Book.objects.create(family=family)
+        book.pages.create(number=1, doc={"title": "test"})
+        self.client.force_login(user)
+        log = logging.getLogger("werkzeug")
+        self.addCleanup(log.setLevel, log.level)
+        log.setLevel(logging.ERROR)
+        server = ThreadedMotoServer(ip_address="127.0.0.1", port=0, verbose=False)
+        server.start()
+        self.addCleanup(server.stop)
+        host, port = server.get_host_and_port()
+        self.assertEqual(host, "127.0.0.1")
+        bucket = "private-test"
+        endpoint = f"http://{host}:{port}"
+        with override_settings(
+            PHOTO_BUCKET=bucket,
+            PHOTO_ENDPOINT=endpoint,
+            PHOTO_REGION="us-east-1",
+            PHOTO_STYLE="path",
+            PHOTO_ACCESS_KEY="test",
+            PHOTO_SECRET_KEY="test",
+        ):
+            with sync_playwright() as tool:
+                client = media.s3()
+                client.create_bucket(Bucket=bucket)
+                client.put_bucket_cors(
+                    Bucket=bucket,
+                    CORSConfiguration={
+                        "CORSRules": [
+                            dict(
+                                AllowedOrigins=[self.live_server_url],
+                                AllowedHeaders=["*"],
+                                AllowedMethods=["PUT", "GET"],
+                            )
+                        ]
+                    },
+                )
+                browser = tool.chromium.launch()
+                p = browser.new_page(is_mobile=True, viewport={"width": 375, "height": 812})
+                p.context.add_cookies(
+                    [
+                        {
+                            "name": "sessionid",
+                            "value": self.client.cookies["sessionid"].value,
+                            "url": self.live_server_url,
+                        }
+                    ]
+                )
+                puts = []
+                posts = []
+
+                def record(req):
+                    if req.method == "PUT":
+                        puts.append(req.url)
+                    if req.method == "POST":
+                        posts.append(req.post_data_buffer or b"")
+
+                p.on("request", record)
+                p.goto(self.live_server_url + f"/r/{book.pk}/memories/")
+                source = io.BytesIO()
+                exif = Image.Exif()
+                exif[270] = "private location"
+                Image.new("RGB", (2000, 1500), "orange").save(source, "JPEG", exif=exif)
+                p.set_input_files(
+                    "[name=photos]",
+                    dict(name="personal.jpg", mimeType="image/jpeg", buffer=source.getvalue()),
+                )
+                p.check("[name=permission]")
+                with p.expect_navigation(timeout=6000):
+                    p.locator("form:has([name=photos]) button").click()
+                browser.close()
+            item = book.memories.get()
+            self.assertEqual(len(puts), 2)
+            self.assertEqual(len(posts), 3)
+            self.assertTrue(
+                all(b"personal.jpg" not in data and b"\xff\xd8" not in data for data in posts)
+            )
+            link = item.get_absolute_url() + "image/"
+            self.assertEqual(Client().get(link).status_code, 404)
+            for query, width in [("", 1440), ("?thumb=1", 480)]:
+                resp = self.client.get(link + query)
+                self.assertEqual(resp.status_code, 302)
+                self.assertIn("no-store", resp["Cache-Control"])
+                self.assertIn("X-Amz-Expires=60", resp.url)
+                from urllib.request import urlopen
+
+                self.assertTrue(resp.url.startswith(endpoint + "/"))
+                with urlopen(resp.url) as response:
+                    body = response.read()
+                self.assertNotIn(b"private location", body)
+                self.assertEqual(Image.open(io.BytesIO(body)).width, width)
+            self.assertIn("content-length", puts[0])
+            last = media.path(item.portrait.key, "base")
+            before = client.get_object(Bucket=bucket, Key=last)["Body"].read()
+            client.put_object(
+                Bucket=bucket,
+                Key=media.path(item.portrait.key, "base", "incoming"),
+                Body=b"replacement",
+            )
+            self.assertEqual(client.get_object(Bucket=bucket, Key=last)["Body"].read(), before)

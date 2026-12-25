@@ -23,6 +23,13 @@ class Book(models.Model):
     hidden = models.BooleanField(default=False)
     stars = models.ManyToManyField(Family, blank=True, related_name="stars")
     proposed = models.BooleanField(default=False)
+
+    class Meta:
+        indexes = [
+            models.Index(fields=["public", "hidden", "front_shows", "id"], name="front_candidates"),
+            models.Index(fields=["public", "hidden", "id"], name="public_books"),
+        ]
+
     front_shows = models.PositiveBigIntegerField(default=0, editable=False)
 
     def get_absolute_url(self):
@@ -34,9 +41,12 @@ class Book(models.Model):
 
 
 class Portrait(models.Model):
-    original = models.BinaryField()
-    standard = models.BinaryField()
-    warm = models.BinaryField()
+    key = models.CharField(max_length=32, unique=True, null=True)
+    family = models.ForeignKey(Family, null=True, on_delete=models.PROTECT)
+    created = models.DateTimeField(auto_now_add=True, null=True)
+    byte_size = models.PositiveIntegerField(default=0)
+    sizes = models.JSONField(default=dict)
+    state = models.CharField(max_length=12, default="claimed")
 
 
 class Page(models.Model):
@@ -75,7 +85,7 @@ class Note(models.Model):
     city = models.CharField(max_length=60, blank=True)
     changes = models.TextField(blank=True)
     result = models.TextField()
-    photo = models.BinaryField(blank=True, default=bytes)
+    picture = models.ForeignKey(Portrait, null=True, blank=True, on_delete=models.PROTECT)
     hidden = models.BooleanField(default=False)
     created = models.DateTimeField(auto_now_add=True)
 

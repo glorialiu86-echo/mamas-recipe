@@ -1,0 +1,12 @@
+[Unit]
+Description=Mama's Recipe private reverse proxy socket
+
+[Socket]
+ListenStream=/run/mamas-recipe.sock
+SocketUser=root
+SocketGroup=caddy
+SocketMode=0660
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

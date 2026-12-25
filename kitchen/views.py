@@ -5,6 +5,7 @@ from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
 from django.core import signing
+from django.core.exceptions import ValidationError as PhotoError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, F, OuterRef, Q, Subquery, Sum
@@ -14,9 +15,9 @@ from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 from jsonschema import ValidationError
 
-from . import discovery, intake, mail, memories, translations
+from . import discovery, intake, mail, media, memories, translations
 from .forms import Recipe, Reply, Review, Signup, initial, warm_print
-from .models import Book, Family, Note, Page, Portrait, Report
+from .models import Book, Family, Note, Page, Report
 from .templatetags.words import say as t
 
 
@@ -80,7 +81,7 @@ def milestones(family, page=None):
         )["total"]
         or 0,
         success=reports.count(),
-        latest_success=reports.select_related("page").defer("photo").order_by("-id").first(),
+        latest_success=reports.select_related("page").order_by("-id").first(),
         places=reports.exclude(country="")
         .order_by("country")
         .values_list("country", flat=True)
@@ -120,7 +121,7 @@ def honor(r, pk, v=None):
 
 def recreation(r, pk):
     note = get(
-        Note.objects.select_related("page__book__family", "family").defer("photo"),
+        Note.objects.select_related("page__book__family", "family"),
         pk=pk,
         kind__in=["success", "attempt"],
         hidden=False,
@@ -143,25 +144,30 @@ def shelf(r, pk=None):
     latest = Page.objects.filter(book_id=OuterRef("pk"))
     if not family or family != me(r):
         latest = latest.filter(approved=True)
-    page_ids = books.annotate(
-        current_id=Subquery(latest.order_by("-number").values("id")[:1])
-    ).values("current_id")
-    shelf_pages = (
-        Page.objects.filter(id__in=page_ids)
-        .select_related("book__family")
-        .annotate(shared_cover=F("portrait__memory__public"))
-        .order_by("-id")
-    )
+
+    def selection(ids=None):
+        selected = books if ids is None else books.filter(pk__in=ids)
+        page_ids = selected.annotate(
+            current_id=Subquery(latest.order_by("-number").values("id")[:1])
+        ).values("current_id")
+        return (
+            Page.objects.filter(id__in=page_ids)
+            .select_related("book__family")
+            .annotate(shared_cover=F("portrait__memory__public"))
+            .order_by("-id")
+        )
+
     draw_token = ""
     cooks = []
     has_public = bool(family and public_books(family).exists())
     if family:
+        shelf_pages = selection()
         cooks = sorted(set(shelf_pages.values_list("doc__cook", flat=True)) - {""})
         if r.GET.get("cook"):
             shelf_pages = shelf_pages.filter(doc__cook=r.GET["cook"])
         cards = Paginator(shelf_pages, 18).get_page(r.GET.get("page"))
     else:
-        cards, draw_token = discovery.draw(r, shelf_pages)
+        cards, draw_token = discovery.draw(r, books, selection)
     for page in cards:
         translations.prepare(page, r)
     return render(
@@ -180,7 +186,7 @@ def shelf(r, pk=None):
 
 
 def letters(page):
-    return page.notes.filter(hidden=False).select_related("family").defer("photo").order_by("-id")
+    return page.notes.filter(hidden=False).select_related("family").order_by("-id")
 
 
 def detail(r, pk, v=None, reply=None):
@@ -235,6 +241,12 @@ def interview(r):
 
 def start(r):
     return render(r, "start.html", {"prompt": interview(r)})
+
+
+def save_photo(family, value, warm=False):
+    if isinstance(value, str):
+        return media.claim(family, value)
+    return media.fallback(family, value, warm_print(value) if warm else None)
 
 
 @login_required
@@ -339,19 +351,17 @@ def edit(r, pk=None, fork=None, proposal=None):
             t("已有新版本，请核对后再试", "Please review the latest version"), status=409
         )
     with transaction.atomic():
+        if b and base != b.pages.count():
+            return HttpResponse(t("版本已变更", "Version changed"), status=409)
+        try:
+            new_photo = save_photo(family, d["image"], d["warm"]) if d["image"] else None
+        except PhotoError as error:
+            return HttpResponse(error.messages[0], status=400)
         if not b:
             b = Book.objects.create(family=family, parent=parent)
-        if base != b.pages.count():
-            return HttpResponse(
-                t("已有新版本，请返回核对", "Version changed. Review latest first."),
-                status=409,
-            )
         portrait_id = prev.portrait_id if prev and not d["remove"] else None
-        if d["image"]:
-            standard, original = d["image"]
-            portrait_id = Portrait.objects.create(
-                standard=standard, original=original, warm=warm_print(standard)
-            ).pk
+        if new_photo:
+            portrait_id = new_photo.pk
             b.memories.create(kind="photo", portrait_id=portrait_id)
         memories.attach(b, memories.extract(doc))
         credits = list(prev.credits) if prev else []
@@ -434,12 +444,17 @@ def action(r, pk, v):
         d = form.cleaned_data
         if d["kind"] in ("success", "attempt") and f == b.family:
             return HttpResponse("Independent households only", status=400)
-        Note.objects.create(
-            page=p,
-            family=f,
-            photo=(d["image"] or (b"",))[0],
-            **{k: d[k] for k in ("kind", "changes", "result", "country", "region", "city")},
-        )
+        try:
+            with transaction.atomic():
+                Note.objects.create(
+                    page=p,
+                    family=f,
+                    picture=save_photo(f, d["image"]) if d["image"] else None,
+                    **{k: d[k] for k in ("kind", "changes", "result", "country", "region", "city")},
+                )
+        except PhotoError as exc:
+            form.add_error("image", exc)
+            return detail(r, pk, v, form)
     elif a == "remove":
         if not r.POST.get("id", "").isdecimal():
             raise Http404
@@ -463,26 +478,20 @@ def picture(r, pk, v, n=None, original=False):
     if original:
         if p.book.family != me(r) or not p.photo:
             raise Http404
-        return HttpResponse(
-            bytes(Portrait.objects.only("original").get(pk=p.portrait_id).original),
-            content_type="application/octet-stream",
-            headers={"Content-Disposition": 'attachment; filename="original-image"'},
-        )
-    if n:
+        return media.serve(r, p.portrait, download=True)
+    if n is not None:
         if not (p.approved and p.book.public and not p.book.hidden):
             raise Http404
-        data = get(letters(p), pk=n).photo
-    else:
-        if (
-            p.book.family != me(r)
-            and not p.book.memories.filter(portrait_id=p.portrait_id, public=True).exists()
-        ):
-            raise Http404
-        column = "warm" if p.warm else "standard"
-        data = Portrait.objects.filter(pk=p.portrait_id).values_list(column, flat=True).first()
-    if not data:
+        return media.serve(r, get(letters(p), pk=n).picture, public=True)
+    shared = p.photo and p.book.memories.filter(portrait_id=p.portrait_id, public=True).exists()
+    if not shared and p.book.family != me(r):
         raise Http404
-    return HttpResponse(bytes(data), content_type="image/jpeg")
+    return media.serve(
+        r,
+        p.portrait,
+        warm=p.warm,
+        public=shared and p.approved and p.book.public and not p.book.hidden,
+    )
 
 
 def credit(r, p):

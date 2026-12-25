@@ -1,21 +1,36 @@
 [Unit]
 Description=Mama's Recipe
-After=network.target
+Requires=mamas-recipe.socket
+After=network.target mamas-recipe.socket
+RequiresMountsFor=/var/lib/mamas-recipe/db /var/lib/mamas-recipe/media
 
 [Service]
 WorkingDirectory=/srv/mamas-recipe
-User=mama
-Group=mama
+User=mama-recipe
+Group=mama-recipe
 EnvironmentFile=/etc/mamas-recipe.env
-ExecStart=/srv/mamas-recipe/.venv/bin/gunicorn --no-control-socket --workers 1 --threads 4 --timeout 60 --bind 127.0.0.1:8077 album.wsgi:application
+ExecStartPre=/srv/mamas-recipe/.venv/bin/python /srv/mamas-recipe/ops/preflight.py
+ExecStart=/srv/mamas-recipe/.venv/bin/gunicorn --no-control-socket --workers 1 --threads 4 --timeout 60 album.wsgi:application
 Restart=on-failure
 StateDirectory=mamas-recipe
 StateDirectoryMode=0700
 UMask=0077
 PrivateTmp=yes
+MemoryHigh=288M
+MemoryMax=384M
+CPUQuota=60%
+TasksMax=48
+LimitNOFILE=1024
+IOWeight=50
+PrivateDevices=yes
+CapabilityBoundingSet=
+InaccessiblePaths=-/var/backups/mamas-recipe
+ProtectKernelTunables=yes
+ProtectControlGroups=yes
 ProtectSystem=strict
 ProtectHome=yes
 NoNewPrivileges=yes
 
-[Install]
-WantedBy=multi-user.target
+RestrictSUIDSGID=yes
+ProtectKernelModules=yes
+ProtectProc=invisible

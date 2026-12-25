@@ -1,0 +1,83 @@
+from datetime import timedelta
+
+from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
+from django.core.management import call_command
+from django.test import TestCase, override_settings
+from django.utils import timezone
+
+from . import media
+from .models import Book, Family, Portrait
+from .tests import sample_image
+
+
+class Storage(TestCase):
+    def test_scope_limits_and_retirement(self):
+        family = Family.objects.create(manager=User.objects.create(username="one"), name="family")
+        other = Family.objects.create(manager=User.objects.create(username="two"), name="other")
+        sizes = {"base": 100, "thumb": 50}
+        with self.assertRaises(ValueError):
+            media.reserve(family, dict(sizes, thumb=100001))
+        with override_settings(PHOTO_CAP=149), self.assertRaises(ValidationError):
+            media.reserve(family, sizes)
+        with override_settings(PHOTO_PROJECT_CAP=149), self.assertRaises(ValidationError):
+            media.reserve(other, sizes)
+        row = media.reserve(family, sizes)
+        with override_settings(PHOTO_PROJECT_CAP=299), self.assertRaises(ValidationError):
+            media.reserve(other, sizes)
+        with override_settings(PHOTO_DAILY=1), self.assertRaises(ValidationError):
+            media.reserve(family, sizes)
+        row.state = "ready"
+        row.save()
+        with self.assertRaises(ValidationError):
+            media.claim(other, row.key)
+        media.claim(family, row.key)
+        with self.assertRaises(ValidationError):
+            media.claim(family, row.key)
+        kept = media.fallback(family, sample_image().read(), None)
+        Book.objects.create(family=family).memories.create(kind="photo", portrait=kept)
+        Portrait.objects.update(created=timezone.now() - timedelta(days=2))
+        call_command("clean_photos")
+        self.assertEqual(Portrait.objects.count(), 2)
+        call_command("clean_photos", apply=True)
+        self.assertEqual(Portrait.objects.get(), kept)
+        self.assertTrue(media.local().exists(media.path(kept.key, "base")))
+
+    def test_dedicated_credentials_only(self):
+        with self.assertRaises(ValueError):
+            media.client("https://bucket.invalid", "auto", "path", "", "")
+        with self.assertRaises(ValueError):
+            media.client("http://bucket.invalid", "auto", "path", "test", "test")
+
+    def test_host_isolation(self):
+        from unittest.mock import patch
+
+        from ops import preflight
+
+        env = dict(
+            HOSTS="album.example.org",
+            SECRET_KEY="a" * 64,
+            DATABASE=str(preflight.STATE / "db/album.sqlite3"),
+            PHOTO_ROOT=str(preflight.STATE / "media"),
+        )
+        with patch("pathlib.Path.is_mount", return_value=False), self.assertRaises(SystemExit):
+            preflight.check(env)
+        with (
+            patch("pathlib.Path.is_file", return_value=True),
+            patch("ops.preflight.check_volume", return_value=1),
+            self.assertRaises(SystemExit),
+        ):
+            preflight.check(env)
+        with (
+            patch("pathlib.Path.is_file", return_value=True),
+            patch("ops.preflight.check_volume", side_effect=[1, 2]),
+        ):
+            preflight.check(env)
+        for key, value in [
+            ("HOSTS", "*"),
+            ("DATABASE", "/tmp/other"),
+            ("PHOTO_ROOT", "/tmp/other"),
+            ("LOCAL_DEV", "1"),
+        ]:
+            with self.assertRaises(SystemExit):
+                preflight.check({**env, key: value})

@@ -21,7 +21,7 @@
 {% if owner or memories %}
 <section class="keepsakes narrow">
 {% if memories %}<h2>{% say "我家的这一页" "In our family album" %}</h2>
-<div class="reel shared-reel">{% for item in memories %}<a class="{% if item.portrait_id %}photo{% else %}entry{% endif %}" href="{{ item.get_absolute_url }}">{% include 'keepsake.html' %}</a>{% endfor %}</div>{% endif %}
+<div class="reel shared-reel">{% for item in memories %}<a class="{% if item.portrait_id %}photo{% else %}entry{% endif %}" href="{{ item.get_absolute_url }}">{% include 'keepsake.html' with compact_image=True %}</a>{% endfor %}</div>{% endif %}
 {% if owner %}<a class="permalink" href="{% url 'memories' b.pk %}">{% say "翻开家庭记忆 · 写几句，放照片" "Family memories · write or add photos" %} →</a>
 {% if has_private_cover %}<small>{% say "这张封面照仍是私藏。想展示它，请到相册里单独确认。" "Your cover is private. Preview and share it separately in the album." %}</small>{% endif %}{% endif %}
 </section>{% endif %}
@@ -31,7 +31,7 @@
 <button class="plain" id="copy">{% say "复制原文" "Copy original" %}</button>
 <a href="{{ p.get_absolute_url }}export/">↓ JSON</a>
 {% if owner %}<a href="{{ p.get_absolute_url }}languages/">{% say "添加或校对译文" "Add or review translations" %}</a>{% endif %}
-{% if owner and p.photo %}<a href="{{ p.get_absolute_url }}original/">{% say "下载原图" "Original photo" %}</a>{% endif %}</div>
+{% if owner and p.photo %}<a href="{{ p.get_absolute_url }}original/">{% say "下载未加滤镜的压缩版" "Unfiltered compressed photo" %}</a>{% endif %}</div>
 <p id="translation" data-source="{{ d.language }}" data-prepared="{{ p.localized|yesno:'yes,no' }}" data-public="{{ public|yesno:'yes,no' }}">{% say "原文为准。设备不支持本地翻译时可复制原文。" "The original is authoritative. Copy it if on-device translation is unavailable." %}</p>
 {{ d|json_script:"doc" }}
 <p class="notice">{% say "这是家庭经验，未经食品安全验证。请核对过敏原及当地食品安全指引，关键条件不明时先向家人确认。" "Unverified family knowledge. Check allergens and local food safety guidance. Clarify uncertain conditions before cooking." %}</p>
@@ -64,7 +64,7 @@
 <h2 id="letters">{% say "从别家的厨房寄来" "Letters from other kitchens" %} · v{{ p.number }}</h2>
 {% for note in notes %}<div class="paper" id="letter-{{ note.pk }}"><small>#{{ note.id }}　{{ note.kind }}　{{ note.country|country }} {{ note.region }} {{ note.city }}</small><h3>{{ note.family }}</h3>
 {% if note.kind == "success" or note.kind == "attempt" %}<a class="permalink" href="{{ note.get_absolute_url }}">{% say "打开复现记录" "Open recreation" %} ↗</a>{% endif %}
-{% if note.photo %}<img loading="lazy" decoding="async" src="{{ p.get_absolute_url }}picture/{{ note.id }}/" alt="{{ note.family }}">{% endif %}
+{% if note.picture_id %}<img loading="lazy" decoding="async" src="{{ p.get_absolute_url }}picture/{{ note.id }}/?thumb=1" alt="{{ note.family }}">{% endif %}
 <p>{{ note.changes|linebreaksbr }}</p><p>{{ note.result|linebreaksbr }}</p>
 {% if user.family == note.family %}<form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}<input type="hidden" name="id" value="{{ note.id }}"><button name="action" value="remove">{% say "删除来信" "Delete letter" %}</button></form>{% endif %}</div>
 {% empty %}<p>{% say "试着做过？给大厨捎句话，讲讲这道菜在你家上桌的那一刻。" "Tried it? Tell the family how it went." %}</p>{% endfor %}

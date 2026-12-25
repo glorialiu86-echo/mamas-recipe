@@ -1,9 +1,9 @@
-{$DOMAIN:mama.spectrumlab.tech} {
-    request_body {
-        max_size 12MB
-    }
-    reverse_proxy 127.0.0.1:8077 {
-        header_up X-Real-IP {remote_host}
-        header_up X-Forwarded-Proto https
-    }
+{$MAMA_DOMAIN:album.invalid} {
+	request_body {
+		max_size 12MB
+	}
+	reverse_proxy unix//run/mamas-recipe.sock {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-Proto https
+	}
 }

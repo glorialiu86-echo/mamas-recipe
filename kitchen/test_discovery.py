@@ -136,3 +136,16 @@ class Discovery(TestCase):
         draws = [discovery.shuffle(rows, rng) for _ in range(200)]
         self.assertLess(sum(24 in order[:4] for order in draws), 70)
         self.assertTrue(all(len(set(order)) == 25 for order in draws))
+
+    def test_large_draw_has_bounded_work(self):
+        old = [self.add(50) for _ in range(215)]
+        overlooked = self.add(1)
+        unseen = self.add(0)
+        ids = discovery.candidates(
+            Book.objects.filter(public=True, hidden=False), random.Random(11)
+        )
+        self.assertLessEqual(len(ids), 198)
+        self.assertTrue({overlooked.pk, unseen.pk} <= ids)
+        self.assertTrue(ids.intersection(b.pk for b in old))
+        cards = self.client.get("/").context["cards"]
+        self.assertTrue({overlooked.pk, unseen.pk} <= {p.book_id for p in cards[:4]})
