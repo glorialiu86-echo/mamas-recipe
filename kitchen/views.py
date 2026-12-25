@@ -2,7 +2,6 @@ import json
 import re
 import secrets
 
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -298,38 +297,8 @@ def detail(r, pk, v=None, reply=None):
     )
 
 
-def interview(r):
-    suffix = "-zh" if r.LANGUAGE_CODE.startswith("zh") else ""
-    return (settings.BASE_DIR / "static" / f"interview{suffix}.txt").read_text(encoding="utf-8-sig")
-
-
-def import_problem(r, context):
-    if "preview" in r.POST:
-        message = t(
-            "这份预览已失效。请重新粘贴或选择文件，再核对一遍。",
-            "This preview is no longer valid. Paste or select the document again.",
-        )
-    elif bool(r.POST.get("raw", "").strip()) == bool(r.FILES.get("document")):
-        message = t(
-            "请粘贴一份回复，或选择一个文件，二选一。",
-            "Paste one reply or choose one file, but not both.",
-        )
-    elif (r.FILES.get("document") and r.FILES["document"].size > intake.MAX_BYTES) or len(
-        r.POST.get("raw", "").encode()
-    ) > intake.MAX_BYTES:
-        message = t(
-            "这份记录超过了 500 KB。请只带回最后的文字草稿，照片可以单独添加。",
-            "This exceeds 500 KB. Bring back only the final text draft. Add photos separately.",
-        )
-    else:
-        message = t(
-            "还没读到完整记录。把下面的修正指令贴回原对话，请它重新整理。",
-            "We couldn't read the full draft. Paste the correction request below into your original conversation.",
-        )
-        context["repair"] = t(
-            "上一份回复没有成功导入。请只修正格式，不补写任何经历、食材、做法、用量或感受。按最初的采访指令重新给出一个完整的 mama/1 文档。顶层只保留 format 和 recipe，直接发送一个合法的 JSON 对象，不加解释。不要添加骄傲宣言、授权或公开设置。用双引号，所有食材的名称、数量和单位都用原话字符串，保留模糊说法。食材和步骤用数组，步骤每项是一句原话。检查国家用已确认的两位字母代码，语言用语言代码，不确定就省略。家庭记忆只能单独放在 memories。资料不足也可以给不完整草稿。请保留全部已确认内容，不要省略结尾。",
-            "The last draft did not import. Correct the format only. Never invent events, ingredients, instructions, amounts or feelings. Follow the original interview instructions and return one complete mama/1 JSON object with only format and recipe at the top, without commentary. Do not include pride, consent or visibility. Use double quotes. Keep ingredient names, amounts and units as verbatim strings including imprecise wording. Ingredients and steps must be arrays, one action string per step. Use a confirmed two-letter country code and a language code, omitting unknown values. Keep memories only in memories. A partial draft is fine. Preserve all confirmed details and include the entire ending.",
-        )
+def import_problem(r, context, error):
+    message = intake.feedback(r, context, error)
     messages.error(r, message)
     return render(r, "start.html", context)
 
@@ -353,7 +322,7 @@ def guest_review(r, doc, token, signup_form=None, login_form=None):
 @require_http_methods(["GET", "POST"])
 @sensitive_post_parameters()
 def start(r):
-    context = {"prompt": interview(r)}
+    context = intake.instructions(r)
     if r.method == "GET":
         return render(r, "start.html", context)
     if r.user.is_authenticated:
@@ -362,8 +331,8 @@ def start(r):
         return HttpResponse(status=429)
     try:
         doc = intake.unpack(intake.read_input(r))
-    except (ValueError, KeyError, TypeError, ValidationError, RecursionError):
-        return import_problem(r, context)
+    except (ValueError, KeyError, TypeError, ValidationError, RecursionError) as error:
+        return import_problem(r, context, error)
     # Only a random binding lives in the session. The document travels in
     # the private response and subsequent same-origin POST body, never a URL.
     binding = r.session.setdefault("guest_preview", secrets.token_urlsafe(32))
@@ -475,7 +444,9 @@ def edit(r, pk=None, fork=None, proposal=None):
         data.update(cook=prev.doc["cook"])
     data.update(pride="", story="")
     data.update(base=prev.number if prev else 0, warm=prev.warm if prev else True)
-    context = dict(b=b, source=source, branch=branch, parent=parent, prev=prev, prompt=interview(r))
+    context = dict(
+        b=b, source=source, branch=branch, parent=parent, prev=prev, **intake.instructions(r)
+    )
     if prev and not branch:
         context.update(intake.follow_up(prev.doc, context["prompt"]))
     base = data["base"]
@@ -500,10 +471,10 @@ def edit(r, pk=None, fork=None, proposal=None):
             TypeError,
             ValidationError,
             RecursionError,
-        ):
+        ) as error:
             if asynchronous:
                 return JsonResponse({"expired": True}, status=400)
-            return import_problem(r, context)
+            return import_problem(r, context, error)
         if not form.is_valid():
             if asynchronous:
                 return JsonResponse({"error": next(iter(form.errors.values()))[0]}, status=400)

@@ -436,6 +436,9 @@ class Journey(TestCase):
         self.assertEqual(book.memories.filter(public=False).count(), 4)
         manage = book.get_absolute_url() + "memories/"
         self.assertEqual(self.guest.get(manage).status_code, 404)
+        failed = self.client.post(manage, {"import": "", "raw": '{"recipe":{"title":"SECRET"}}'})
+        self.assertIn("recipe.memories missing", failed.context["repair"])
+        self.assertNotIn("SECRET", failed.context["repair"])
         self.client.post(manage, dict(photos=[sample_image(), sample_image()], permission="on"))
         pictures = list(book.memories.filter(kind="photo"))
         self.assertEqual(len(pictures), 2)
@@ -586,6 +589,51 @@ class Journey(TestCase):
         self.assertNotContains(review, "MY WORDS")
         self.assertNotContains(review, "SECRET MOMENT")
         self.assertEqual(self.p.book.pages.count(), 1)
+
+    def test_two_standalone_prompts(self):
+        from . import protocol
+
+        for locale in ("zh-CN", "en"):
+            for client, url in ((Client(), "/start/"), (self.client, "/record/")):
+                response = client.get(url, HTTP_ACCEPT_LANGUAGE=locale)
+                interview = response.context["prompt"]
+                export = response.context["export_prompt"]
+                self.assertNotIn("JSON", interview)
+                self.assertNotIn("recipe.memories", interview)
+                self.assertIn("pride" if locale == "en" else "骄傲宣言", interview)
+                self.assertIn("pride", export)
+                self.assertEqual(json.loads(export.splitlines()[-1]), protocol.intake)
+                self.assertNotIn("pride", protocol.intake["properties"]["recipe"]["properties"])
+                self.assertContains(response, 'id="export-copy"')
+
+    def test_specific_safe_corrections(self):
+        guest = Client()
+        for raw, detail in [
+            ('{"recipe":{"title":"SECRET"', "column"),
+            ('{"recipe":{"title":"SECRET","title":"B"}}', "Duplicate"),
+            ('{"recipe":{"SECRET":1}}', "unsupported"),
+            (
+                '{"recipe":{"ingredients":[{"name":"SECRET","amount":2}]}}',
+                "recipe.ingredients[0].amount",
+            ),
+            ('{"recipe":{"ingredients":[{"name":"SECRET|1"}]}}', "no |"),
+            (
+                '{"recipe":{"memories":[{"kind":"SECRET","text":"SECRET"}]}}',
+                "recipe.memories[0].kind",
+            ),
+            ('{"recipe":{"title":"SECRET","region":"SECRET","no_region":true}}', "conflicts"),
+            ('{"recipe":{"title":"SECRET","country":"ZZ"}}', "ISO"),
+            ('{"recipe":{"steps":["SECRET\\nB"]}}', "recipe.steps[0]"),
+        ]:
+            for client, url in ((guest, "/start/"), (self.client, "/record/")):
+                with self.subTest(detail=detail, url=url):
+                    response = client.post(
+                        url, {"raw": raw, "import": ""}, HTTP_ACCEPT_LANGUAGE="en"
+                    )
+                    repair = response.context["repair"]
+                    self.assertIn(detail, repair.splitlines()[1])
+                    self.assertTrue(repair.endswith(response.context["export_prompt"]))
+                    self.assertNotIn("SECRET", repair)
 
     def test_repair_does_not_relay_data(self):
         for raw in (

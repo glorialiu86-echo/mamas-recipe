@@ -22,6 +22,11 @@ def labels(rows):
 
 
 READING = labels("""
+Start interview|Iniciar entrevista|Inizia l’intervista|Commencer l’entretien|取材を始める|Iniciar entrevista|Interview starten|인터뷰 시작
+Organize recipe|Organizar receta|Organizza ricetta|Organiser la recette|レシピをまとめる|Organizar receita|Rezept ordnen|레시피 정리
+Import & publish|Importar y publicar|Importa e pubblica|Importer et publier|取り込み・公開|Importar e publicar|Importieren und veröffentlichen|가져오기 및 공개
+Paste into a new AI chat. Ask your family first.|Pega en un chat nuevo de IA. Pide permiso primero.|Incolla in una nuova chat IA. Prima chiedi il permesso.|Collez dans une nouvelle discussion IA. Demandez d’abord la permission.|家族の了承を得て、新しいAIチャットに貼り付けてください。|Cole em um novo chat de IA. Peça permissão primeiro.|In einen neuen KI-Chat einfügen. Frag zuerst deine Familie.|가족에게 먼저 동의를 구하고 새 AI 대화에 붙여넣으세요.
+Paste into the same chat. You can save a draft anytime.|Pega en el mismo chat. Guarda un borrador cuando quieras.|Incolla nella stessa chat. Puoi salvare una bozza quando vuoi.|Collez dans le même fil. Enregistrez un brouillon à tout moment.|同じチャットに貼り付けてください。途中でも保存できます。|Cole no mesmo chat. Salve um rascunho quando quiser.|Im selben Chat einfügen. Entwürfe kannst du jederzeit speichern.|같은 대화에 붙여넣으세요. 언제든 초안을 저장할 수 있어요.
 Our story|Historia|Storia|Notre histoire|想い|História|Über uns|이야기
 Our album|Mi álbum|Album|Mon album|家族のアルバム|Meu álbum|Mein Album|우리 앨범
 Sign in|Entrar|Accedi|Connexion|ログイン|Entrar|Anmelden|로그인

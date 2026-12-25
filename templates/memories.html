@@ -15,10 +15,11 @@
 </form>
 </details>
 <details {% if 'import' in request.POST %}open{% endif %}><summary>{% say "从采访里只带回故事" "Bring back just the memories" %}</summary>
-<p>{% say "把采访指令交给自己的聊天 AI，告诉它这次想聊回忆。也可以口述，请它按原意整理，核对后再带回来。只收录记忆，配方和宣言都不变。" "Use the interview prompts with your AI. Ask to focus on memories. Dictate a story and check any edits before bringing it back. Your recipe and pride line stay unchanged." %}</p>
+<p>{% say "把采访指令交给自己的聊天 AI，告诉它这次想聊回忆。也可以口述，请它按原意整理，核对后点「整理菜谱」，把指令贴回原对话。只收录记忆，配方和宣言都不变。" "Use the interview prompts with your AI. Ask to focus on memories. Dictate a story and check any edits, then paste “Organize recipe” into the same chat. Your recipe and pride line stay unchanged." %}</p>
 <a href="/start/#interview-copy" target="_blank" rel="noopener">{% say "取采访指令" "Get interview prompts" %} ↗</a>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}
-<label>{% say "粘贴完整回复" "Paste the full reply" %}<textarea name="raw" rows="4" maxlength="500000" autocapitalize="none" spellcheck="false">{{ request.POST.raw }}</textarea></label>
+{% include "repair.html" %}
+<label>{% say "粘贴完整回复" "Paste the full reply" %}<textarea id="raw" name="raw" rows="4" maxlength="500000" autocapitalize="none" spellcheck="false">{{ request.POST.raw }}</textarea></label>
 <label>{% say "或者选择文档" "Or choose a document" %}<input type="file" name="document" accept=".json,.md,.txt,text/plain,application/json,text/markdown"></label>
 <button name="import">{% say "只把记忆放进私人相册" "Save only memories privately" %}</button>
 </form></details>
