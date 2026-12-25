@@ -188,6 +188,9 @@ class TwoKitchens(StaticLiveServerTestCase):
             java_script_enabled=False,
             viewport={"width": 375, "height": 812},
         )
+        guest.goto(url + "card/")
+        guest.locator(".scan-open").click()
+        expect(guest).to_have_url(url)
         note_path = b.locator(".honor a[href^='/recreation/']").get_attribute("href")
         for path in [album_path, album_path + "honors/", note_path]:
             self.assertEqual(guest.goto(base + path + "?utm_source=test").status, 200)

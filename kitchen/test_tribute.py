@@ -18,6 +18,33 @@ class TributeTest(TestCase):
         self.setup = self.link + "setup/"
         self.picture = self.p.book.memories.get(kind="photo")
 
+    def test_scanned_card_tracks_photo_permission_and_original_version(self):
+        link = self.url + "card/"
+        book = self.p.book
+        book.pages.create(number=2, approved=True, doc={**self.p.doc, "title": "NEW VERSION"})
+        portrait = self.picture.portrait
+        portrait.sizes["mask"] = 100
+        portrait.save()
+        for visitor in (self.client, self.anon):
+            response = visitor.get(link + "?utm_source=test")
+            self.assertContains(response, self.words)
+            self.assertContains(response, self.p.doc["title"])
+            self.assertNotContains(response, "NEW VERSION")
+            self.assertContains(response, f'class="scan-open btn" href="{self.url}"')
+            self.assertNotContains(response, "data-cut")
+            self.assertNotContains(response, "/picture/")
+        self.picture.public = True
+        self.picture.save()
+        self.assertContains(self.anon.get(link), "data-cut=")
+        self.client.post(self.picture.get_absolute_url() + "change/", dict(action="hide"))
+        self.assertNotContains(self.anon.get(link), "/picture/")
+        art = self.anon.get(link + "?art=1").json()["content"]
+        self.assertFalse(art["photo"] or art["mask"])
+        book.public = False
+        book.save()
+        for path in (link, link + "?art=1", self.url):
+            self.assertEqual(self.anon.get(path).status_code, 404)
+
     def preview(self, relation="daughter", **options):
         response = self.client.post(
             self.setup, dict(relation=relation, action="preview", **options)
