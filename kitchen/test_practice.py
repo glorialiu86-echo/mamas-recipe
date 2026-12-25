@@ -20,6 +20,38 @@ class PortionMath(SimpleTestCase):
         )
         return practice.compare(doc, {**data, **changes})[0]
 
+    def test_multilingual_measured_amounts(self):
+        units = [
+            ("人", "克", "千克", "毫克", "升", "毫升"),
+            ("people", "grams", "kilograms", "milligrams", "litres", "millilitres"),
+            ("personas", "gramos", "kilogramos", "miligramos", "litros", "mililitros"),
+            ("persone", "grammi", "chilogrammi", "milligrammi", "litri", "millilitri"),
+            ("personnes", "grammes", "kilogrammes", "milligrammes", "litres", "millilitres"),
+            ("人前", "グラム", "キログラム", "ミリグラム", "リットル", "ミリリットル"),
+            ("pessoas", "gramas", "quilogramas", "miligramas", "litros", "mililitros"),
+            ("Personen", "Gramm", "Kilogramm", "Milligramm", "Liter", "Milliliter"),
+            ("인분", "그램", "킬로그램", "밀리그램", "리터", "밀리리터"),
+        ]
+        for people, grams, _, _, source_litre, _ in units:
+            old = dict(
+                name="TEST", amount="100", unit=grams, original="家里的一把", basis="measured"
+            )
+            doc = dict(yield_text=f"2 {people}", ingredients=[old])
+            for diners, _, kg, mg, litre, ml in units:
+                with self.subTest(source=people, target=diners):
+                    item = dict(action="amount", ref=1, amount="¼", unit=kg)
+                    data = dict(comparable=True, actual_yield=f"4 {diners}", items=[item])
+                    row = practice.compare(doc, data)[0]
+                    self.assertEqual((row["symbol"], row["delta"]), ("↑", "25%"))
+                    self.assertEqual(row["before"], f"TEST 100 {grams} · 家里的一把")
+                    self.assertEqual(row["after"], f"TEST ¼ {kg}")
+                    self.assertEqual(practice.ratio(f"1 {grams}", f"1000 {mg}"), 1)
+                    self.assertEqual(practice.ratio(f"1 {source_litre}", f"1000 {ml}"), 1)
+                    self.assertIsNone(practice.ratio(f"1 {grams}", f"1 {litre}"))
+                    self.assertIsNone(practice.ratio("2份", f"4 {diners}"))
+                    item["basis"] = "estimated"
+                    self.assertEqual(practice.compare(doc, data)[0]["delta"], "")
+
     def test_normalize_whole_batch_first(self):
         for locale, label in [
             ("zh-hans", "比例不变"),
