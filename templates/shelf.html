@@ -1,4 +1,6 @@
 {% extends 'base.html' %}{% load words static %}
+{% block title %}{% if album %}{{ album }} · {% endif %}Mama’s Recipe{% endblock %}
+{% block social %}{% if has_public %}{% include 'social.html' with path=album.get_absolute_url headline=album summary="Come for the recipes. Stay for the love." %}{% elif not album %}{% include 'social.html' with path="/" headline="Mama’s Recipe" summary="Come for the recipes. Stay for the love." %}{% endif %}{% endblock %}
 {% block main %}
 {% if album %}
   <section class="honor">
@@ -6,7 +8,8 @@
     <h1>{{ album }}</h1>
     {% if has_public %}
       {% include 'honors.html' %}
-      {% include 'card_controls.html' with kind='family' path=album.get_absolute_url %}
+      <a class="permalink" href="{{ album.get_absolute_url }}honors/">{% say "打开家庭荣誉卡" "Open family honors" %} →</a>
+      {% include 'card_controls.html'  with kind='family' path=album.get_absolute_url %}
     {% elif owner %}<p>{% say "今天的头条，先念给家里人听。愿意分享的时候，再把这一页翻给大家看。" "Read today’s headline at home first. Open the album to others whenever you’re ready." %}</p>{% endif %}
   </section>
   {% if cooks %}
@@ -16,51 +19,15 @@
     </div>
   {% endif %}
 {% else %}
-  <h1 class="slogan" lang="en">Come for the recipes. <i>Stay for the love.</i></h1>
-  {% if cards %}<a class="spring-link" href="/spring/">{% say "春节回家，采访一下妈妈" "Interview Mum this Lunar New Year" %}　·　{% say "领一份采访小抄" "Interview prompts" %} →</a>
-    {% if cards.number == 1 %}
-      {% with p=cards.0 %}
-        <section class="hero tribute">
-          <a class="print heroart" href="{{ p.get_absolute_url }}">
-            {% if p.photo %}
-              <img src="{{ p.get_absolute_url }}picture/" alt="{{ p.doc.cook }} · {{ p.doc.title }}">
-              <em>{{ p.doc.cook }} ♡</em>
-            {% else %}
-              <img src="{% static 'kitchen.svg' %}" alt="">
-              <em>{% say "回家吃饭啦！" "Dinner’s ready!" %} ♡</em>
-            {% endif %}
-          </a>
-          <div>
-            {% include 'pride.html' %}
-            <div class="byline">
-              <a href="{{ p.get_absolute_url }}">{% if p.doc.title %}{% line p p.doc.title %}{% else %}{% say "还没取名的家常菜" "An unnamed family dish" %}{% endif %}　→</a>
-              <span>☆ {{ p.star_count }}</span>
-            </div>
-            <a class="visit" href="{{ p.book.family.get_absolute_url }}">{% say "翻开这家人的相册" "Visit the family album" %} ↗</a>
-          </div>
-        </section>
-      {% endwith %}
-    {% endif %}
-  {% else %}
-    {% include 'spring_hero.html' %}
-  {% endif %}
+  <div class="welcome"><h1 lang="en">Come for the recipes. <i>Stay for the love.</i></h1>
+  {% if cards %}<a href="/spring/">{% say "春节回家，采访一下妈妈" "Interview Mum this Lunar New Year" %} ↗</a>{% endif %}</div>
+  {% if not cards %}{% include 'spring_hero.html' %}{% endif %}
 {% endif %}
-{% if not album and not cards %}{% include 'spring_benefits.html' %}{% endif %}
-{% if album or cards|length != 1 or cards.number != 1 %}
-  <div class="sectionhead">
-    <h2>{% if album %}{% say "家里的拿手菜" "Family specialties" %}{% elif cards %}{% say "听听他们怎么夸家人" "What we love about our families" %}{% else %}{% say "翻开家庭相册" "From the albums" %}{% endif %}</h2>
-    <span aria-hidden="true">♡</span>
-  </div>
-  <div class="grid">
-    {% for p in cards %}
-      {% if album or not forloop.first or cards.number != 1 %}
-        <a class="print" href="{{ p.get_absolute_url }}">
-          {% if p.photo %}<img loading="lazy" src="{{ p.get_absolute_url }}picture/" alt="{{ p.doc.cook }}">{% endif %}
-          {% include 'pride.html' %}
-          <div class="byline"><span>{% if p.doc.title %}{% line p p.doc.title %}{% else %}{% say "还没取名的家常菜" "An unnamed family dish" %}{% endif %}　→</span><span>☆ {{ p.star_count }}</span></div>
-        </a>
-      {% endif %}
-    {% empty %}
+{% if album %}<h2>{% say "家里的拿手菜" "Family specialties" %}</h2>{% endif %}
+<div class="snapshots">
+  {% for p in cards %}
+    {% include 'pride.html' %}
+  {% empty %}
       <div class="empty">
         <img src="{% static 'bowl.svg' %}" alt="">
         <h3>{% say "这一页，留给家人的第一张合照。" "A space for the first family photo." %}</h3>
@@ -69,7 +36,6 @@
       </div>
     {% endfor %}
   </div>
-{% endif %}
 {% if cards.has_other_pages %}
   <div class="row turnpage">
     {% if cards.has_previous %}<a href="?cook={{ request.GET.cook|urlencode }}&amp;page={{ cards.previous_page_number }}">← {% say "上一页" "Previous" %}</a>{% endif %}
@@ -77,5 +43,5 @@
     {% if cards.has_next %}<a href="?cook={{ request.GET.cook|urlencode }}&amp;page={{ cards.next_page_number }}">{% say "下一页" "Next" %} →</a>{% endif %}
   </div>
 {% endif %}
-{% if not album and cards and cards.number == 1 %}{% include 'spring_benefits.html' %}{% endif %}
+{% if not album and cards.number == 1 %}{% include 'spring_benefits.html' %}{% endif %}
 {% endblock %}

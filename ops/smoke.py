@@ -106,6 +106,8 @@ def run():
                 "/spring/",
                 "/static/postcard.js",
                 "/static/lantern.svg",
+                "/static/globe.svg",
+                "/static/share.jpg",
                 "/signup/",
                 "/login/",
                 "/about/",

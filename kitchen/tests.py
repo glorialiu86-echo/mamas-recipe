@@ -73,6 +73,38 @@ class Journey(TestCase):
         for path in [self.url, home]:
             self.assertNotContains(self.client.get(path), 'class="postcard"')
 
+    def test_public_permalinks(self):
+        self.save(image=sample_image(), permission="on")
+        self.publish()
+        n = Note.objects.create(
+            family=self.other.family, page=self.p, kind="attempt", result='TEST "result" <tag>'
+        )
+        home = self.home.get_absolute_url()
+        paths = [
+            self.url,
+            self.p.book.get_absolute_url(),
+            home,
+            home + "honors/",
+            self.url + "card/",
+            n.get_absolute_url(),
+        ]
+        for path in paths:
+            response = self.anon.get(path + "?ref=private-filter")
+            self.assertContains(response, f'property="og:url" content="http://testserver{path}"')
+            self.assertContains(response, 'property="og:image"')
+            self.assertNotContains(response, "private-login")
+        self.assertContains(self.anon.get(paths[-1]), "&lt;tag&gt;")
+        for kind, hidden in [("issue", False), ("success", True)]:
+            n.kind, n.hidden = kind, hidden
+            n.save()
+            self.assertEqual(self.anon.get(paths[-1]).status_code, 404)
+        n.hidden = False
+        n.save()
+        self.client.post(self.url + "action/", {"action": "withdraw"})
+        for path in paths + [self.url + "picture/"]:
+            self.assertEqual(self.anon.get(path).status_code, 404)
+        self.assertNotContains(self.client.get(self.url), "og:description")
+
     def test_permissions(self):
         self.save(image=sample_image(), permission="on", warm="on")
         for who in [self.guest, self.anon]:

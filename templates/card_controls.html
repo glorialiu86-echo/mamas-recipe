@@ -15,7 +15,7 @@
     <img alt="{% say '分享卡预览' 'Card preview' %}">
     <a download="mamas-recipe-{{ kind }}.png">{% say "保存图片 ↓" "Save image ↓" %}</a>
     <button class="plain send-card" type="button" hidden>{% say "分享图片 ↗" "Share image ↗" %}</button>
-    <small>{% if not qr %}{% say "本地预览没有公网二维码。" "Local previews have no public QR code." %}{% endif %}{% say "图片保存后无法随网页撤回。" "Saved copies remain after withdrawal." %}</small>
+    <small>{% say "也可以长按图片保存。" "You can also press and hold to save." %}{% if not qr %}{% say "本地预览没有公网二维码。" "Local previews have no public QR code." %}{% endif %}{% say "图片保存后无法随网页撤回。" "Saved copies remain after withdrawal." %}</small>
   </div>
   <small class="card-status" role="status"></small>
 </div>

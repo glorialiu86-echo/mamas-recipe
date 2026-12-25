@@ -1,5 +1,6 @@
 {% extends 'base.html' %}{% load words %}
 {% block title %}{% say "春节回家，采访一下妈妈" "Interview Mum this Lunar New Year" %} · Mama’s Recipe{% endblock %}
+{% block social %}{% say "春节回家，采访一下妈妈" "Interview Mum this Lunar New Year" as headline %}{% include 'social.html' with path="/spring/" summary="Come for the recipes. Stay for the love." %}{% endblock %}
 {% block main %}
 {% include 'spring_hero.html' with special=True %}
 <div class="narrow">

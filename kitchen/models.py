@@ -63,6 +63,9 @@ class Page(models.Model):
 
 
 class Note(models.Model):
+    def get_absolute_url(self):
+        return reverse("recreation", args=[self.pk])
+
     page = models.ForeignKey(Page, on_delete=models.CASCADE, related_name="notes")
     family = models.ForeignKey(Family, on_delete=models.PROTECT)
     kind = models.CharField(max_length=15)

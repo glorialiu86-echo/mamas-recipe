@@ -254,3 +254,54 @@ if(byId("interview-copy")) byId("interview-copy").onclick=async function(){
     this.textContent=local("已经选好，请复制","Selected · copy now");
   }
 };
+
+for (const input of document.querySelectorAll('input[type=file][name=image]')) {
+  const preview = document.createElement("img");
+  const tip = document.createElement("small");
+  tip.setAttribute("role","status");
+  preview.alt = local("上传前预览", "Photo preview");
+  preview.hidden = true;
+  preview.className = "upload-preview";
+  input.after(tip,preview);
+  input.onchange = () => {
+    if (preview.src) URL.revokeObjectURL(preview.src);
+    preview.hidden = true;
+    const file = input.files[0];
+    if (!file) return;
+    function reject() {
+      input.value = "";
+      tip.textContent = local("请选择 10 MB、2400 万像素以内的 JPG、PNG 或 WebP 照片。","Choose JPG, PNG or WebP up to 10 MB and 24 MP.");
+    }
+    if (file.size > 10000000) return reject();
+    preview.onerror = reject;
+    preview.onload = () => {
+      if (preview.naturalWidth*preview.naturalHeight>24000000) return reject();
+      preview.hidden = false;
+      tip.textContent = local("确认照片和家人同意后再保存。","Check your photo and family’s permission before saving.");
+    };
+    preview.src = URL.createObjectURL(file);
+  };
+}
+
+// Keep common Chinese words together without changing the family's text.
+if (typeof Intl.Segmenter === "function") {
+  const words = new Intl.Segmenter("zh", {granularity:"word"});
+  for (const el of document.querySelectorAll(".moment .pride,.welcome a,.family-story .pride")) {
+    const walker = document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+      if (!/[\u3400-\u9fff]/.test(node.data)) continue;
+      const fragment = document.createDocumentFragment();
+      for (const {segment} of words.segment(node.data)) {
+        if (/^[\u3400-\u9fff]{2,6}$/.test(segment)) {
+          const word = document.createElement("span");
+          word.style.whiteSpace = "nowrap";
+          word.textContent = segment;
+          fragment.append(word);
+        } else fragment.append(segment);
+      }
+      node.replaceWith(fragment);
+    }
+  }
+}

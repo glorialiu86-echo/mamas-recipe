@@ -157,11 +157,25 @@ class TwoKitchens(StaticLiveServerTestCase):
         b.click(".make-card")
         expect(b.locator(".card-output img")).to_be_visible()
         album_path = a.locator('a[href^="/family/"]').first.get_attribute("href")
+        guest = browser.new_page(
+            is_mobile=True,
+            has_touch=True,
+            java_script_enabled=False,
+            viewport={"width": 375, "height": 812},
+        )
+        note_path = b.locator(".honor a[href^='/recreation/']").get_attribute("href")
+        for path in [album_path, album_path + "honors/", note_path]:
+            self.assertEqual(guest.goto(base + path + "?utm_source=test").status, 200)
+            expect(guest.locator('meta[property="og:url"]')).to_have_attribute(
+                "content", base + path
+            )
+        expect(guest.locator("body")).to_contain_text("TEST result")
+        guest.close()
         for page in [a, b]:
             for path in ["/", album_path, "/record/", url, "/about/"]:
                 page.goto(base + path if path.startswith("/") else path)
                 if path in (album_path, url):
-                    expect(page.locator(".honor a[href*='#letter-']")).to_be_visible()
+                    expect(page.locator(".honor a[href^='/recreation/']")).to_be_visible()
                     expect(page.locator(".card-stats")).to_contain_text("1 Star")
                 if path in ("/", album_path, url):
                     expect(page.locator("blockquote.pride")).to_have_text(pride)
@@ -281,3 +295,75 @@ class ChatImport(StaticLiveServerTestCase):
         for page in Page.objects.all():
             self.assertEqual(page.doc["ingredients"], [])
             self.assertEqual(page.doc["country"], "")
+
+
+class MobileShare(StaticLiveServerTestCase):
+    def test_mobile_read_and_import(self):
+        from pathlib import Path
+
+        from django.contrib.auth.models import User
+
+        from .models import Family
+
+        cache.clear()
+        user = User.objects.create_user("mobile")
+        family = Family.objects.create(name="TEST kitchen", manager=user)
+        self.client.force_login(user)
+        draft = (Path(__file__).parent / "fixtures/gemini-draft.txt").read_text()
+        with sync_playwright() as tool:
+            for engine, agent, width in [
+                (tool.chromium, "MicroMessenger", 390),
+                (tool.webkit, "Weibo", 375),
+                (tool.chromium, "Reddit", 360),
+            ]:
+                browser = engine.launch()
+                try:
+                    context = browser.new_context(
+                        is_mobile=True,
+                        has_touch=True,
+                        locale="zh-CN",
+                        user_agent="Mozilla/5.0 " + agent,
+                        viewport={"width": width, "height": 820},
+                    )
+                    context.add_cookies(
+                        [
+                            {
+                                "name": "sessionid",
+                                "value": self.client.cookies["sessionid"].value,
+                                "url": self.live_server_url,
+                            }
+                        ]
+                    )
+                    p = context.new_page()
+                    p.set_default_timeout(5000)
+                    p.goto(self.live_server_url + "/record/")
+                    p.tap("#raw")
+                    if engine.name == "chromium":
+                        context.grant_permissions(["clipboard-read", "clipboard-write"])
+                        p.evaluate("(text) => navigator.clipboard.writeText(text)", draft)
+                        p.keyboard.press("ControlOrMeta+v")
+                    else:
+                        p.keyboard.insert_text(draft)
+                    expect(p.locator("#raw")).to_have_value(draft, timeout=2000)
+                    p.tap("button[name=import]")
+                    expect(p.locator("#recipe")).to_contain_text("没标签的瓶子里是什么")
+                    p.fill("#id_pride", "测试家庭的手写宣言")
+                    p.set_input_files(
+                        "#id_image",
+                        {
+                            "name": "mobile.jpg",
+                            "mimeType": "image/jpeg",
+                            "buffer": sample_image().read(),
+                        },
+                    )
+                    expect(p.locator(".upload-preview")).to_be_visible()
+                    p.check("#id_permission")
+                    p.locator("form:has(#id_pride) button").last.tap()
+                    expect(p.locator(".full-photo img")).to_be_visible()
+                    expect(p.locator(".postcard")).to_have_count(0)
+                finally:
+                    browser.close()
+        self.assertEqual(family.books.count(), 3)
+        for book in family.books.all():
+            self.assertTrue(book.latest.photo)
+            self.assertFalse(book.public)

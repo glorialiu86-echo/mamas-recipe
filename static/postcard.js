@@ -94,16 +94,26 @@
         await navigator.clipboard.writeText(url);
         status.textContent = local("链接已复制", "Link copied");
       } catch (err) {
-        if (err.name !== "AbortError") status.textContent = url;
+        if (err.name !== "AbortError") {
+          const field = document.createElement("input");
+          field.readOnly = true;
+          field.value = url;
+          status.replaceChildren(local("长按复制链接","Press and hold to copy"),field);
+          field.select();
+        }
       }
     };
     const make = find(".make-card");
+    if (!make) continue;
     make.onclick = async () => {
       make.disabled = true;
       try {
         const blob = await render(root);
         const link = find("a[download]");
-        find("img").src = link.href = URL.createObjectURL(blob);
+        link.href = URL.createObjectURL(blob);
+        const reader = new FileReader();
+        reader.onload = () => { find("img").src = reader.result; };
+        reader.readAsDataURL(blob);
         find(".card-output").hidden = false;
         make.hidden = true;
         const data = {files:[new File([blob], link.download, {type:"image/png"})]};

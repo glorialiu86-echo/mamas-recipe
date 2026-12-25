@@ -21,7 +21,7 @@
 <h2>{% say "看看这一页长什么样" "Preview your page" %}</h2>
 {% if user.is_authenticated %}
 <form method="post" enctype="multipart/form-data" action="{% if b %}{{ request.path }}{% else %}/record/{% endif %}">{% csrf_token %}
-<label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea id="raw" name="raw" rows="4" maxlength="500000" placeholder="{% say '不用删开头和结尾，也不用自己改格式。' 'No need to edit the formatting.' %}">{{ request.POST.raw }}</textarea></label>
+<label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea id="raw" autocorrect="off" spellcheck="false" autocapitalize="none" name="raw" rows="4" maxlength="500000" placeholder="{% say '不用删开头和结尾，也不用自己改格式。' 'No need to edit the formatting.' %}">{{ request.POST.raw }}</textarea></label>
 <p><label>{% say "或者选择它给你的文档（500 KB 以内）" "Or choose its document (up to 500 KB)" %}<input type="file" name="document" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label></p>
 <button name="import">{% say "翻开预览 →" "Preview →" %}</button></form>
 {% else %}

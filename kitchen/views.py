@@ -62,6 +62,75 @@ def mine(r):
     return redirect(me(r) or "/")
 
 
+def public_books(family):
+    return family.books.filter(public=True, hidden=False, pages__approved=True).distinct()
+
+
+def milestones(family, page=None):
+    books = public_books(family)
+    reports = Note.objects.filter(
+        page__book__in=books, page__approved=True, hidden=False, kind="success"
+    ).exclude(family=family)
+    if page:
+        reports = reports.filter(page=page)
+        books = books.filter(pk=page.book_id)
+    return dict(
+        stars=books.annotate(total_stars=Count("stars", distinct=True)).aggregate(
+            total=Sum("total_stars")
+        )["total"]
+        or 0,
+        success=reports.count(),
+        latest_success=reports.select_related("page").defer("photo").order_by("-id").first(),
+        places=reports.exclude(country="")
+        .order_by("country")
+        .values_list("country", flat=True)
+        .distinct(),
+    )
+
+
+def honor(r, pk, v=None):
+    if v is None:
+        family = get(Family, pk=pk)
+        if not public_books(family).exists():
+            raise Http404
+        page = None
+    else:
+        page = get(
+            Page.objects.select_related("book__family"),
+            book_id=pk,
+            number=v,
+            approved=True,
+            book__public=True,
+            book__hidden=False,
+        )
+        family = page.book.family
+    return render(
+        r,
+        "honor_page.html",
+        dict(
+            album=None if page else family,
+            p=page,
+            b=page.book if page else None,
+            d=page.doc if page else None,
+            owner=family == me(r),
+            **milestones(family, page),
+        ),
+    )
+
+
+def recreation(r, pk):
+    note = get(
+        Note.objects.select_related("page__book__family", "family").defer("photo"),
+        pk=pk,
+        kind__in=["success", "attempt"],
+        hidden=False,
+        page__approved=True,
+        page__book__public=True,
+        page__book__hidden=False,
+    )
+    return render(r, "recreation.html", dict(note=note, p=note.page))
+
+
 def shelf(r, pk=None):
     family = get(Family, pk=pk) if pk else None
     books = (
@@ -71,12 +140,6 @@ def shelf(r, pk=None):
     )
     if family and family != me(r) and not books.exists():
         raise Http404
-    reports = Note.objects.filter(
-        page__book__in=books.filter(public=True, hidden=False),
-        page__approved=True,
-        hidden=False,
-        kind="success",
-    ).exclude(family=family)
     latest = Page.objects.filter(book_id=OuterRef("pk"))
     if not family or family != me(r):
         latest = latest.filter(approved=True)
@@ -90,16 +153,9 @@ def shelf(r, pk=None):
         .order_by("-id")
     )
     cooks = []
-    stars = 0
-    published = books.filter(public=True, hidden=False)
+    has_public = bool(family and public_books(family).exists())
     if family:
         cooks = sorted(set(shelf_pages.values_list("doc__cook", flat=True)) - {""})
-        stars = (
-            published.annotate(total_stars=Count("stars")).aggregate(total=Sum("total_stars"))[
-                "total"
-            ]
-            or 0
-        )
         if r.GET.get("cook"):
             shelf_pages = shelf_pages.filter(doc__cook=r.GET["cook"])
     else:
@@ -117,16 +173,8 @@ def shelf(r, pk=None):
             owner=family and family == me(r),
             cards=cards,
             cooks=cooks,
-            stars=stars,
-            has_public=bool(family and published.exists()),
-            latest_success=reports.select_related("page", "family")
-            .defer("photo")
-            .order_by("-id")
-            .first()
-            if family
-            else None,
-            success=reports.count(),
-            places=reports.exclude(country="").values_list("country", flat=True).distinct(),
+            has_public=has_public,
+            **(milestones(family) if has_public else {}),
         ),
     )
 
@@ -141,11 +189,6 @@ def detail(r, pk, v=None, reply=None):
     owner = b.family == me(r)
     public = b.public and p.approved and not b.hidden
     translations.prepare(p, r)
-    successes = (
-        letters(p).filter(kind="success").exclude(family=b.family)
-        if public
-        else Note.objects.none()
-    )
     reply = reply or Reply()
     if owner:
         reply.fields["kind"].choices = reply.fields["kind"].choices[2:]
@@ -167,12 +210,7 @@ def detail(r, pk, v=None, reply=None):
             reply=reply,
             current=p == pages(r, b).last(),
             notes=letters(p) if public else [],
-            success=successes.count(),
-            places=successes.exclude(country="")
-            .order_by("country")
-            .values_list("country", flat=True)
-            .distinct(),
-            latest_success=successes.first(),
+            **(milestones(b.family, p) if public else {}),
             starred=b.stars.filter(pk=me(r).pk).exists() if me(r) else False,
             proposals=Book.objects.filter(parent__book=b, public=True, hidden=False, proposed=True)
             if owner

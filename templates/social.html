@@ -1,0 +1,12 @@
+{% load static %}{% static "share.jpg" as cover %}
+<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ path }}">
+<meta name="description" content="{{ summary|truncatechars:180 }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Mama’s Recipe">
+<meta property="og:title" content="{{ headline }}">
+<meta property="og:description" content="{{ summary|truncatechars:180 }}">
+<meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{{ path }}">
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{{ cover }}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">

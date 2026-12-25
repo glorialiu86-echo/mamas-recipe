@@ -1,0 +1,14 @@
+{% extends 'base.html' %}{% load words %}
+{% block title %}{{ note.family }} · {{ p.doc.title }} · Mama’s Recipe{% endblock %}
+{% block social %}{% include 'social.html' with path=request.path headline=p.doc.title summary=note.result %}{% endblock %}
+{% block main %}
+<article class="narrow paper">
+<small>{{ note.country|country }} {{ note.region }} {{ note.city }} · {{ note.created|date:"Y.m.d" }}</small>
+<h1>{{ note.family }} · {{ p.doc.title }}</h1>
+<b>{% if note.kind == "success" %}{% say "我做出来了" "I made it" %}{% else %}{% say "尝试记录" "Attempt" %}{% endif %}</b>
+{% if note.photo %}<img src="{{ p.get_absolute_url }}picture/{{ note.pk }}/" alt="{{ p.doc.title }}">{% endif %}
+<p>{{ note.result|linebreaksbr }}</p><p>{{ note.changes|linebreaksbr }}</p>
+<a href="{{ p.get_absolute_url }}">{{ p.book.family }} · {{ p.doc.cook }} · {{ p.doc.title }} v{{ p.number }} →</a>
+<div class="postcard" data-path="{{ request.path }}"><button type="button" class="plain share">{% say "分享复现记录 ↗" "Share recreation ↗" %}</button><small class="card-status" role="status"></small></div>
+</article>
+{% endblock %}

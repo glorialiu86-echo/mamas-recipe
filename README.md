@@ -8,6 +8,10 @@
 
 A noncommercial, self-hostable family cookbook. Each household keeps an album. Each dish credits the person who makes it. The recorder writes one line about what makes them proud. Ask before recording and again before sharing. Keep the cook’s words, even when measurements are unknown.
 
+## Mobile web
+
+Open [the mobile web checklist](docs/mobile-web.md) for public links, preview checks and device coverage. Public reading works without an account, app or installation. The first release targets the web. Native clients and PWA installation are outside the launch path.
+
 ## Run locally
 
 Use Python 3.13. The local setting is for loopback development only.
@@ -28,7 +32,7 @@ A family can request private correspondence from a public recipe. The other fami
 ## Check the release
 
 ```sh
-python -m playwright install chromium
+python -m playwright install chromium webkit
 python manage.py collectstatic --noinput
 python manage.py makemigrations --check --dry-run
 python manage.py test kitchen.tests kitchen.test_mail kitchen.browser
