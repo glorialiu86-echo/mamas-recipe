@@ -5,7 +5,8 @@
 {% if not token %}{% include 'social.html' with path=poster_info.path headline=headline summary=invite %}{% endif %}
 <link rel="stylesheet" href="{% static 'theme.css' %}">
 <link rel="stylesheet" href="{% static 'tribute.css' %}">
-{% if not token %}<script defer src="{% static 'cover.js' %}"></script>{% endif %}</head>
+{% if not token %}<script defer src="{% static 'cover.js' %}"></script>
+<script defer src="{% static 'postcard.js' %}" data-copied="{% say '链接已复制' 'Link copied' %}" data-hold="{% say '长按复制链接' 'Press and hold to copy' %}"></script>{% endif %}</head>
 <body>
 <main>{% if token %}<aside>{% say "预览 · 还没有分享" "Preview · not shared yet" %}</aside>{% endif %}
 <article>
