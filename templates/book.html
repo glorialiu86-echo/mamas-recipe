@@ -49,11 +49,11 @@
 {% if public %}<a href="/about/#terms">Family Share / 1</a>{% endif %}</article>
 {% if public %}{% include 'write_letter.html' %}
 <section class="honor narrow" id="postcard">
-<small>{{ d.cook }}　/　{{ d.title }} · v{{ p.number }}</small>
+<small>{{ d.cook }}　/　<bdi id="poster-title" translate="no">{{ poster_info.title }}</bdi> · v{{ p.number }}</small>
 {% include "poster_actions.html" %}
 {% if owner and tribute %}<a class="under" href="{{ p.get_absolute_url }}thanks/setup/">{% say "管理家人版" "Manage family edition" %}</a>{% endif %}
 <div id="recipe-honors">{% include 'honors.html' %}</div>
-<a class="permalink" href="{{ p.get_absolute_url }}card/">{% say "分享卡" "Open recipe card" %} →</a>
+<a class="permalink" href="{{ poster_info.path }}">{% say "分享卡" "Open recipe card" %} →</a>
 </section>{% endif %}
 
 <div class="narrow">

@@ -71,6 +71,7 @@ def info(request, page, card=None):
     )
     highlights = doc.get("highlights", [])
     translated = False
+    fallback = False
     title = doc["title"]
     if source != lang:
         manual = dict(zip(translations.lines(doc), page.translations.get(lang, [])))
@@ -83,6 +84,8 @@ def info(request, page, card=None):
                 highlights = cached.ready.get("highlights", [])
                 title = cached.ready["title"]
                 translated = True
+            else:
+                fallback = True
     photo = ""
     portrait = None
     if public_cover(page):
@@ -106,6 +109,7 @@ def info(request, page, card=None):
         title=title,
         highlights=highlights,
         machine_highlights=translated,
+        fallback=fallback,
         quote=doc["pride"],
         family=page.book.family.name,
         location=location,

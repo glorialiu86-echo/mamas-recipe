@@ -4,18 +4,56 @@
   const root=$("actions"), data=root.dataset, status=$("message"), button=$("save");
   const info=JSON.parse($("poster-info").textContent);
   const url=new URL(info.path,location.origin);
-  const check=new URL(url);
-  check.searchParams.set("art","1");
+  const picker=$("poster-lang");
+  let selected=picker.value;
   $("wechat").hidden=!/MicroMessenger/i.test(navigator.userAgent);
-  $("poster-lang").onchange=function(){
+  async function projection(dest,signal){
+    const check=new URL(dest);
+    check.searchParams.set("art","1");
+    const response=await fetch(check,{cache:"no-store",redirect:"error",signal});
+    if(!response.ok) throw Error();
+    return response.json();
+  }
+  picker.onchange=async function(){
     const dest=new URL(url);
     dest.searchParams.set("lang",this.value);
-    location.assign(dest);
+    // Standalone cards have their own translated headline and no draft.
+    if(!$("postcard")) return location.assign(dest);
+    const controls=[picker,button,$("copy-link"),$("send")];
+    controls.forEach(el=>el.disabled=true);
+    clearPoster();
+    status.textContent="…";
+    let timer;
+    try {
+      const controller=new AbortController();
+      timer=setTimeout(()=>controller.abort(),10000);
+      const {content,qr}=await projection(dest,controller.signal);
+      const lines=document.querySelectorAll("#postcard .poster-picks div");
+      if(content.path!==dest.pathname+dest.search || content.quote!==info.quote ||
+        content.kind!=="recorder" || content.highlights.length!==lines.length) throw Error();
+      url.href=dest.href;
+      selected=this.value;
+      Object.assign(info,content);
+      data.public=info.path;
+      data.qr=qr;
+      $("poster-title").textContent=info.title;
+      lines.forEach((line,i)=>line.textContent=info.highlights[i]);
+      $("poster-auto").hidden=!info.machine_highlights;
+      $("poster-source").hidden=!info.fallback;
+      const family=root.querySelector(".family-side");
+      if(family && !family.pathname.endsWith("/setup/")) family.search=dest.search;
+      document.querySelector("#postcard .permalink").href=info.path;
+      status.textContent="";
+    } catch {
+      this.value=selected;
+      status.textContent=picker.dataset.retry;
+    } finally {
+      clearTimeout(timer);
+      controls.forEach(el=>el.disabled=false);
+    }
   };
   async function verify(refresh=false){
-    const response=await fetch(check,{cache:"no-store",redirect:"error"});
-    if(!response.ok) throw Error();
-    const latest=await response.json();
+    const latest=await projection(url);
     if(refresh && info.kind==="recorder") info.honors=latest.content.honors;
     if(refresh && info.kind==="cook"){
       info.awards=latest.content.awards;
@@ -24,12 +62,19 @@
     if(JSON.stringify(latest.content)!==JSON.stringify(info)) throw Error();
     return latest.qr;
   }
-  function stale(){
-    status.textContent=data.failed;
+  function clearPoster(){
+    if(blobURL) URL.revokeObjectURL(blobURL);
+    blobURL=null;
+    $("send-image").onclick=null;
+    $("send-image").hidden=true;
     $("output").hidden=true;
     $("poster").removeAttribute("src");
     $("download").removeAttribute("href");
-    button.disabled=false;
+  }
+  function stale(){
+    clearPoster();
+    status.textContent=data.failed;
+    picker.disabled=button.disabled=false;
   }
   async function copy(){
     try { await navigator.clipboard.writeText(url.href);status.textContent=data.copy; }
@@ -337,12 +382,11 @@
   }
   let blobURL;
   button.onclick=async ()=>{
-    button.disabled=true;$("output").hidden=true;$("send-image").hidden=true;status.textContent="…";
+    picker.disabled=button.disabled=true;clearPoster();status.textContent="…";
     try {
       let timer;
       const deadline=new Promise((_,reject)=>{timer=setTimeout(reject,25000);});
       const blob=await Promise.race([render(),deadline]).finally(()=>clearTimeout(timer));
-      if(blobURL) URL.revokeObjectURL(blobURL);
       blobURL=URL.createObjectURL(blob);
       const download=$("download");
       download.href=blobURL;
@@ -352,7 +396,7 @@
         $("output").hidden=false;
         status.textContent="";
         $("output").scrollIntoView({block:"start"});
-        button.disabled=false;
+        picker.disabled=button.disabled=false;
       };
       reader.onerror=stale;
       reader.readAsDataURL(blob);

@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% load words %}
-{% block title %}★ {% if album %}{{ album }}{% else %}{{ d.title }}{% endif %} · Mama’s Recipe{% endblock %}
-{% block social %}{% if album %}{% say "家庭荣誉卡" "Family honors" as label %}{% include 'social.html' with path=request.path headline=album summary=label %}{% else %}{% include 'social.html' with path=request.path headline=d.title summary=d.pride %}{% endif %}{% endblock %}
+{% block title %}★ {% if album %}{{ album }}{% else %}{{ poster_info.title }}{% endif %} · Mama’s Recipe{% endblock %}
+{% block social %}{% if album %}{% say "家庭荣誉卡" "Family honors" as label %}{% include 'social.html' with path=request.path headline=album summary=label %}{% else %}{% include 'social.html' with path=poster_info.path headline=poster_info.title summary=d.pride %}{% endif %}{% endblock %}
 {% block main %}
 <section class="honor narrow">
 {% if album %}<small>{% say "家庭荣誉卡" "Family honors" %}</small><h1>{{ album }}</h1>

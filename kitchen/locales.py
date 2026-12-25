@@ -193,6 +193,8 @@ Mom|Mamá|Mamma|Maman|お母さん|Mãe|Mama|엄마
 Dad|Papá|Papà|Papa|お父さん|Pai|Papa|아빠
 Grandma|Abuela|Nonna|Mamie|おばあちゃん|Avó|Oma|할머니
 Grandpa|Abuelo|Nonno|Papi|おじいちゃん|Avô|Opa|할아버지
+No translation yet · showing original text|Aún sin traducción · texto original|Traduzione non disponibile · testo originale|Traduction indisponible · texte original|未翻訳のため原文を表示中|Sem tradução · texto original|Noch keine Übersetzung · Originaltext|번역이 없어 원문을 표시합니다
+Couldn’t switch languages. Try again.|No se pudo cambiar el idioma. Vuelve a intentarlo.|Cambio di lingua non riuscito. Riprova.|Changement de langue impossible. Réessayez.|言語を変更できませんでした。もう一度お試しください。|Não foi possível mudar o idioma. Tente novamente.|Sprachwechsel fehlgeschlagen. Versuch es erneut.|언어를 바꾸지 못했어요. 다시 시도해 주세요.
 Machine translated|Traducción automática|Traduzione automatica|Traduction automatique|機械翻訳|Tradução automática|Maschinell übersetzt|기계 번역
 Copy translation request|Copiar instrucción|Copia istruzioni|Copier la consigne|翻訳指示をコピー|Copiar instruções|Übersetzungsauftrag kopieren|번역 요청 복사
 Side by side|En paralelo|A confronto|Côte à côte|対訳|Lado a lado|Parallel lesen|나란히 보기
