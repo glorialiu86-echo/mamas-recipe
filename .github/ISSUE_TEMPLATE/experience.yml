@@ -1,0 +1,26 @@
+name: 使用问题 · Something went wrong
+description: 导入、翻译、手机操作或其他使用问题 · Import, language, phone or other issues
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **这里的内容所有人都能看到。** 用虚构内容举例。请勿粘贴真实采访、照片、链接、密码、密钥或邀请信息。举报和撤回请在站内操作。
+
+        **This is public.** Use invented examples. Omit real interviews, photos, links, passwords, keys and invitations. Use the site to report or withdraw content.
+  - type: input
+    id: context
+    attributes:
+      label: 当时用的设备、浏览器和语言 · Device, browser and language
+      placeholder: Android · 微信 WeChat · 中文
+  - type: textarea
+    id: experience
+    attributes:
+      label: 哪一步卡住了？ · Where did you get stuck?
+      description: 说说你点了什么、看到了什么。 · Tell us what you tapped and what appeared.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 希望看到什么？ · What would you expect?
+      description: 如果是翻译问题，可用虚构例句给出更自然的说法。 · For a translation issue, suggest a natural wording with a fictional example.

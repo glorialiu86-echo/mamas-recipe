@@ -84,4 +84,6 @@ Use the draft schema for ordinary AI chat replies. The recorder writes the pride
 
 ## Contribute
 
+[一起参与 · Contributor guide](CONTRIBUTING.md) · [反馈使用问题 · Report a problem](https://github.com/glorialiu86-echo/mamas-recipe/issues/new?template=experience.yml) · [自动检查 · Verify](https://github.com/glorialiu86-echo/mamas-recipe/actions/workflows/verify.yml)
+
 Open a focused issue or pull request with reproduction steps and tests. Keep feedback kind and specific. Do not publish personal information. Preserve provenance, positive-only recognition, consent and original measurements. Use the in-site report form for family content concerns.
