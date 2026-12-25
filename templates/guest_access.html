@@ -1,0 +1,17 @@
+{% load words %}
+<section class="paper" id="keep">
+<h2>{% say "想把这一页留下来吗？" "Want to keep this page?" %}</h2>
+<p>{% say "这份预览还没存进相册。请在半小时内继续，不用再粘贴。登录后可以加照片、亲手写一句夸奖，再决定是否私藏。" "This preview isn’t saved. Continue within 30 minutes without pasting again. After signing in, you can add a photo and your own words before saving privately." %}</p>
+<details {% if new_album.errors %}open{% endif %}><summary>{% say "第一次来，建一本家庭相册" "Start a family album" %}</summary>
+<form method="post" action="/start/keep/#keep">{% csrf_token %}
+<input type="hidden" name="guest_token" value="{{ token }}">
+{{ new_album.as_p }}
+<button name="enter" value="signup">{% say "建好相册，继续核对" "Create album and continue" %}</button>
+</form></details>
+<details {% if existing_album.errors %}open{% endif %}><summary>{% say "已有相册，登录接着看" "Sign in to my album" %}</summary>
+<form method="post" action="/start/keep/#keep">{% csrf_token %}
+<input type="hidden" name="guest_token" value="{{ token }}">
+{{ existing_album.as_p }}
+<button name="enter" value="login">{% say "登录，继续核对" "Sign in and continue" %}</button>
+</form></details>
+</section>

@@ -19,7 +19,7 @@ The [interview document](interview.schema.json) accepts an optional `recipe.memo
 
 Each item belongs to the dish across versions. Saving a new document adds private memories without replacing earlier ones. Importing from the album saves only memories. Neither route accepts visibility flags inside a memory. The recorder writes every pride line independently. The site discards any imported pride and does not prefill it from earlier versions. A faithful translation is separate from the original.
 
-A manager can publish an individual item after preview. Editing a story makes it private again. No recipe publication, withdrawal or fork changes item permissions. An item marked public has a standalone link even when the recipe is private. Hiding the entire dish for moderation also suppresses those links. Neither private nor public memories join recipe exports, translation bundles, forks, merges or generated share cards. Public memories remain outside the recipe license. Existing saved copies cannot be revoked.
+A manager can publish an individual item after preview. Editing a story makes it private again. No recipe publication, withdrawal or fork changes item permissions. An item marked public has a standalone link even when the recipe is private. Hiding the entire dish for moderation also suppresses those links. Neither private nor public memories join recipe exports, translation bundles, forks or merges. Share cards omit memories by default. For a [cook’s keepsake](tribute.md) the manager can explicitly choose one already public portrait, preview it and confirm consent. Making that photo private removes it from the live keepsake. Public memories remain outside the recipe license. Existing saved copies cannot be revoked.
 
 ## Family Share / 1
 

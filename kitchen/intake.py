@@ -125,9 +125,9 @@ def missing(d):
     return gaps
 
 
-def seal(request, doc, base):
+def seal(request, doc, base, *, path=None):
     return signing.dumps(
-        [request.user.pk, request.path, base, doc], salt="recipe-preview", compress=True
+        [request.user.pk, path or request.path, base, doc], salt="recipe-preview", compress=True
     )
 
 

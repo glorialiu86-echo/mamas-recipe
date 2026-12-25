@@ -283,7 +283,9 @@ class ChatImport(StaticLiveServerTestCase):
             p.click("#interview-copy")
             self.assertEqual(
                 p.evaluate("navigator.clipboard.readText()"),
-                (fixtures.parent.parent / "static/interview-zh.txt").read_text(),
+                (fixtures.parent.parent / "static/interview-zh.txt").read_text(
+                    encoding="utf-8-sig"
+                ),
             )
             p.click('a[href="/signup/"]')
             password = secrets.token_urlsafe(24)
@@ -689,3 +691,68 @@ class MobileTribute(StaticLiveServerTestCase):
                     expect(p.locator("#poster")).not_to_be_visible()
                 finally:
                     browser.close()
+
+
+class GuestInterview(StaticLiveServerTestCase):
+    def test_guest_chat(self):
+        from pathlib import Path
+
+        cache.clear()
+        fixtures = Path(__file__).parent / "fixtures"
+        password = secrets.token_urlsafe(24)
+        with sync_playwright() as tool:
+            for signup, engine in [(True, tool.chromium), (False, tool.webkit)]:
+                browser = engine.launch()
+                p = browser.new_page(
+                    locale="zh-CN",
+                    viewport={"width": 360, "height": 780},
+                    is_mobile=True,
+                    has_touch=True,
+                )
+                p.set_default_timeout(5000)
+                if signup:
+                    for suffix, start in [("-zh", "请帮我给"), ("", "Help me")]:
+                        p.goto(self.live_server_url + "/static/interview" + suffix + ".txt")
+                        self.assertTrue(p.locator("body").inner_text().startswith(start))
+                p.goto(self.live_server_url + "/start/")
+                if signup:
+                    p.context.grant_permissions(["clipboard-read", "clipboard-write"])
+                    p.evaluate(
+                        "(text)=>navigator.clipboard.writeText(text)",
+                        (fixtures / "chatgpt-draft.txt").read_text(),
+                    )
+                    p.locator("#raw").press("ControlOrMeta+v")
+                    expect(p.locator("#raw")).to_have_value(
+                        (fixtures / "chatgpt-draft.txt").read_text()
+                    )
+                else:
+                    p.set_input_files("input[name=document]", fixtures / "gemini-draft.txt")
+                p.click("button[name=import]")
+                title = "团圆汤" if signup else "厨房记忆"
+                expect(p.locator("h1")).to_have_text(title)
+                expect(p.locator("#id_pride")).to_have_count(0)
+                p.click('nav a[href="#keep"]')
+                choice = "signup" if signup else "login"
+                button = f"button[value={choice}]"
+                p.click(f"details:has({button}) summary")
+                if signup:
+                    for name, value in dict(
+                        username="guest-kitchen",
+                        family="Kitchen",
+                        password1=password,
+                        password2=password,
+                    ).items():
+                        p.fill("#id_" + name, value)
+                    p.check("#id_authority")
+                else:
+                    p.fill("#login_username", "guest-kitchen")
+                    p.fill("#login_password", password)
+                self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                p.click(button)
+                expect(p.locator("#id_pride")).to_have_value("")
+                expect(p.locator("h1")).to_have_text(title)
+                expect(p.locator("#keep")).to_contain_text("Kitchen")
+                p.click("form:has(#id_pride) button")
+                p.wait_for_url("**/r/**")
+                browser.close()
+        self.assertEqual(Page.objects.count(), 2)

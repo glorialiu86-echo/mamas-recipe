@@ -17,7 +17,7 @@ def trial(model_path):
     for lang, transcript in CASES.items():
         instructions = Path(
             "static/interview" + ("-zh" if lang == "zh" else "") + ".txt"
-        ).read_text()
+        ).read_text(encoding="utf-8-sig")
         messages = []
         for turn in (instructions, transcript):
             messages.append({"role": "user", "content": turn})

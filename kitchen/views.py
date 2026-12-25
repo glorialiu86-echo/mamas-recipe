@@ -1,9 +1,11 @@
 import json
+import secrets
 
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import AuthenticationForm
 from django.core import signing
 from django.core.exceptions import ValidationError as PhotoError
 from django.core.paginator import Paginator
@@ -12,7 +14,8 @@ from django.db.models import Count, F, OuterRef, Q, Subquery, Sum
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404 as get
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_POST
+from django.views.decorators.debug import sensitive_post_parameters
+from django.views.decorators.http import require_http_methods, require_POST
 from jsonschema import ValidationError
 
 from . import community, discovery, intake, mail, media, memories, protocol, translations
@@ -43,6 +46,14 @@ def read(r, pk, v=None):
     return p
 
 
+def register(r, form):
+    with transaction.atomic():
+        user = form.save()
+        Family.objects.create(manager=user, name=form.cleaned_data["family"])
+    login(r, user)
+
+
+@sensitive_post_parameters()
 def signup(r):
     if r.user.is_authenticated:
         return redirect("/")
@@ -50,10 +61,7 @@ def signup(r):
     if r.method == "POST" and community.limited("signup:" + r.writer_key, 6, 3600):
         return HttpResponse(status=429)
     if r.method == "POST" and form.is_valid():
-        with transaction.atomic():
-            user = form.save()
-            Family.objects.create(manager=user, name=form.cleaned_data["family"])
-        login(r, user)
+        register(r, form)
         return redirect("/record/")
     return render(
         r, "form.html", {"form": form, "heading": t("为家人建一本相册", "Start a family album")}
@@ -245,11 +253,121 @@ def detail(r, pk, v=None, reply=None):
 
 def interview(r):
     suffix = "-zh" if r.LANGUAGE_CODE.startswith("zh") else ""
-    return (settings.BASE_DIR / "static" / f"interview{suffix}.txt").read_text()
+    return (settings.BASE_DIR / "static" / f"interview{suffix}.txt").read_text(encoding="utf-8-sig")
 
 
+def import_problem(r, context):
+    if "preview" in r.POST:
+        message = t(
+            "这份预览已失效。请重新粘贴或选择文件，再核对一遍。",
+            "This preview is no longer valid. Paste or select the document again.",
+        )
+    elif bool(r.POST.get("raw", "").strip()) == bool(r.FILES.get("document")):
+        message = t(
+            "请粘贴一份回复，或选择一个文件，二选一。",
+            "Paste one reply or choose one file, but not both.",
+        )
+    elif (r.FILES.get("document") and r.FILES["document"].size > intake.MAX_BYTES) or len(
+        r.POST.get("raw", "").encode()
+    ) > intake.MAX_BYTES:
+        message = t(
+            "这份记录超过了 500 KB。请只带回最后的文字草稿，照片可以单独添加。",
+            "This exceeds 500 KB. Bring back only the final text draft. Add photos separately.",
+        )
+    else:
+        message = t(
+            "还没读到完整记录。把下面的修正指令贴回原对话，请它重新整理。",
+            "We couldn't read the full draft. Paste the correction request below into your original conversation.",
+        )
+        context["repair"] = t(
+            "上一份回复没有成功导入。请只修正格式，不补写任何经历、食材、做法、用量或感受。按最初的采访指令重新给出一个完整的 mama/1 文档。顶层只保留 format 和 recipe，直接发送一个合法的 JSON 对象，不加解释。不要添加骄傲宣言、授权或公开设置。用双引号，所有食材的名称、数量和单位都用原话字符串，保留模糊说法。食材和步骤用数组，步骤每项是一句原话。检查国家用已确认的两位字母代码，语言用语言代码，不确定就省略。家庭记忆只能单独放在 memories。资料不足也可以给不完整草稿。请保留全部已确认内容，不要省略结尾。",
+            "The last draft did not import. Correct the format only. Never invent events, ingredients, instructions, amounts or feelings. Follow the original interview instructions and return one complete mama/1 JSON object with only format and recipe at the top, without commentary. Do not include pride, consent or visibility. Use double quotes. Keep ingredient names, amounts and units as verbatim strings including imprecise wording. Ingredients and steps must be arrays, one action string per step. Use a confirmed two-letter country code and a language code, omitting unknown values. Keep memories only in memories. A partial draft is fine. Preserve all confirmed details and include the entire ending.",
+        )
+    messages.error(r, message)
+    return render(r, "start.html", context)
+
+
+def guest_review(r, doc, token, signup_form=None, login_form=None):
+    return render(
+        r,
+        "review.html",
+        dict(
+            guest=True,
+            doc=doc,
+            entries=memories.extract(doc.copy()),
+            gaps=intake.missing(doc),
+            token=token,
+            new_album=signup_form or Signup(),
+            existing_album=login_form or AuthenticationForm(r, auto_id="login_%s"),
+        ),
+    )
+
+
+@require_http_methods(["GET", "POST"])
+@sensitive_post_parameters()
 def start(r):
-    return render(r, "start.html", {"prompt": interview(r)})
+    context = {"prompt": interview(r)}
+    if r.method == "GET":
+        return render(r, "start.html", context)
+    if r.user.is_authenticated:
+        return redirect("/record/")
+    if community.limited("preview:" + r.writer_key, 20, 600):
+        return HttpResponse(status=429)
+    try:
+        doc = intake.unpack(intake.read_input(r))
+    except (ValueError, KeyError, TypeError, ValidationError, RecursionError):
+        return import_problem(r, context)
+    # Only a random binding lives in the session. The document travels in
+    # the private response and subsequent same-origin POST body, never a URL.
+    binding = r.session.setdefault("guest_preview", secrets.token_urlsafe(32))
+    token = signing.dumps([binding, doc], salt="guest-preview", compress=True)
+    return guest_review(r, doc, token)
+
+
+@sensitive_post_parameters()
+@require_POST
+def keep_preview(r):
+    token = r.POST.get("guest_token", "")
+    try:
+        binding, doc = signing.loads(token, salt="guest-preview", max_age=1800)
+        if binding != r.session.get("guest_preview") or r.user.is_authenticated:
+            raise signing.BadSignature
+    except (signing.BadSignature, ValueError):
+        messages.error(
+            r,
+            t(
+                "预览已过期，请重新粘贴或上传。",
+                "Preview expired. Paste or upload the reply again.",
+            ),
+        )
+        return redirect("/start/")
+    if r.POST.get("enter") == "signup":
+        if community.limited("signup:" + r.writer_key, 6, 3600):
+            return HttpResponse(status=429)
+        form = Signup(r.POST)
+        if not form.is_valid():
+            return guest_review(r, doc, token, signup_form=form)
+        register(r, form)
+    elif r.POST.get("enter") == "login":
+        form = AuthenticationForm(r, data=r.POST, auto_id="login_%s")
+        if not form.is_valid():
+            return guest_review(r, doc, token, login_form=form)
+        login(r, form.get_user())
+    else:
+        return HttpResponse(status=400)
+    r.session.pop("guest_preview", None)
+    return render(
+        r,
+        "review.html",
+        dict(
+            doc=doc,
+            entries=memories.extract(doc.copy()),
+            gaps=intake.missing(doc),
+            form=Review(),
+            token=intake.seal(r, doc, 0, path="/record/"),
+            resume=True,
+        ),
+    )
 
 
 def save_photo(family, value, warm=False):
@@ -259,6 +377,7 @@ def save_photo(family, value, warm=False):
 
 
 @login_required
+@sensitive_post_parameters()
 def edit(r, pk=None, fork=None, proposal=None):
     family = me(r)
     if not family:
@@ -308,34 +427,7 @@ def edit(r, pk=None, fork=None, proposal=None):
             ValidationError,
             RecursionError,
         ):
-            if "preview" in r.POST:
-                message = t(
-                    "这份预览已失效。请重新粘贴或选择文件，再核对一遍。",
-                    "This preview is no longer valid. Paste or select the document again.",
-                )
-            elif bool(r.POST.get("raw", "").strip()) == bool(r.FILES.get("document")):
-                message = t(
-                    "请粘贴一份回复，或选择一个文件，二选一。",
-                    "Paste one reply or choose one file, but not both.",
-                )
-            elif (r.FILES.get("document") and r.FILES["document"].size > intake.MAX_BYTES) or len(
-                r.POST.get("raw", "").encode()
-            ) > intake.MAX_BYTES:
-                message = t(
-                    "这份记录超过了 500 KB。请只带回最后的文字草稿，照片可以单独添加。",
-                    "This exceeds 500 KB. Bring back only the final text draft. Add photos separately.",
-                )
-            else:
-                message = t(
-                    "还没读到完整记录。把下面的修正指令贴回原对话，请它重新整理。",
-                    "We couldn't read the full draft. Paste the correction request below into your original conversation.",
-                )
-                context["repair"] = t(
-                    "上一份回复没有成功导入。请只修正格式，不补写任何经历、食材、做法、用量或感受。按最初的采访指令重新给出一个完整的 mama/1 文档。顶层只保留 format 和 recipe，直接发送一个合法的 JSON 对象，不加解释。不要添加骄傲宣言、授权或公开设置。用双引号，所有食材的名称、数量和单位都用原话字符串，保留模糊说法。食材和步骤用数组，步骤每项是一句原话。检查国家用已确认的两位字母代码，语言用语言代码，不确定就省略。家庭记忆只能单独放在 memories。资料不足也可以给不完整草稿。请保留全部已确认内容，不要省略结尾。",
-                    "The last draft did not import. Correct the format only. Never invent events, ingredients, instructions, amounts or feelings. Follow the original interview instructions and return one complete mama/1 JSON object with only format and recipe at the top, without commentary. Do not include pride, consent or visibility. Use double quotes. Keep ingredient names, amounts and units as verbatim strings including imprecise wording. Ingredients and steps must be arrays, one action string per step. Use a confirmed two-letter country code and a language code, omitting unknown values. Keep memories only in memories. A partial draft is fine. Preserve all confirmed details and include the entire ending.",
-                )
-            messages.error(r, message)
-            return render(r, "start.html", context)
+            return import_problem(r, context)
         if not form.is_valid():
             return render(
                 r,

@@ -1,0 +1,15 @@
+{
+"format": "mama/1",
+"recipe": {
+"title": "团圆汤",
+"cook": "奶奶",
+"language": "zh",
+"memories": [
+{
+"kind": "interview",
+"text": "我第一次发现奶奶也会对着镜头害羞。"
+}
+],
+"unknown": "奶奶，您刚才拿的那个小瓶子里装的是什么、有没有放进汤里，如果放了，能倒给我看看放了多少吗？"
+}
+}

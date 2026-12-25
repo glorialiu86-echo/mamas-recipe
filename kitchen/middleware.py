@@ -12,6 +12,13 @@ def guard(get_response):
             cache.add(key, 0, 60)
             if cache.incr(key) > 60:
                 return HttpResponse("Please try again in a minute.", status=429)
+            if request.path == "/login/" or (
+                request.path == "/start/keep/" and request.POST.get("enter") == "login"
+            ):
+                from .community import limited
+
+                if limited("login:" + key, 10, 600):
+                    return HttpResponse("Please try again later.", status=429)
         response = get_response(request)
         response.setdefault("Cache-Control", "private, no-store")
         response["Referrer-Policy"] = "same-origin"

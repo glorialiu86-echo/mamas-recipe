@@ -39,6 +39,7 @@ urlpatterns = [
     path(item + "card/", k.honor),
     path("spring/", TemplateView.as_view(template_name="spring.html")),
     path("start/", k.start),
+    path("start/keep/", k.keep_preview),
     path("record/", k.edit),
     path("fork/<int:fork>/", k.edit),
     path("r/<int:pk>/", k.detail, name="book"),
