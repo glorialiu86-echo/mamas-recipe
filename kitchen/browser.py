@@ -1692,6 +1692,12 @@ class MobileTribute(StaticLiveServerTestCase):
                     p.evaluate("""() => {
                         Object.defineProperty(navigator, 'share', {value: async data=>{window.shared=data}});
                     }""")
+                    p.evaluate(
+                        "Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined})"
+                    )
+                    p.tap("#copy-link")
+                    expect(p.locator("#message input")).to_have_value(url)
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
                     p.tap("#send")
                     self.assertEqual(list(p.evaluate("window.shared")), ["url"])
                     self.assertEqual(p.request.get(p.evaluate("window.shared.url")).status, 200)
@@ -1706,11 +1712,18 @@ class MobileTribute(StaticLiveServerTestCase):
                     expect(p.locator("#output")).to_be_hidden(timeout=1200)
                     p.evaluate("background(false)")
                     expect(p.locator("#poster")).to_be_visible()
+                    p.evaluate("""Object.defineProperty(navigator,'clipboard',{
+                        value:{writeText:()=>new Promise((resolve,reject)=>window.failLink=reject)}
+                    })""")
+                    p.tap("#copy-link")
                     p.evaluate("background(true)")
                     setup.goto(url + "setup/")
                     with setup.expect_navigation():
                         setup.tap("button[value=withdraw]")
                     p.evaluate("background(false)")
+                    expect(p.locator("#message")).to_contain_text("刷新")
+                    p.evaluate("failLink(new Error())")
+                    expect(p.locator("#message input")).to_have_count(0)
                     expect(p.locator("#message")).to_contain_text("刷新")
                     expect(p.locator("#download")).not_to_have_attribute("href", re.compile(".+"))
                     expect(p.locator("#poster")).not_to_have_attribute("src", re.compile(".+"))
@@ -3561,15 +3574,28 @@ class MobilePosterLanguage(StaticLiveServerTestCase):
                     expect(p.locator("#poster-title")).to_have_text("TEST ES")
                     expect(p.locator("#poster-source")).not_to_be_visible()
                     expect(p.locator("#postcard .card-quote")).to_have_text(doc["pride"])
-                    p.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
+                    p.evaluate("""Object.defineProperties(navigator,{
+                        clipboard:{value:{writeText:text=>new Promise(resolve=>{
+                            window.copiedURL=text; window.finishLink=resolve;
+                        })}},
+                        share:{value:undefined}
+                    })""")
                     p.tap("#copy-link")
+                    self.assertEqual(p.evaluate("copiedURL"), url + "card/?lang=es")
+                    expect(p.locator("#message input")).to_have_value(url + "card/?lang=es")
+                    p.evaluate("finishLink()")
+                    expect(p.locator("#message input")).to_have_value(url + "card/?lang=es")
+                    p.tap("#send")
                     expect(p.locator("#message input")).to_have_value(url + "card/?lang=es")
                     p.route("**/card/**", lambda route: route.abort(), times=1)
                     p.select_option("#poster-lang", "fr")
                     expect(p.locator("#poster-lang")).to_have_value("es")
                     expect(p.locator("#message")).to_contain_text("Try again")
+                    p.tap("#copy-link")
                     p.select_option("#poster-lang", "ja")
                     expect(p.locator("#poster-source")).to_be_visible()
+                    p.evaluate("finishLink()")
+                    expect(p.locator("#message")).to_be_empty()
                     self.assertGreaterEqual(p.locator("#poster-lang").bounding_box()["height"], 44)
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
                     expect(p.locator("#poster-title")).to_have_text(doc["title"])
@@ -4110,7 +4136,7 @@ class ShareLanguages(StaticLiveServerTestCase):
                     )
                     p.set_default_timeout(5000)
                     p.add_init_script("""
-                    Object.defineProperty(navigator,'share',{value:undefined});
+                    Object.defineProperty(navigator,'share',{configurable:true,value:undefined});
                     Object.defineProperty(navigator,'clipboard',{value:undefined});
                     window.drawn=[];
                     const ctx=CanvasRenderingContext2D.prototype, draw=ctx.fillText;
@@ -4136,6 +4162,15 @@ class ShareLanguages(StaticLiveServerTestCase):
                     p.click(".postcard .share")
                     expect(p.locator(".card-status")).to_contain_text(hold)
                     expect(p.locator(".card-status input")).to_have_value(link)
+                    p.evaluate("""Object.defineProperty(navigator, 'share', {configurable:true,
+                        value:async()=>{throw new DOMException("Cancel","AbortError")}})""")
+                    p.click(".postcard .share")
+                    expect(p.locator(".card-status")).to_be_empty()
+                    p.evaluate("""Object.defineProperty(navigator, 'share', {
+                        value:()=>new Promise(()=>{})})""")
+                    p.click(".postcard .share")
+                    expect(p.locator(".card-status input")).to_have_value(link)
+                    expect(p.locator(".card-status input")).to_have_attribute("aria-label", hold)
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
 
 

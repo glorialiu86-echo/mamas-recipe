@@ -77,21 +77,6 @@
     picker.disabled=button.disabled=false;
     $("send").disabled=$("copy-link").disabled=true;
   }
-  async function copy(){
-    try { await navigator.clipboard.writeText(url.href);status.textContent=data.copy; }
-    catch {
-      const field=document.createElement("input");
-      field.readOnly=true; field.value=url.href;
-      field.setAttribute("aria-label",$("copy-link").textContent);
-      status.replaceChildren(field);field.focus();field.select();
-    }
-  }
-  $("copy-link").onclick=copy;
-  $("send").onclick=async ()=>{
-    if(!navigator.share) return copy();
-    try { await navigator.share({url:url.href}); }
-    catch(e){ if(e.name!=="AbortError") await copy(); }
-  };
   async function picture(src){
     if(!src) return null;
     const img=new Image();

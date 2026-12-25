@@ -107,7 +107,7 @@
     return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject()));
   }
 
-  for (const root of document.querySelectorAll(".postcard:not(.fan-kit)")) {
+  for (const root of document.querySelectorAll(".postcard")) {
     const find = selector => root.querySelector(selector);
     if (find("#party-options")) {
       find("#party-options").hidden = true;
@@ -120,23 +120,48 @@
       continue;
     }
     const status = find(".card-status");
-    const url = new URL(root.dataset.path, location.origin).href;
-    async function shareLink(status) {
-      try {
-        if (navigator.share) return await navigator.share({url});
-        await navigator.clipboard.writeText(url);
-        status.textContent = labels.copied;
-      } catch (err) {
-        if (err.name !== "AbortError") {
-          const field = document.createElement("input");
-          field.readOnly = true;
-          field.value = url;
-          status.replaceChildren(labels.hold,field);
+    async function shareLink(button, native) {
+      const url = new URL(root.dataset.public || root.dataset.path, location.origin).href;
+      // Language changes, permission checks and subsequent taps replace this
+      // node. A late response must not resurrect the previous public link.
+      const pending = document.createTextNode("");
+      status.replaceChildren(pending);
+      const current = () => pending.parentNode === status && !button.disabled;
+      const systemShare = native && typeof navigator.share === "function";
+      function manual() {
+        if (!current()) return;
+        const field = document.createElement("input");
+        field.type = "text";
+        field.readOnly = true;
+        field.dir = "ltr";
+        field.value = url;
+        field.setAttribute("aria-label", labels.hold);
+        status.replaceChildren(labels.hold, field);
+        if (!document.hidden && [document.body, button].includes(document.activeElement)) {
+          field.focus();
           field.select();
         }
       }
-    };
-    find(".share").onclick = () => shareLink(status);
+      const timer = setTimeout(manual, 2500);
+      try {
+        if (systemShare) {
+          await navigator.share({url});
+        } else {
+          await navigator.clipboard.writeText(url);
+          if (current()) status.textContent = labels.copied;
+        }
+      } catch (err) {
+        if (!systemShare || err?.name !== "AbortError") manual();
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+    if (root.classList.contains("fan-kit")) {
+      find("#copy-link").onclick = e => shareLink(e.currentTarget, false);
+      find("#send").onclick = e => shareLink(e.currentTarget, true);
+      continue;
+    }
+    find(".share").onclick = e => shareLink(e.currentTarget, true);
     const make = find(".make-card");
     if (!make) continue;
     make.onclick = async () => {

@@ -139,3 +139,9 @@
 采访、整理、修正、翻译、教学和复现共用指令复制入口。浏览器拒绝写入或超过 2.5 秒仍未给出结果时，展开指令并选中，方便手动复制。等待期间转到其他控件或切出网页会取消页面反馈，避免回到输入框时被抢焦点。网页不能撤销已交给系统的剪贴板请求。切换译文目标后，复制按钮跟随当前选择。
 
 运行 `python manage.py test kitchen.browser.GuestInterview kitchen.browser.MobileReading`，用 Chromium 和 WebKit 模拟剪贴板挂起、迟到成功、不可用及用户开始粘贴。实际内置浏览器的长按菜单仍需真机检查。
+
+### 分享面板没有回应
+
+家庭卡、记忆、复现与两版海报的链接分享共用手动复制入口。系统分享和剪贴板不可用时显示可长按的公开链接。发起请求后 2.5 秒仍没有结果也会显示链接。主动取消系统分享不会转为自动复制。切换语言、再次分享或撤回后重新核验会替换状态栏，迟到的回调无法重新显示旧链接或覆盖撤回提示。已经写入系统剪贴板的内容无法收回，访问权限仍由服务器按最新状态判断。
+
+运行 `python manage.py test kitchen.browser.ShareLanguages kitchen.browser.MobilePosterLanguage kitchen.browser.MobileTribute kitchen.browser.MobilePrivateAlbum` 验证手动复制、分享取消、延迟响应、来源参数清理、海报语言和撤回。真机仍需核对长按菜单和微信转发。
