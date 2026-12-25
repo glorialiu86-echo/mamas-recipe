@@ -3,12 +3,15 @@
 <article class="narrow keepsakes">
 <a href="{{ b.get_absolute_url }}">← {{ latest.doc.title }}</a>
 <h1>{% say "家里的这一页" "Our family memories" %}</h1>
-<p>{% say "想起什么，就留下一点。这里的文字和照片默认只有你能看见。每一条都能单独公开，和配方分开决定。" "Keep a moment as it comes back to you. Each note and photo starts private. You choose what to share separately from the recipe." %}</p>
+<p class="memory-note">{% say "故事和照片默认私藏，可单独分享。" "Notes and photos stay private until you share them individually." %}</p>
 <details {% if request.method == 'POST' or not items %}open{% endif %}><summary>{% say "＋ 写几句，或放几张照片" "＋ Add a note or photos" %}</summary>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}
-<label><select name="kind" aria-label="{% say '想记下的事' 'A moment to remember' %}">{% for key,value in choices.items %}<option value="{{ key }}" {% if request.POST.kind == key or not request.POST.kind and key == 'story' %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
-<textarea dir="auto" name="text" maxlength="4000" rows="4" placeholder="{% say '哪怕只记得饭桌上的一句话……' 'Even one thing someone said at dinner…' %}">{{ request.POST.text }}</textarea></label>
-<label>{% say "选照片 · 一次最多 10 张，合计 10 MB" "Choose up to 10 photos, 10 MB total" %}<input type="file" name="photos" data-clear="{% say '取消选图' 'Clear selection' %}" multiple accept="image/jpeg,image/png,image/webp"></label>
+<select name="kind" aria-label="{% say '想记下的事' 'A moment to remember' %}">{% for key,value in choices.items %}<option value="{{ key }}" {% if request.POST.kind == key or not request.POST.kind and key == 'story' %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
+<label><span class="sr-only">{% say "我家的故事" "A family story" %}</span><textarea dir="auto" name="text" maxlength="4000" rows="4" placeholder="{% say '哪怕只记得饭桌上的一句话……' 'Even one thing someone said at dinner…' %}">{{ request.POST.text }}</textarea></label>
+<div class="pick-tools">
+<label><span class="pick-label" hidden>{% include "icon.html" with name="photos" only %}{% say "选照片" "Choose photos" %} <small><span data-picked>0</span>/10 · ≤ 10 MB</small></span>
+<span class="pick-limit">{% say "选照片 · 一次最多 10 张，合计 10 MB" "Choose up to 10 photos, 10 MB total" %}</span><input type="file" name="photos" data-clear="{% say '取消选图' 'Clear selection' %}" multiple accept="image/jpeg,image/png,image/webp"></label>
+</div>
 {% save_messages %}
 <div class="reel picks" data-remove="{% say '移除照片' 'Remove photo' %}" data-reselect="{% say '请重新选择要保留的照片。' 'Select the photos to keep again.' %}"></div>
 <label><input type="checkbox" name="measure"> {% say "用量示范照 · 公开后放在食材下方" "Measurement photos · show below ingredients if shared" %}</label>

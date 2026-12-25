@@ -138,15 +138,7 @@
   }
   const sessionExpired=new Error(message("请重新登录。","Please sign in again."));
   const needsLogin=response=>response.type==="opaqueredirect" || response.status===403;
-  async function send(form,file,warm,receipts,index) {
-    let receipt=receipts[index];
-    const cut = form.id==="save" && form.elements.cover?.value==="comic" && form.elements.image.coverMask;
-    if (!receipt || receipt.warm!==warm || receipt.cut!==cut) {
-      const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
-      receipt={id,warm,cut};
-      receipts[index]=receipt;
-    }
-    if (receipt.key) return receipt.key;
+  async function prepare(form,file,warm,cut) {
     // Reuse the exact selected photo where available. Never match by file name.
     const shown=form.querySelector(".upload-preview");
     const reuse=shown?.sourceFile===file && shown.complete && shown.naturalWidth;
@@ -162,10 +154,26 @@
       parts.thumb=await render(image,480,100000);
       if (cut) parts.mask=await cleanJPEG(cut);
       if (warm) parts.warm=await render(image,1440,600000,true);
+      return parts;
     } finally {
-      if(src) URL.revokeObjectURL(src);
+      if(src){
+        image.removeAttribute("src");
+        URL.revokeObjectURL(src);
+        oriented.delete(file);
+      }
     }
+  }
 
+  async function send(form,file,warm,receipts,index,preparedParts) {
+    let receipt=receipts[index];
+    const cut = form.id==="save" && form.elements.cover?.value==="comic" && form.elements.image.coverMask;
+    if (!receipt || receipt.warm!==warm || receipt.cut!==cut) {
+      const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
+      receipt={id,warm,cut};
+      receipts[index]=receipt;
+    }
+    if (receipt.key) return receipt.key;
+    const parts=preparedParts || await prepare(form,file,warm,cut);
     async function post(values) {
       const data=new FormData();
       data.append("permission","on");
@@ -213,7 +221,11 @@
     const slot=document.createElement("span");
     slot.append(clear);
     (input.closest("label") || input).after(slot);
-    const syncChoice=()=>{clear.hidden=!input.files.length;};
+    const tools=input.closest(".pick-tools");
+    const syncChoice=()=>{
+      clear.hidden=!input.files.length;
+      if(tools) tools.querySelector("[data-picked]").textContent=input.files.length;
+    };
     input.addEventListener("change",()=>{
       syncChoice();
       if (status.dataset.photo) {
@@ -230,17 +242,27 @@
     };
     const grid=form.querySelector(".reel.picks");
     const unreadable=message("照片打不开或超过 2500 万像素","Unreadable photo or over 25 MP");
+    // Keep only the two bounded JPEGs per slot. Never decode the whole reel at once.
+    let queue=Promise.resolve(), batch=[], retained=null;
     function showBatch(){
       if (!grid) return;
-      grid.querySelectorAll("img").forEach(img=>URL.revokeObjectURL(img.src));
+      grid.querySelectorAll("img[src]").forEach(img=>URL.revokeObjectURL(img.src));
+      input.setCustomValidity("");
+      batch=[];
+      grid.removeAttribute("aria-busy");
       grid.replaceChildren();
       const files=Array.from(input.files);
       if (files.length>10 || files.reduce((n,f)=>n+f.size,0)>10000000) {
-        clear.click();
         grid.textContent=message("一次最多 10 张，共 10 MB。","Up to 10 photos, 10 MB total.");
+        input.setCustomValidity(grid.textContent);
         return;
       }
+      const selected=retained || files.map(()=>({}));
+      retained=null;
+      batch=selected;
+      if(files.length) grid.setAttribute("aria-busy","true");
       files.forEach((file,index)=>{
+        const slot=selected[index];
         const tile=document.createElement("div"), img=new Image();
         img.alt=file.name;
         const warning=document.createElement("small");
@@ -251,10 +273,12 @@
           warning.textContent=unreadable;
         }
         img.onerror=invalid;
-        img.onload=()=>{if(img.naturalWidth*img.naturalHeight>maxPixels) invalid();};
-        Promise.resolve(source(file)).then(blob=>{
-          if(tile.isConnected) img.src=URL.createObjectURL(blob);
-        }).catch(invalid);
+        tile.setAttribute("aria-busy","true");
+        queue=queue.then(async ()=>{
+          if(!tile.isConnected) return;
+          if(!slot.parts) slot.parts=await prepare(form,file,false,false);
+          if(tile.isConnected) img.src=URL.createObjectURL(slot.parts.thumb);
+        }).catch(invalid).finally(()=>tile.removeAttribute("aria-busy"));
         tile.append(img,warning);
         if (files.length>1 && typeof DataTransfer==="function") {
           const remove=document.createElement("button");
@@ -278,6 +302,7 @@
             // Only a known removal can retain receipts. Native reselection resets them.
             const previous=receipts;
             previous.splice(index,1);
+            retained=selected.filter((_,i)=>i!==index);
             input.dispatchEvent(new Event("change",{bubbles:true}));
             receipts=previous;
             const buttons=grid.querySelectorAll("button");
@@ -287,14 +312,24 @@
         }
         grid.append(tile);
       });
+      queue.then(()=>{if(selected===batch) grid.removeAttribute("aria-busy");});
     }
     if(grid){
+      form.addEventListener("reset",()=>queueMicrotask(()=>{
+        syncChoice();
+        showBatch();
+      }));
+      if(tools){
+        tools.querySelector(".pick-label").hidden=false;
+        tools.querySelector(".pick-limit").hidden=true;
+        tools.classList.add("ready");
+      }
       input.addEventListener("change",showBatch);
       showBatch();
     }
     const preview=form.id==="save" && form.elements.preview;
     if (preview) form.lastElementChild.before(status);
-    else (input.closest("label") || input).after(status);
+    else (tools || input.closest("label") || input).after(status);
     const uncertain=message("还没收到保存结果。请留在本页，再点一次保存，不会重复建菜谱。","Save not confirmed. Stay here and save again. Your recipe won’t be duplicated.");
     const resume=preview && document.getElementById("resume-login");
     function showLogin() {
@@ -395,6 +430,18 @@
         status.textContent=message("一次最多 10 张，共 10 MB。","Up to 10 photos, 10 MB total.");
         return;
       }
+      if(grid){
+        const selected=batch;
+        busy=true;
+        status.textContent=message("正在处理照片","Preparing photos");
+        try { await queue; } finally { busy=false; }
+        // A deletion, replacement or cancellation invalidates this save attempt.
+        if(selected!==batch) return;
+        if(!form.elements.permission.checked){
+          status.textContent=message("请先确认照片授权。","Confirm photo permission first.");
+          return;
+        }
+      }
       const tiles=Array.from(grid?.children || []);
       const invalid=tiles.findIndex(tile=>tile.classList.contains("invalid"));
       if(invalid>=0){
@@ -414,7 +461,8 @@
         for (const file of files) {
           current=keys.length;
           status.textContent=message("正在压缩并保存照片","Preparing photos")+" "+(keys.length+1)+"/"+files.length;
-          keys.push(await send(form,file,warm,receipts,keys.length));
+          if(!form.elements.permission.checked) throw Error(retry);
+          keys.push(await send(form,file,warm,receipts,current,batch[current]?.parts));
         }
         current=files.length;
         if (files.length && (!form.elements.permission.checked || warm!==!!form.elements.warm?.checked)) throw Error(retry);

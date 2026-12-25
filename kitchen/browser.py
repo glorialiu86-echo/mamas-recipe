@@ -1007,6 +1007,123 @@ class DirectStorage(StaticLiveServerTestCase):
         )
         self.assertEqual(client.get_object(Bucket=bucket, Key=last)["Body"].read(), before)
 
+    def test_ten_local_previews_before_private_save(self):
+        import io
+
+        from django.contrib.auth.models import User
+
+        from .models import Family
+
+        cache.clear()
+        family = Family.objects.create(manager=User.objects.create_user("reel"), name="test")
+        self.client.force_login(family.manager)
+        files = []
+        for index in range(10):
+            out = io.BytesIO()
+            Image.new("RGB", (1920, 1280), (20 * index, 10, 50)).save(out, "JPEG")
+            files.append(dict(name="same.jpg", mimeType="image/jpeg", buffer=out.getvalue()))
+        for engine in ("chromium", "webkit"):
+            book = Book.objects.create(family=family)
+            book.pages.create(number=1, doc={"title": "test"})
+            with self.subTest(engine=engine):
+                with sync_playwright() as tool:
+                    browser = getattr(tool, engine).launch()
+                    p = browser.new_page(
+                        is_mobile=True, has_touch=True, viewport={"width": 360, "height": 780}
+                    )
+                    p.set_default_timeout(8000)
+                    p.context.add_cookies(
+                        [
+                            dict(
+                                name="sessionid",
+                                value=self.client.cookies["sessionid"].value,
+                                url=self.live_server_url,
+                            )
+                        ]
+                    )
+                    p.goto(self.live_server_url + f"/r/{book.pk}/memories/")
+                    writes = []
+                    p.on(
+                        "request",
+                        lambda req: (
+                            writes.append(req.method) if req.method in ("POST", "PUT") else None
+                        ),
+                    )
+                    p.evaluate("""() => {
+                        const create=URL.createObjectURL.bind(URL), revoke=URL.revokeObjectURL.bind(URL);
+                        const active=new Set();
+                        window.stats={peak:0, sources:0};
+                        URL.createObjectURL=blob=>{
+                            const url=create(blob);
+                            if(blob instanceof File){
+                                active.add(url);stats.sources++;
+                                stats.peak=Math.max(stats.peak,active.size);
+                            }
+                            return url;
+                        };
+                        URL.revokeObjectURL=url=>{active.delete(url);revoke(url)};
+                    }""")
+                    p.fill("textarea[name=text]", "TEST STORY")
+                    field = p.locator("[name=photos]")
+                    field.set_input_files(files)
+                    picks = p.locator(".reel.picks img")
+                    expect(picks).to_have_count(10)
+                    p.wait_for_function("""() => [...document.querySelectorAll('.picks img')]
+                        .every(i=>i.complete && i.naturalWidth>0)""")
+                    self.assertEqual(p.evaluate("stats"), {"peak": 1, "sources": 10})
+                    self.assertEqual(
+                        picks.evaluate_all("imgs=>imgs.map(i=>i.naturalWidth)"), [480] * 10
+                    )
+                    self.assertFalse(writes)
+                    p.locator(".picks button").nth(3).tap()
+                    expect(picks).to_have_count(9)
+                    expect(picks.last).to_have_js_property("naturalWidth", 480)
+                    self.assertEqual(p.evaluate("stats.sources"), 10)
+                    field.set_input_files(files + files[:1])
+                    expect(p.locator("[name=photos]:invalid")).to_have_count(1)
+                    expect(p.locator("textarea[name=text]")).to_have_value("TEST STORY")
+                    p.locator(".clear-selection").tap()
+                    expect(p.locator("[name=photos]:invalid")).to_have_count(0)
+                    # Hold the first encode until after the recorder changes their mind.
+                    p.evaluate("""() => {
+                        const proto=HTMLCanvasElement.prototype, encode=proto.toBlob;
+                        proto.toBlob=function(...args){
+                            proto.toBlob=encode;
+                            window.finishPhoto=()=>encode.apply(this,args);
+                        };
+                    }""")
+                    field.set_input_files(files[:2])
+                    p.wait_for_function("() => typeof finishPhoto==='function'")
+                    p.check("[name=permission]")
+                    save = p.locator("form:has([name=photos]) > button")
+                    save.tap()
+                    field.set_input_files(files[-1:])
+                    p.evaluate("finishPhoto()")
+                    expect(picks).to_have_count(1)
+                    expect(picks.first).to_have_js_property("naturalWidth", 480)
+                    expect(p.locator("[name=permission]")).not_to_be_checked()
+                    self.assertFalse(writes)
+                    field.set_input_files(
+                        [
+                            *files[:9],
+                            dict(name="broken.jpg", mimeType="image/jpeg", buffer=b"invalid"),
+                        ]
+                    )
+                    p.check("[name=permission]")
+                    save.tap()
+                    expect(p.locator("form:has([name=photos]) p[role=status]")).to_contain_text(
+                        "10/10"
+                    )
+                    self.assertFalse(writes)
+                    p.locator(".picks .invalid button").tap()
+                    expect(p.locator("[name=permission]")).not_to_be_checked()
+                    p.check("[name=permission]")
+                    with p.expect_navigation(timeout=15000):
+                        save.tap()
+                    browser.close()
+                self.assertEqual(book.memories.get(kind="story").text, "TEST STORY")
+                self.assertEqual(book.memories.filter(kind="photo", public=False).count(), 9)
+
     def test_remove_one_memory_photo(self):
         import io
 
