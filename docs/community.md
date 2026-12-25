@@ -70,3 +70,21 @@ Topics such as `/search/?parent=dad&alignment=neutral` match the published
 parent relationship using the existing vocabulary, without requiring holiday tags.
 Only during the matching week can another signed-in family agree, once per book.
 They can withdraw later. Topic links remain readable outside those weeks.
+
+## Ingredients and personal feed choices
+
+Maintain the multilingual ingredient rules in `kitchen/ingredients.py` with positive and negative tests.
+Apply them only to actual ingredient names, including translations, and explicit preparation actions.
+A pet is a possible intended eater in `conditions`. Titles, appearance, recipients, stories and diets
+do not establish ingredient identity. Ask the recorder to confirm ambiguous ingredients.
+Human tissue is unsupported even privately. Cat and dog meat may be kept privately where lawful
+and cannot be published. Clearing a moderation case never overrides this rule.
+After a policy change or upgrade run `python manage.py check_ingredients` before opening traffic.
+This streams older revisions and reports a count only. Resolve any hits through existing operator
+procedures without granting volunteers access to private records. It never deletes records.
+Unlisted aliases and omitted ingredients may escape detection. Use existing reporting for missed cases.
+
+Each album manager can edit a private comma-separated list for the home feed.
+Only structured ingredient tags and their equivalents affect that viewer's draw.
+Preferences have no effect on publication, ranking weights, search or other readers.
+These filters cannot guarantee food allergy safety.

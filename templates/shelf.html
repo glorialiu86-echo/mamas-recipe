@@ -7,6 +7,13 @@
   {% if has_public %}<a href="{{ album.get_absolute_url }}honors/">{% say "荣誉" "Open family honors" %} ↗</a>{% endif %}</div>
   {% if owner %}<details class="album-place" {% if location_form.errors %}open{% endif %}><summary>{% if album.home_country %}{% location album.home_country album.home_region %}{% else %}{% say "补充家庭所在地" "Add family location" %}{% endif %}</summary>
   <form method="post" action="/mine/location/">{% csrf_token %}{{ location_form.as_p }}<p><a href="/terms/#location">{% say "公开展示、距离与统计" "Public display, distances and totals" %}</a></p><button>{% say "保存" "Save" %}</button></form></details>
+  <details class="album-place" id="preferences"><summary>{% say "首页食材屏蔽" "Hide ingredients on home" %}</summary>
+  <form method="post" action="/mine/preferences/">{% csrf_token %}
+    <label>{% say "用逗号分隔，清空即取消" "Separate with commas. Clear to reset." %}
+    <input type="text" maxlength="1000" name="ingredients" value="{{ album.muted_ingredients|join:', ' }}" placeholder="{% say '例：香菜，牛肉' 'e.g. cilantro, beef' %}"></label>
+    <small>{% say "只影响你的首页，不能用于过敏防护。" "Only your home feed. Not an allergy safeguard." %}</small>
+    <button>{% say "保存" "Save" %}</button>
+  </form></details>
   {% elif album.home_country %}<small>{% location album.home_country album.home_region %}</small>{% endif %}
   {% include "reach.html" %}
   {% if alignment_stats %}<section class="alignment-stats" aria-label="{% say '公开菜谱阵营' 'Public recipe alignments' %}">

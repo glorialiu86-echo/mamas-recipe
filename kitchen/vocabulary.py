@@ -31,7 +31,7 @@ def groups(table):
 FOODS = groups("""
 番茄|西红柿|西紅柿|蕃茄|tomato|tomatoes|tomate|tomates|jitomate|pomodoro|pomodori|トマト|토마토
 土豆|马铃薯|馬鈴薯|洋芋|potato|potatoes|patata|patate|patatas|pomme de terre|pommes de terre|kartoffel|kartoffeln|じゃがいも|감자|batata
-香菜|芫荽|cilantro|coriander leaves|fresh coriander|coriandre fraîche|パクチー|고수|coentro
+香菜|芫荽|cilantro|coriander leaves|coriander|coriandolo|coriandre|koriander|fresh coriander|coriandre fraîche|パクチー|고수|coentro
 葱花|小葱|青葱|香葱|scallion|scallions|green onion|green onions|spring onion|spring onions|cebollín|cipollotto|小ねぎ
 茄子|eggplant|aubergine|berenjena|melanzana|ナス|가지|berinjela
 西葫芦|zucchini|courgette|calabacín|ズッキーニ
@@ -42,8 +42,9 @@ FOODS = groups("""
 洋葱|洋蔥|onion|onions|cebolla|cipolla|oignon|zwiebel|玉ねぎ|양파|cebola
 鸡蛋|雞蛋|egg|eggs|huevo|huevos|uovo|uova|œuf|oeuf|œufs|卵|계란|ovo
 鸡肉|雞肉|chicken|pollo|poulet|hähnchen|鶏肉|닭고기|frango
+内脏|內臟|动物内脏|下水|offal|organ meat|organ meats|viscera|casquería|frattaglie|abats|miúdos|innereien|内臓|내장
 猪肉|豬肉|pork|cerdo|maiale|porc|schweinefleisch|豚肉|돼지고기|porco
-牛肉|beef|carne de res|manzo|bœuf|boeuf|rindfleisch|소고기
+牛肉|beef|carne bovina|carne de res|manzo|bœuf|boeuf|rindfleisch|소고기
 豆腐|tofu|bean curd|두부
 面粉|麵粉|flour|harina|farina|farine|mehl|小麦粉|밀가루|farinha
 黄油|黃油|butter|mantequilla|burro|beurre|バター|버터|manteiga

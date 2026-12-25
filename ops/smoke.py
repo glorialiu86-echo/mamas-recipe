@@ -36,6 +36,7 @@ def run():
         manage("collectstatic", "--noinput", "-v", "0")
         manage("migrate", "--noinput", "-v", "0")
         # HSTS authority stops at this hostname. Preload needs domain owner review.
+        manage("check_ingredients")
         manage("check", "--deploy")
         manage(
             "shell",
