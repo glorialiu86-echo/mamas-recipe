@@ -95,6 +95,7 @@ def run():
                     "static/album.css",
                     "static/postcard.js",
                     "static/posters.js",
+                    "static/posters.css",
                     "static/seg/worker.js",
                 ):
                     response = page.request.get(f"{URL}/{asset}")
