@@ -137,6 +137,19 @@ def run():
                 assert page.goto(URL + "/admin/").status == 404
                 check_regions(page)
                 check_invitation(page)
+                assert page.goto(URL + "/start/").status == 200
+                page.select_option(".locale", "ja")
+                expect(page.locator("#export-copy")).to_contain_text("レシピをまとめる")
+                interview = page.locator("#interview-text").input_value()
+                assert interview.startswith("最初の質問から日本語")
+                assert "レシピをまとめる" in interview
+                assert "$schema" in page.locator("#export-text").input_value()
+                page.fill("#raw", (fixtures / "gemini-ja-zh.txt").read_text())
+                page.click("button[name=import]")
+                expect(page.locator("h1")).to_have_text("拌黄瓜")
+                expect(page.locator("#recipe")).to_contain_text("两根手指捏一撮")
+                expect(page.locator("#id_pride")).to_have_count(0)
+                assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                 print(engine.name, "OK")
             finally:
                 browser.close()
