@@ -114,6 +114,11 @@ class SameOriginJourney(StaticLiveServerTestCase):
             self.assertLess(gray.getpixel((540, 100)), 40)
             self.assertGreater(gray.getpixel((540, 1300)), 210)
 
+    def test_native_heic_or_jpeg_reselection(self):
+        for engine in ("chromium", "webkit"):
+            with self.subTest(engine=engine):
+                self.journey(engine, "HEIC")
+
     def test_rotated_webp(self):
         for engine in ("chromium", "webkit"):
             with self.subTest(engine=engine):
@@ -191,7 +196,32 @@ class SameOriginJourney(StaticLiveServerTestCase):
                 dict(name=f"camera.{fmt.lower()}", mimeType="image/jpeg", buffer=b"broken"),
             )
             expect(invalid).to_have_count(1)
-            a.set_input_files("#id_image", camera_image(fmt=fmt))
+            heic = None
+            supported = False
+            if fmt == "HEIC":
+                # Synthetic 1200×1600 black/white halves, encoded with macOS sips.
+                heic = (draft.parent / "halves.heic").read_bytes()
+                a.set_input_files(
+                    "#id_image", dict(name="halves.heic", mimeType="image/heic", buffer=heic)
+                )
+                supported = a.locator("#id_image").evaluate("""async input=>{
+                    const img=new Image();
+                    img.src=URL.createObjectURL(input.files[0]);
+                    try { await img.decode(); return img.naturalWidth===1200; }
+                    catch { return false; }
+                    finally { URL.revokeObjectURL(img.src); }
+                }""")
+                if supported:
+                    expect(a.locator("#id_image")).to_have_attribute(
+                        "accept", re.compile("image/heic")
+                    )
+                else:
+                    expect(invalid).to_have_count(1)
+                    self.assertNotIn("heic", a.locator("#id_image").get_attribute("accept"))
+                    a.tap(".clear-selection")
+                    a.set_input_files("#id_image", camera_image())
+            else:
+                a.set_input_files("#id_image", camera_image(fmt=fmt))
             expect(a.locator(".upload-preview")).to_be_visible()
             self.assertTrue(
                 a.locator(".upload-preview").evaluate("i=>i.naturalHeight>i.naturalWidth")
@@ -201,8 +231,11 @@ class SameOriginJourney(StaticLiveServerTestCase):
             # Distinguish the reservation and JPEG submission from the final
             # form navigation. Never log keys, form data or photo bytes.
             uploads = []
+            original_sent = []
 
             def track(response):
+                if heic and response.request.method == "POST":
+                    original_sent.append(heic in (response.request.post_data_buffer or b""))
                 if response.url == base + "/photos/upload/":
                     uploads.append(response.status)
 
@@ -210,9 +243,33 @@ class SameOriginJourney(StaticLiveServerTestCase):
             a.locator("form:has(#id_pride) button").last.tap()
             expect(a.locator("form:has(#id_pride)")).to_have_count(0)
             self.assertEqual(uploads, [200, 200])
+            if heic:
+                self.assertGreaterEqual(len(original_sent), 2)
+                self.assertFalse(any(original_sent))
             photo(a)
             guest = mobile()
             self.assertEqual(guest.goto(a.url).status, 404)
+            if supported:
+                saved = a.url
+                a.click('a[href$="/memories/"]')
+                a.click(".keepsakes > details:first-of-type > summary")
+                images = a.locator("[name=photos]")
+                expect(images).to_have_attribute("accept", re.compile("image/heif"))
+                images.set_input_files(
+                    [
+                        dict(name="halves.heif", mimeType="image/heif", buffer=heic),
+                        camera_image((400, 300)),
+                    ]
+                )
+                expect(a.locator(".picks img[src]")).to_have_count(2)
+                a.check("[name=permission]")
+                with a.expect_navigation():
+                    a.tap("form:has([name=photos]) > button")
+                expect(a.locator(".reel article [value=preview]")).to_have_count(3)
+                for url in a.locator(".reel article img").evaluate_all("els=>els.map(i=>i.src)"):
+                    self.assertEqual(guest.request.get(url).status, 404)
+                self.assertFalse(any(original_sent))
+                a.goto(saved)
             a.tap('a[href="#release"]')
             expect(a.locator("[name=cover_release]")).not_to_be_checked()
             preview = a.locator(".cover-release img")

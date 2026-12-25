@@ -707,7 +707,8 @@ for (const input of document.querySelectorAll('input[type=file][name=image]')) {
       input.setCustomValidity(input.dataset.invalid);
       tip.textContent = input.dataset.invalid;
     }
-    if (file.size > 10000000 || !["image/jpeg","image/png","image/webp"].includes(file.type)) return reject();
+    if (file.size > 10000000) return reject();
+    if (!window.mamaPhotoSource && !["image/jpeg","image/png","image/webp"].includes(file.type)) return reject();
     preview.onerror = () => { if (input.files.length) reject(); };
     preview.onload = () => {
       if (preview.naturalWidth*preview.naturalHeight>Number(document.body.dataset.photoPixels)) return reject();
