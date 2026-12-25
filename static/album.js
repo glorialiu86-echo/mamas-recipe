@@ -499,12 +499,64 @@ function languagePicker(field) {
 if (byId("id_language")) languagePicker(byId("id_language"));
 // A sign-in in another tab rotates the CSRF cookie. Only a guest's first
 // preview is account-neutral. Keep signed saves and edits bound to their owner.
+const guestCSRF = () => document.cookie.match(/(?:^|;\s*)csrftoken=([a-zA-Z0-9]{32})(?:;|$)/)?.[1];
 const guestImport = document.querySelector('.import-card form[action="/start/"]');
 guestImport?.addEventListener("submit", () => {
   if (guestImport.action !== location.origin + "/start/") return;
-  const token = document.cookie.match(/(?:^|;\s*)csrftoken=([a-zA-Z0-9]{32})(?:;|$)/);
-  if (token) guestImport.elements.csrfmiddlewaretoken.value = token[1];
+  const token = guestCSRF();
+  if (token) guestImport.elements.csrfmiddlewaretoken.value = token;
 });
+
+// A guest already looking at a preview can sign in elsewhere. Never replay
+// a password or transfer the document until they choose the named album.
+const keepGuest = byId("guest-continue");
+if (keepGuest) {
+  const access=byId("guest-access"), retry=byId("guest-retry"), expired=byId("guest-expired");
+  let seen=guestCSRF(), checking=false;
+  async function checkAlbum() {
+    const csrf=guestCSRF();
+    if (csrf===seen || checking) return;
+    checking=true;
+    access.hidden=keepGuest.hidden=expired.hidden=true;
+    for (const password of access.querySelectorAll('[type=password]')) password.value="";
+    const controller=new AbortController();
+    const timer=setTimeout(()=>controller.abort(),10000);
+    try {
+      const response=await fetch("/start/keep/",{
+        cache:"no-store",redirect:"error",signal:controller.signal
+      });
+      if (!response.ok) throw Error();
+      const info=await response.json();
+      if (csrf!==guestCSRF()) throw Error();
+      seen=csrf;
+      retry.hidden=true;
+      if (!csrf || !info.album) {
+        expired.hidden=false;
+        return;
+      }
+      keepGuest.querySelector("bdi").textContent=info.name;
+      keepGuest.elements.album.value=info.album;
+      keepGuest.elements.guest_token.value=access.querySelector("[name=guest_token]").value;
+      keepGuest.elements.csrfmiddlewaretoken.value=csrf;
+      keepGuest.hidden=false;
+    } catch {
+      retry.hidden=false;
+    } finally {
+      clearTimeout(timer);
+      checking=false;
+    }
+  }
+  retry.onclick=checkAlbum;
+  for (const event of ["focus","pageshow","online","hashchange"]) window.addEventListener(event,checkAlbum);
+  document.addEventListener("visibilitychange",()=>{if (!document.hidden) checkAlbum();});
+  access.addEventListener("focusin",checkAlbum);
+  byId("keep").addEventListener("submit",event=>{
+    if (guestCSRF()!==seen) {
+      event.preventDefault();
+      checkAlbum();
+    }
+  });
+}
 
 for (const button of document.querySelectorAll("[data-copy-prompt]")) button.onclick=copyPrompt;
 const coachReturn = byId("coach-return");

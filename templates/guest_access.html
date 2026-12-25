@@ -1,5 +1,12 @@
 {% load words %}
 <section class="paper" id="keep">
+<button type="button" id="guest-retry" hidden>{% say "没连上，点这里重试" "Connection failed. Tap to retry" %}</button>
+<p id="guest-expired" role="status" hidden><a href="/start/">{% say "预览已过期，请重新粘贴或上传。" "Preview expired. Paste or upload the reply again." %}</a></p>
+<form id="guest-continue" method="post" action="/start/keep/#keep" hidden>{% csrf_token %}
+<input type="hidden" name="album"><input type="hidden" name="guest_token">
+<button name="enter" value="continue">{% say "继续核对" "Continue reviewing" %} · <bdi></bdi> →</button>
+</form>
+<div id="guest-access">
 <h2>{% say "想把这一页留下来吗？" "Want to keep this page?" %}</h2>
 <p>{% say "这份预览还没存进相册。请在半小时内继续，不用再粘贴。登录后可以加照片、亲手写一句夸奖，再决定是否私藏。" "This preview isn’t saved. Continue within 30 minutes without pasting again. After signing in, you can add a photo and your own words before saving privately." %}</p>
 <details {% if new_album.errors %}open{% endif %}><summary>{% say "第一次来，建一本家庭相册" "Start a family album" %}</summary>
@@ -14,4 +21,4 @@
 {{ existing_album.as_p }}
 <button name="enter" value="login">{% say "登录，继续核对" "Sign in and continue" %}</button>
 </form></details>
-</section>
+</div></section>

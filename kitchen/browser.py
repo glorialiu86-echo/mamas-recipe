@@ -1504,6 +1504,65 @@ class GuestInterview(StaticLiveServerTestCase):
         self.assertEqual(family.books.count(), 2)
         self.assertFalse(family.books.filter(public=True).exists())
 
+    def test_login_elsewhere_after_guest_preview(self):
+        from pathlib import Path
+
+        from django.contrib.auth.models import User
+
+        from .models import Family
+
+        cache.clear()
+        password = secrets.token_urlsafe(24)
+        user = User.objects.create_user("reader", password=password)
+        home = Family.objects.create(name="TEST ALBUM", manager=user)
+        raw = (Path(__file__).parent / "fixtures/chatgpt-draft.txt").read_text()
+        with sync_playwright() as pw:
+            for engine in (pw.webkit, pw.chromium):
+                with self.subTest(engine=engine.name), engine.launch() as browser:
+                    ctx = browser.new_context(
+                        locale="zh-CN",
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport=dict(width=320, height=750),
+                    )
+                    p = ctx.new_page()
+                    p.set_default_timeout(4000)
+                    p.goto(self.live_server_url + "/start/")
+                    p.fill("#raw", raw)
+                    p.tap("button[name=import]")
+                    expect(p.locator("#keep")).to_contain_text("半小时")
+                    p.tap("details:has(button[value=login]) summary")
+                    p.fill("#login_password", "unsent-password")
+                    if engine.name == "webkit":
+                        p.route("**/start/keep/", lambda route: route.abort())
+                    other = ctx.new_page()
+                    other.goto(self.live_server_url + "/login/")
+                    other.fill("[name=username]", user.username)
+                    other.fill("[name=password]", password)
+                    other.locator("form:has([name=password]) button").last.click()
+                    expect(other.locator('a[href="/mine/"]')).to_be_visible()
+                    p.bring_to_front()
+                    p.tap('nav a[href="#keep"]')
+                    if engine.name == "webkit":
+                        expect(p.locator("#guest-retry")).to_be_visible()
+                        expect(p.locator("h1")).to_have_text("团圆汤")
+                        p.unroute("**/start/keep/")
+                        p.tap("#guest-retry")
+                    expect(p.locator("#guest-continue")).to_contain_text("TEST ALBUM", timeout=2000)
+                    expect(p.locator("#login_password")).to_have_value("")
+                    with p.expect_request(
+                        lambda req: req.method == "POST" and "/start/keep/" in req.url
+                    ) as sending:
+                        p.tap("#guest-continue button")
+                    self.assertNotIn("password", sending.value.post_data)
+                    expect(p.locator("#keep")).to_contain_text("TEST ALBUM")
+                    expect(p.locator("#id_pride")).to_have_value("")
+                    p.fill("#id_pride", "我家的！")
+                    p.tap("#save > button")
+                    p.wait_for_url("**/r/**")
+        self.assertEqual(home.books.count(), 2)
+        self.assertFalse(home.books.filter(public=True).exists())
+
     def test_guest_chat(self):
         from pathlib import Path
 
