@@ -502,12 +502,22 @@ def start(r):
 
 
 @sensitive_post_parameters()
-@require_POST
+@require_http_methods(["GET", "POST"])
 def keep_preview(r):
+    family = me(r) if r.user.is_authenticated else None
+    if r.method == "GET":
+        # Login rotates CSRF but preserves this guest session. Never return the document.
+        if family and r.session.get("guest_preview"):
+            return JsonResponse({"album": family.pk, "name": family.name})
+        return JsonResponse({})
     token = r.POST.get("guest_token", "")
     try:
         binding, doc = signing.loads(token, salt="guest-preview", max_age=1800)
-        if binding != r.session.get("guest_preview") or r.user.is_authenticated:
+        if binding != r.session.get("guest_preview"):
+            raise signing.BadSignature
+        if r.user.is_authenticated and not (
+            family and r.POST.get("enter") == "continue" and r.POST.get("album") == str(family.pk)
+        ):
             raise signing.BadSignature
     except (signing.BadSignature, ValueError):
         messages.error(
@@ -518,6 +528,9 @@ def keep_preview(r):
             ),
         )
         return redirect("/start/")
+    if r.user.is_authenticated:
+        r.session.pop("guest_preview")
+        return album_review(r, doc)
     if r.POST.get("enter") == "signup":
         if community.limited("signup:" + r.writer_key, 6, 3600):
             return HttpResponse(status=429)

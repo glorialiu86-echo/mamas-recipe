@@ -35,7 +35,9 @@ class GuestPreview(TestCase):
                 self.assertEqual(context["prompt"].splitlines()[-1], link)
                 self.assertIn("Not saved yet", context["prompt"])
                 self.assertIn("plain text code block", context["prompt"])
-                chinese = client.get(path, HTTP_ACCEPT_LANGUAGE="zh-CN", **options).context["prompt"]
+                chinese = client.get(path, HTTP_ACCEPT_LANGUAGE="zh-CN", **options).context[
+                    "prompt"
+                ]
                 self.assertIn("还没保存", chinese)
                 self.assertIn("纯文本代码块", chinese)
                 self.assertNotIn("SECRET", context["prompt"])
@@ -140,6 +142,35 @@ class GuestPreview(TestCase):
         self.assertEqual(story.kind, "interview")
         self.assertNotIn(story.text, str(Page.objects.get().doc))
         self.assertFalse(Page.objects.get().doc["pride"])
+
+    def test_login_after_preview_requires_same_session_and_explicit_review(self):
+        from django.contrib.auth.models import User
+
+        path = "/start/keep/"
+        user = User.objects.create_user("already")
+        family = Family.objects.create(manager=user, name="TEST ALBUM")
+        token = self.client.post("/start/", dict(raw=self.raw)).context["token"]
+        self.assertFalse(self.client.get(path).json())
+        self.client.force_login(user)
+        entry = dict(guest_token=token, enter="continue", album=str(family.pk))
+        status = self.client.get(path)
+        self.assertIn("no-store", status["Cache-Control"])
+        self.assertEqual(status.json(), {"album": family.pk, "name": family.name})
+        isolated = Client()
+        isolated.force_login(user)
+        self.assertFalse(isolated.get(path).json())
+        self.assertRedirects(isolated.post(path, entry), "/start/")
+        for invalid in ({"album": "0"}, {"enter": "signup"}, {"guest_token": token + "!"}):
+            self.assertRedirects(self.client.post(path, {**entry, **invalid}), "/start/")
+        with patch("django.core.signing.time.time", return_value=time.time() + 1802):
+            self.assertRedirects(self.client.post(path, entry), "/start/")
+        review = self.client.post(path, entry)
+        self.assertContains(review, "TEST ALBUM")
+        self.assertContains(review, "团圆汤")
+        self.assertFalse(self.client.get(path).json())
+        self.assertRedirects(self.client.post(path, entry), "/start/")
+        self.assertFalse(Page.objects.exists())
+        self.assertFalse(Memory.objects.exists())
 
     def test_expiry_and_binding(self):
         self.assertEqual(
