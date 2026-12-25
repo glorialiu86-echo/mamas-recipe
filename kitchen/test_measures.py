@@ -23,6 +23,7 @@ class HouseholdMeasures(TestCase):
             dict(name="水", amount="", unit="", original="水没过第一节指关节"),
             dict(name="油", amount="", unit="", original="油倒进去，刚好盖住锅底"),
             dict(name="肉", amount="", unit="", original="爸爸的手掌那么大一块肉"),
+            dict(name="TEST", amount="⅛", unit="kg", original="测试量具", basis="measured"),
             dict(name="测试项", amount="10", unit="g", original="测试原话", basis="estimated"),
         ]
         self.raw = json.dumps(
@@ -54,6 +55,16 @@ class HouseholdMeasures(TestCase):
         self.assertEqual(page.context["structured"]["recipeIngredient"][-1]["value"], "≈ 10")
         self.assertNotIn("value", page.context["structured"]["recipeIngredient"][1])
         self.assertIn(self.rows[0]["original"], page.context["teaching_prompt"])
+        self.assertContains(page, "⅛ kg")
+        item = page.context["structured"]["recipeIngredient"][4]
+        self.assertEqual(
+            (item["value"], item["unitText"], item["description"]), ("⅛", "kg", "测试量具")
+        )
+        for key in ("teaching_prompt", "translation_request"):
+            payload = json.loads(page.context[key].splitlines()[-1])
+            self.assertEqual(
+                payload["ingredients"], [{k: v for k, v in row.items() if v} for row in self.rows]
+            )
         exported = self.anon.get(self.url + "export/").content.decode()
         self.assertEqual(protocol.parse(exported)["recipe"]["ingredients"], self.rows)
         self.assertEqual(intake.unpack(exported)["ingredients"], self.rows)
@@ -80,7 +91,7 @@ class HouseholdMeasures(TestCase):
                 intake.unpack(json.dumps(packet))
 
     def test_diff_keeps_reference_and_never_converts_estimates(self):
-        for ref, delta in [(1, "50%"), (2, ""), (5, "")]:
+        for ref, delta in [(1, "50%"), (2, ""), (5, "88%"), (6, "")]:
             result = practice.compare(
                 self.p.doc,
                 dict(
