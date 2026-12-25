@@ -40,10 +40,11 @@
 {% if public %}<span class="crew taste" aria-hidden="true"></span>{% endif %}
 {% include 'method.html' %}
 <div class="row">
-<button class="plain" id="copy">{% say "复制原文" "Copy original" %}</button>
+<button class="plain" id="copy" type="button" hidden data-copy-prompt="original-text" data-success="{% say '已复制' 'Copied' %}">{% say "复制原文" "Copy original" %}</button>
 <a href="{{ p.get_absolute_url }}export/">↓ JSON</a>
 {% if owner %}<a href="{{ p.get_absolute_url }}languages/">{% say "译文" "Add or review translations" %}</a>{% endif %}
 {% if owner and p.photo %}<a href="{{ p.get_absolute_url }}original/">{% say "无滤镜照片" "Unfiltered compressed photo" %}</a>{% endif %}</div>
+<textarea id="original-text" rows="7" readonly hidden translate="no" aria-label="{% say '复制原文' 'Copy original' %}"></textarea>
 {{ d|json_script:"doc" }}
 <p class="notice">{% say "这是家庭经验，未经食品安全验证。请核对过敏原及当地食品安全指引，关键条件不明时先向家人确认。" "Unverified family knowledge. Check allergens and local food safety guidance. Clarify uncertain conditions before cooking." %}</p>
 {% if public %}<a href="/about/#terms">Family Share / 1</a>{% endif %}</article>
