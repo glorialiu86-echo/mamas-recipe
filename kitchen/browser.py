@@ -756,3 +756,100 @@ class GuestInterview(StaticLiveServerTestCase):
                 p.wait_for_url("**/r/**")
                 browser.close()
         self.assertEqual(Page.objects.count(), 2)
+
+
+class MobileReading(StaticLiveServerTestCase):
+    def test_personal_translation(self):
+        from django.contrib.auth.models import User
+
+        from .models import Family, Memory
+
+        cache.clear()
+        family = Family.objects.create(name="NO_BYLINE", manager=User.objects.create_user("record"))
+        book = Book.objects.create(family=family, public=True)
+        page = Page.objects.create(
+            book=book,
+            number=1,
+            approved=True,
+            doc=dict(
+                title="测试",
+                cook="NO_NAME",
+                country="CN",
+                region="NO_LOCATION",
+                language="zh",
+                pride="原话",
+                ingredients=[dict(name="样本", amount="NO_AMOUNT", unit="NO_UNIT")],
+                steps=["测试符号 −12°C", "测试 1/2"],
+                cues="未知",
+                conditions="未知",
+                yield_text="NO_YIELD",
+            ),
+        )
+        for public in (True, False):
+            Memory.objects.create(
+                book=book, kind="interview", text="NO_STORY" + str(public), public=public
+            )
+        url = self.live_server_url + page.get_absolute_url()
+        with sync_playwright() as pw:
+            for engine in [pw.chromium, pw.webkit]:
+                browser = engine.launch()
+                p = browser.new_page(
+                    is_mobile=True, locale="es-MX", viewport={"width": 360, "height": 750}
+                )
+                p.set_default_timeout(4000)
+                p.add_init_script("Object.defineProperty(window,'Translator',{value:undefined});")
+                posted = []
+                p.on("request", lambda r: posted.append(r.url) if r.method != "GET" else None)
+                p.goto(url)
+                p.click("#reader-tools>summary")
+                prompt = p.input_value("#reader-prompt")
+                self.assertIn("from zh to es.", prompt)
+                self.assertNotIn("NO_", prompt)
+                payload = json.loads(prompt.splitlines()[-1])
+                self.assertIn("原话", payload["lines"])
+                answer = [("ES " + s) for s in payload["lines"]]
+                answer[0] = "<em>TEST</em>"
+                raw = json.dumps(dict(ref=payload["ref"], lines=answer), ensure_ascii=False)
+                for invalid in [
+                    raw.replace("−12", "12"),
+                    raw.replace("°C", "°F"),
+                    raw.replace("1/2", "1:2"),
+                    raw.replace(payload["ref"], "wrong"),
+                ]:
+                    p.fill("#reader-answer", invalid)
+                    p.click("#reader-apply")
+                    expect(p.locator("#reader-error")).not_to_be_empty()
+                    expect(p.locator(".reading")).to_have_count(0)
+                p.fill("#reader-answer", "Resultado\n```json\n" + raw + "\n```")
+                p.click("#reader-apply")
+                expect(p.locator("#story h1 .reading")).to_have_text("<em>TEST</em>")
+                expect(p.locator("#story h1 em")).to_have_count(0)
+                expect(p.locator(".pride .reading")).to_have_text("ES 原话")
+                expect(p.locator("#recipe .ingredient strong")).to_have_text("NO_AMOUNT NO_UNIT")
+                expect(p.locator(".keepsakes .reading")).to_have_count(0)
+                p.click("#original")
+                expect(p.locator(".pride .reading")).to_be_hidden()
+                p.click("#original")
+                expect(p.locator(".pride .reading")).to_be_visible()
+                self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                p.reload()
+                expect(p.locator(".reading")).to_have_count(0)
+                self.assertEqual(posted, [])
+                p = browser.new_page(locale="es-MX")
+                p.add_init_script("""Object.defineProperty(window,'Translator',{value:{
+                availability:async()=>'available',create:async()=>({translate:async s=>'ES '+s,destroy(){}})}});""")
+                p.goto(url)
+                expect(p.locator(".pride .reading")).to_have_text("ES 原话")
+                expect(p.locator(".pride .source")).to_have_text("原话")
+                for path in ["/", family.get_absolute_url()]:
+                    p.goto(self.live_server_url + path)
+                    expect(p.locator(".pride .reading")).to_contain_text("ES 原话")
+                    expect(p.locator(".caption .reading")).to_have_text("ES 测试")
+                    p.click("#shelf-switch")
+                    expect(p.locator(".pride .reading")).to_be_hidden()
+                    expect(p.locator(".pride .source")).to_be_visible()
+                    p.click("#shelf-switch")
+                    expect(p.locator(".caption .reading")).to_be_visible()
+                browser.close()
+        page.refresh_from_db()
+        self.assertEqual(page.translations, {})

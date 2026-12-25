@@ -296,6 +296,22 @@ class Journey(TestCase):
         self.client.post(path, {"remove": "1"})
         self.assertNotContains(self.anon.get("/", HTTP_ACCEPT_LANGUAGE="it-IT"), "It 原话")
 
+    def test_translation_measurements(self):
+        from .translations import numbers
+
+        for value, changed in [
+            ("−12°C", "12°C"),
+            ("12°C", "12°F"),
+            ("12g", "12kg"),
+            ("1/2", "1:2"),
+            ("½", "¼"),
+            ("3%", "3"),
+            ("2 ml", "2 oz"),
+            ("7", "٧"),
+        ]:
+            self.assertNotEqual(numbers(value), numbers(changed))
+        self.assertEqual(numbers("12°C"), numbers("12 °C"))
+
     def test_public_schema_matches_files(self):
         from pathlib import Path
 

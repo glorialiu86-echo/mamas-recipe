@@ -14,10 +14,11 @@
 
 {% for source in p.credits %}<div class="credit">{% say "手艺传自" "Adapted from" %} · <a href="{{ source.url }}">{{ source.family }} / {{ source.cook }} v{{ source.version }}</a></div>{% endfor %}
 {% if public %}<div class="row">
-{% if not owner %}<form action="{{ p.get_absolute_url }}action/" method="post">{% csrf_token %}<button name="action" value="{% if starred %}unstar{% else %}star{% endif %}">{% if starred %}★{% else %}☆{% endif %} Star · {{ b.stars.count }}</button></form>{% else %}★ {{ b.stars.count }} Stars{% endif %}
-<a class="method-link" href="#recipe">{% say "看看做法" "See the method" %} ↓</a><a href="#postcard">{% say "分享这道菜 ↗" "Share this dish ↗" %}</a><a href="/fork/{{ p.id }}/">{% say "记我家版" "Fork" %}</a></div>
+{% if not owner %}<form action="{{ p.get_absolute_url }}action/" method="post">{% csrf_token %}<button name="action" value="{% if starred %}unstar{% else %}star{% endif %}">{% if starred %}★ {% say "收回星星" "Remove my Star" %}{% else %}☆ {% say "送颗星" "Leave a Star" %}{% endif %} · {{ b.stars.count }}</button></form>{% else %}★ {{ b.stars.count }} Stars{% endif %}
+<a class="method-link" href="#recipe">{% say "看看做法" "See the method" %} ↓</a><a href="#postcard">{% say "分享这道菜 ↗" "Share this dish ↗" %}</a><a href="/fork/{{ p.id }}/">{% say "记我家版" "Make my version" %}</a></div>
 {% else %}<strong>{% say "私藏 · 只有管理员可见" "Private · manager only" %}</strong>{% endif %}
 </div></section>
+{% if public %}{% include 'reader.html' %}{% endif %}
 {% if owner or memories %}
 <section class="keepsakes narrow">
 {% if memories %}<h2>{% say "我家的这一页" "In our family album" %}</h2>
@@ -27,12 +28,11 @@
 </section>{% endif %}
 <article class="paper narrow">
 {% include 'method.html' %}
-<div class="row"><button class="plain" id="original">{% say "原文" "Original" %} · {{ d.language|language_name }}</button>
+<div class="row">
 <button class="plain" id="copy">{% say "复制原文" "Copy original" %}</button>
 <a href="{{ p.get_absolute_url }}export/">↓ JSON</a>
 {% if owner %}<a href="{{ p.get_absolute_url }}languages/">{% say "添加或校对译文" "Add or review translations" %}</a>{% endif %}
 {% if owner and p.photo %}<a href="{{ p.get_absolute_url }}original/">{% say "下载未加滤镜的压缩版" "Unfiltered compressed photo" %}</a>{% endif %}</div>
-<p id="translation" data-source="{{ d.language }}" data-prepared="{{ p.localized|yesno:'yes,no' }}" data-public="{{ public|yesno:'yes,no' }}">{% say "原文为准。设备不支持本地翻译时可复制原文。" "The original is authoritative. Copy it if on-device translation is unavailable." %}</p>
 {{ d|json_script:"doc" }}
 <p class="notice">{% say "这是家庭经验，未经食品安全验证。请核对过敏原及当地食品安全指引，关键条件不明时先向家人确认。" "Unverified family knowledge. Check allergens and local food safety guidance. Clarify uncertain conditions before cooking." %}</p>
 {% if public %}<a href="/about/#terms">Family Share / 1</a>{% endif %}</article>

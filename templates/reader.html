@@ -1,0 +1,20 @@
+{% load words %}
+<div id="reader" class="narrow" data-source="{{ d.language }}" data-target="{{ p.target }}" data-prepared="{{ p.localized|yesno:'yes,no' }}"
+ data-device="{% say '设备机翻 · 请对照原文' 'On-device translation · check the original' %}"
+ data-family="{% say '家人核对过的译文' 'Translation reviewed by the family' %}"
+ data-personal="{% say '你的临时译文 · 请对照原文' 'Your temporary translation · check the original' %}"
+ data-error="{% say '没有匹配这份原文。请让 AI 核对行数、数字和单位，再贴回完整回复。' 'Ask your AI to check the lines, numbers and units, then paste the complete reply again.' %}"
+ data-download="{% say '下载设备语言包并翻译' 'Download language pack and translate' %}">
+<div class="row"><small id="translation" role="status"></small>
+<button type="button" id="original" class="plain" hidden data-switch="{% say '查看译文' 'Show translation' %}">{% say "原文" "Original" %} · {{ d.language|language_name }}</button></div>
+<details id="reader-tools" hidden>
+<summary>{% say "用自己的 AI 翻译" "Translate with your own AI" %} · {{ p.target|language_name }}</summary>
+<p>{% say "复制到新对话。仅含公开菜谱文字和宣言。贴回的译文只在本页显示，刷新后消失。" "Copy into a new chat. Only public recipe text and the family quote are included. Your translation disappears on reload." %}</p>
+<details><summary>{% say "先看看要复制的内容" "Preview the text" %}</summary>
+<textarea readonly id="reader-prompt" rows="6" dir="auto"></textarea></details>
+<button type="button" data-copy-prompt="reader-prompt">{% say "复制翻译指令" "Copy translation request" %}</button>
+<label>{% say "粘贴整段回复" "Paste the whole reply" %}<textarea id="reader-answer" rows="3" autocomplete="off" spellcheck="false" maxlength="500000" dir="auto"></textarea></label>
+<button type="button" id="reader-apply">{% say "对照原文阅读" "Read side by side" %}</button>
+<p role="alert" id="reader-error"></p>
+</details>
+</div>

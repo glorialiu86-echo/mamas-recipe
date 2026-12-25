@@ -10,6 +10,6 @@
       <div class="where"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg> {{ p.doc.country|country }}{% if p.doc.region %} · {{ p.doc.region }}{% endif %}{% if p.doc.city %} · {{ p.doc.city }}{% endif %}
       {% if not p.approved or not p.book.public or p.book.hidden %}　{% say "私藏" "Private" %}{% endif %}</div>
     </div>
-    <a href="{{ p.get_absolute_url }}">{% if p.doc.title %}{% line p p.doc.title %}{% else %}{% say "还没取名的家常菜" "An unnamed family dish" %}{% endif %} <span aria-hidden="true">↗</span></a>
+    <a href="{{ p.get_absolute_url }}">{% if p.doc.title %}<span {% if p.approved and p.book.public and not p.book.hidden and not p.localized %}data-pride-lang="{{ p.doc.language }}"{% endif %}>{% line p p.doc.title %}</span>{% else %}{% say "还没取名的家常菜" "An unnamed family dish" %}{% endif %} <span aria-hidden="true">↗</span></a>
   </div>
 </article>

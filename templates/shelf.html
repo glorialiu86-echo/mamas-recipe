@@ -24,6 +24,7 @@
   {% if not cards %}{% include 'spring_hero.html' %}{% endif %}
 {% endif %}
 {% if album %}<h2>{% say "家里的拿手菜" "Family specialties" %}</h2>{% endif %}
+<button type="button" class="plain" hidden id="shelf-switch" data-device="{% say '设备机翻' 'On-device' %}" data-switch="{% say '查看译文' 'Show translation' %}">{% say "原文" "Original" %}</button>
 <div class="snapshots">
   {% for p in cards %}
     {% include 'pride.html' %}

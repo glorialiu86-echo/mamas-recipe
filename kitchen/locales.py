@@ -79,3 +79,40 @@ Press and hold the picture to save it, then share it with family.|Mantén pulsad
 See how to make it|Ver la receta|Guarda la ricetta|Voir la recette|作り方を見る|Ver a receita|Zum Rezept|만드는 법 보기
 """)
 )
+
+READING.update(
+    labels("""
+Show translation|Ver traducción|Mostra traduzione|Voir la traduction|訳文を見る|Ver tradução|Übersetzung zeigen|번역 보기
+On-device translation · check the original|Traducción del dispositivo · comprueba el original|Traduzione sul dispositivo · verifica l’originale|Traduction sur cet appareil · vérifier l’original|端末での翻訳・原文もご確認ください|Tradução no aparelho · confira o original|Auf dem Gerät übersetzt · Original prüfen|기기 번역 · 원문도 확인하세요
+Translation reviewed by the family|Traducción revisada por la familia|Traduzione rivista dalla famiglia|Traduction relue par la famille|ご家族が確認した訳文|Tradução revisada pela família|Von der Familie geprüfte Übersetzung|가족이 확인한 번역
+Your temporary translation · check the original|Traducción temporal · revisa el original|Traduzione temporanea · controlla l’originale|Traduction temporaire · vérifier l’original|一時的な翻訳・原文もご確認ください|Tradução temporária · confira o original|Vorläufige Übersetzung · Original prüfen|임시 번역 · 원문도 확인하세요
+Download language pack and translate|Descargar idioma y traducir|Scarica la lingua e traduci|Télécharger la langue et traduire|言語をダウンロードして翻訳|Baixar idioma e traduzir|Sprachpaket laden und übersetzen|언어 팩 다운로드 및 번역
+Translate with your own AI|Traducir con tu IA|Traduci con la tua IA|Traduire avec votre IA|自分のAIで翻訳|Traduzir com sua IA|Mit eigener KI übersetzen|내 AI로 번역하기
+Preview the text|Ver el texto|Anteprima del testo|Aperçu du texte|内容を確認|Ver o texto|Text ansehen|내용 미리보기
+Copy translation request|Copiar solicitud de traducción|Copia richiesta di traduzione|Copier la demande de traduction|翻訳の依頼文をコピー|Copiar pedido de tradução|Übersetzungsanfrage kopieren|번역 요청 복사
+Paste the whole reply|Pega la respuesta completa|Incolla la risposta completa|Collez la réponse complète|回答をすべて貼り付け|Cole a resposta completa|Ganze Antwort einfügen|답변 전체 붙여넣기
+Read side by side|Leer con el original|Leggi con l’originale|Lire avec l’original|原文と読み比べる|Ler com o original|Mit Original lesen|원문과 함께 보기
+Copy into a new chat. Only public recipe text and the family quote are included. Your translation disappears on reload.|Pega en un chat nuevo. Solo incluye la receta pública y la frase familiar. Al recargar, la traducción se borra.|Incolla in una nuova chat. Solo ricetta pubblica e frase di famiglia. Ricaricando si perde la traduzione.|Collez dans une nouvelle discussion. Seuls la recette publique et les mots de la famille sont inclus. La traduction disparaît au rechargement.|新しいチャットに貼り付けてください。公開レシピと家族の一言だけです。再読み込みで訳文は消えます。|Cole em uma nova conversa. Apenas a receita pública e a frase da família. A tradução some ao recarregar.|In einen neuen Chat einfügen. Nur öffentliches Rezept und Familienzitat. Beim Neuladen verschwindet die Übersetzung.|새 대화에 붙여넣으세요. 공개 레시피와 가족의 한마디만 포함됩니다. 새로고침하면 번역이 사라집니다.
+Ask your AI to check the lines, numbers and units, then paste the complete reply again.|Pide a tu IA que revise líneas, números y unidades y pega la respuesta completa.|Chiedi di verificare righe, numeri e unità e incolla tutta la risposta.|Faites vérifier lignes, nombres et unités puis collez la réponse entière.|行数・数字・単位をAIに確認し、回答全文を貼り直してください。|Peça para conferir linhas, números e unidades e cole a resposta completa.|Zeilen, Zahlen und Einheiten prüfen lassen und die ganze Antwort erneut einfügen.|AI에 줄 수와 숫자, 단위를 확인해 달라고 한 뒤 전체 답변을 다시 붙여넣으세요.
+""")
+)
+
+READING.update(
+    labels("""
+See the method|Ver preparación|Preparazione|Voir la préparation|作り方を見る|Ver preparo|Zubereitung|만드는 법
+Share this dish ↗|Compartir ↗|Condividi ↗|Partager ↗|シェア ↗|Compartilhar ↗|Teilen ↗|공유 ↗
+Make my version|Mi versión|La mia versione|Ma version|わが家版を作る|Minha versão|Meine Variante|우리 집 버전
+Leave a Star|Dar una estrella|Dai una stella|Mettre une étoile|星を贈る|Dar estrela|Stern geben|별 보내기
+Remove my Star|Quitar mi estrella|Rimuovi la stella|Retirer mon étoile|星を取り消す|Remover estrela|Stern entfernen|별 취소
+Adapted from|Adaptado de|Ispirato a|Recette adaptée de|教わった家族|Adaptado de|Nach einem Rezept von|배운 곳
+In our family album|En nuestro álbum familiar|Nel nostro album di famiglia|Dans notre album de famille|うちのアルバム|No nosso álbum de família|In unserem Familienalbum|우리 가족 앨범
+See the cook’s keepsake|Ver el recuerdo de quien cocina|Vedi il ricordo di chi cucina|Voir le souvenir en cuisine|作った人の記念写真を見る|Ver a lembrança de quem cozinha|Erinnerungsfoto ansehen|요리한 분의 기념사진 보기
+Open family honors|Ver los logros familiares|Riconoscimenti di famiglia|Fiertés de famille|家族の記念カードを見る|Ver conquistas da família|Familienerfolge ansehen|가족의 자랑 보기
+Open recipe card|Ver tarjeta de la receta|Apri scheda della ricetta|Voir la fiche recette|レシピカードを見る|Ver cartão da receita|Rezeptkarte öffnen|레시피 카드 보기
+Open recreation|Ver cómo le salió|Guarda il risultato|Voir le résultat|作ってみた記録を見る|Ver o resultado|Ergebnis ansehen|따라 만든 기록 보기
+Previous|Anterior|Precedente|Précédent|前へ|Anterior|Zurück|이전
+Next|Siguiente|Avanti|Suivant|次へ|Próxima|Weiter|다음
+On-device|Traducción automática|Traduzione automatica|Traduction automatique|端末翻訳|Tradução automática|Maschinell übersetzt|기기 번역
+Unverified family knowledge. Check allergens and local food safety guidance. Clarify uncertain conditions before cooking.|Receta familiar sin verificar. Revisa los alérgenos y las normas locales de seguridad alimentaria. Aclara las dudas antes de cocinar.|Ricetta di famiglia non verificata. Controlla allergeni e indicazioni locali sulla sicurezza alimentare. Chiarisci i dubbi prima di cucinare.|Recette familiale non vérifiée. Vérifiez les allergènes et les recommandations locales de sécurité alimentaire. Éclaircissez les doutes avant de cuisiner.|安全性を検証していない家庭のレシピです。アレルゲンと地域の食品安全指針を確認し、不明点は調理前にご家族に聞いてください。|Receita familiar não verificada. Confira os alérgenos e as orientações locais de segurança alimentar. Tire as dúvidas antes de cozinhar.|Ungeprüftes Familienrezept. Allergene und örtliche Hinweise zur Lebensmittelsicherheit prüfen. Offene Fragen vor dem Kochen klären.|안전성이 검증되지 않은 가정 레시피입니다. 알레르기 유발 물질과 지역 식품 안전 지침을 확인하고 궁금한 점은 요리 전에 물어보세요.
+""")
+)

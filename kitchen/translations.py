@@ -12,10 +12,10 @@ def primary(code):
 
 def preferred(request):
     chosen = request.COOKIES.get("django_language")
-    if chosen:
+    if chosen and re.fullmatch(r"[a-zA-Z]{2,3}(?:-[a-zA-Z]+)?", chosen):
         return primary(chosen)
     for lang, weight in parse_accept_lang_header(request.headers.get("Accept-Language", "")):
-        if weight and lang != "*":
+        if weight and re.fullmatch("[a-z]{2,3}", primary(lang)):
             return primary(lang)
     return primary(request.LANGUAGE_CODE)
 
@@ -38,7 +38,14 @@ def lines(doc):
 
 
 def numbers(text):
-    return re.findall(r"\d+(?:[.,]\d+)?", text)
+    # Keep this aligned with sameNumbers in album.js. This detects common
+    # token changes, not the meaning of natural-language instructions.
+    tokens = re.findall(
+        r"[+−-]?\d+(?:[.,/:⁄]\d+)*(?:[ \t]*(?:°[ \t]*[CF]|℃|℉|%|‰|(?:kg|mg|g|ml|l|tsp|tbsp|oz|lb)(?![a-z])))?|[¼½¾⅐-⅞]",
+        text,
+        flags=re.I,
+    )
+    return [re.sub(r"[ \t]", "", token) for token in tokens]
 
 
 def validate_bundle(raw, doc):
@@ -70,5 +77,9 @@ def prepare(page, request):
     if page.approved and page.book.public and not page.book.hidden:
         translated = page.translations.get(page.target)
         if translated:
-            page.localized = dict(zip(lines(page.doc), translated))
+            source = lines(page.doc)
+            if len(translated) == len(source) and all(
+                numbers(a) == numbers(b) for a, b in zip(source, translated)
+            ):
+                page.localized = dict(zip(source, translated))
     return page
