@@ -681,6 +681,76 @@ def check_recovered_covers():
         server.terminate()
 
 
+class MobilePrivateAlbum(StaticLiveServerTestCase):
+    def test_remove_only_after_private_preview(self):
+        from django.contrib.auth.models import User
+
+        from . import media
+        from .locales import LANGUAGES, READING
+        from .models import Family
+
+        cache.clear()
+        user = User.objects.create_user("album-test")
+        family = Family.objects.create(manager=user, name="TEST")
+        self.client.force_login(user)
+        cases = []
+        for lang, _ in LANGUAGES:
+            book = Book.objects.create(family=family)
+            photo = media.fallback(family, sample_image().read(), None)
+            book.pages.create(number=1, portrait=photo, doc={"title": "TEST"})
+            story = book.memories.create(kind="story", text="TEST PRIVATE")
+            item = book.memories.create(kind="photo", portrait=photo, public=True)
+            cases.append((lang, book, story, item))
+        with sync_playwright() as pw, pw.webkit.launch() as webkit, pw.chromium.launch() as chrome:
+            for i, (lang, book, story, item) in enumerate(cases):
+                with self.subTest(lang=lang):
+                    browser = webkit if i % 2 == 0 else chrome
+                    p = browser.new_page(
+                        is_mobile=True,
+                        has_touch=True,
+                        locale=lang,
+                        viewport={"width": 320, "height": 810},
+                    )
+                    p.set_default_timeout(4000)
+                    p.context.add_cookies(
+                        [
+                            dict(name=name, value=value, url=self.live_server_url)
+                            for name, value in [
+                                ("sessionid", self.client.cookies["sessionid"].value),
+                                ("django_language", lang),
+                            ]
+                        ]
+                    )
+                    album = self.live_server_url + f"/r/{book.pk}/memories/"
+                    p.goto(album)
+                    expect(p.locator("html")).to_have_attribute("lang", lang)
+                    card = p.locator(".reel article").first
+                    remove = card.locator("[value=check-delete]")
+                    expect(remove).to_have_count(0)
+                    card.locator("[value=hide]").tap()
+                    remove.tap()
+                    expect(p.locator(".keepsake img")).to_be_visible()
+                    self.assertNotIn("TEST PRIVATE", p.inner_text("body"))
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    p.tap("main form a.btn")
+                    expect(p).to_have_url(album)
+                    remove.tap()
+                    confirm = p.locator("button[value=delete]")
+                    if lang not in ("en", "zh-hans"):
+                        expect(confirm).to_have_text(READING["Confirm deletion"][lang])
+                    confirm.tap()
+                    expect(p).to_have_url(album)
+                    expect(p.locator(".reel article")).to_have_count(1)
+                    expect(card.locator(".memory")).to_have_text(story.text)
+                    self.assertEqual(
+                        p.request.get(
+                            self.live_server_url + item.get_absolute_url() + "image/"
+                        ).status,
+                        404,
+                    )
+                    p.context.close()
+
+
 class DirectStorage(StaticLiveServerTestCase):
     def open_bucket(self):
         import logging

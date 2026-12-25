@@ -14,7 +14,7 @@ from jsonschema import ValidationError as InvalidDocument
 
 from . import community, intake, media, protocol, safety, translations
 from .forms import photo
-from .models import TERMS_VERSION, Book, Confirmation, Memory
+from .models import TERMS_VERSION, Book, Confirmation, Memory, Portrait
 from .templatetags.words import say as t
 
 
@@ -200,12 +200,55 @@ def release(request, item):
     return True
 
 
+def remove_private(request, item, *, confirm):
+    # A release or an edit in a different tab invalidates this decision.
+    conflict = t("记录已变，请回相册重新确认。", "This entry changed. Check the album again.")
+    if item.public:
+        return HttpResponse(conflict, status=409)
+    versions = item.book.pages.filter(portrait_id=item.portrait_id) if item.portrait_id else None
+    identity = preview_identity(request, item, item.book.latest if item.portrait_id else None)
+    if not confirm:
+        return render(
+            request,
+            "delete_memory.html",
+            {
+                "item": item,
+                "cover": versions is not None and versions.exists(),
+                "delete_token": signing.dumps(identity, salt="memory-delete"),
+            },
+        )
+    try:
+        checked = signing.loads(request.POST.get("token", ""), salt="memory-delete", max_age=1800)
+    except signing.BadSignature:
+        checked = None
+    if checked != identity:
+        return HttpResponse(conflict, status=409)
+
+    photo = item.portrait
+    community.close_submission(request, item)
+    Confirmation.record(
+        item.book.family, "photo-deleted" if photo else "story-deleted", photo or item
+    )
+    if versions is not None:
+        versions.update(portrait=None)
+    item.delete()
+    # Keep object keys for the existing offline cleaner. Retired bytes must not
+    # be served or included in new portable exports while awaiting cleanup.
+    if photo:
+        Portrait.objects.filter(pk=photo.pk, page=None, note=None, memory=None).update(
+            state="retired"
+        )
+    return redirect("memories", pk=item.book_id)
+
+
 @login_required
 @require_POST
 @transaction.atomic
 def change(r, pk):
     item = get(Memory.objects.select_for_update(), pk=pk, book__family__manager=r.user)
     action = r.POST.get("action")
+    if action in ("check-delete", "delete"):
+        return remove_private(r, item, confirm=action == "delete")
     if action == "preview" and not item.book.hidden:
         token = preview_token(r, item)
         return render(r, "memory.html", dict(item=item, token=token))
