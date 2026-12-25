@@ -294,7 +294,7 @@ class ChatImport(StaticLiveServerTestCase):
                     original="约等于我妈妈捏的一撮",
                     basis="measured",
                 ),
-                dict(name="米饭", amount="", unit="", original="奶奶平时吃饭的碗，满满一碗"),
+                dict(name="米饭", amount="", unit="", original="用奶奶的饭碗盛满一碗"),
                 dict(name="肉", amount="", unit="", original="爸爸的手掌那么大一块肉"),
                 dict(name="油", amount="", unit="", original="刚好盖住锅底"),
                 dict(name="水", amount="", unit="", original="没过第一节指关节"),
@@ -333,6 +333,9 @@ class ChatImport(StaticLiveServerTestCase):
             a.evaluate("document.fonts.ready")
             for width in (320, 375, 430):
                 a.set_viewport_size({"width": width, "height": 840})
+                self.assertEqual(
+                    cells.nth(1).locator("span").evaluate("el=>el.getClientRects().length"), 1
+                )
                 self.assertTrue(
                     cells.evaluate_all(
                         "cells=>cells.every(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().right<=innerWidth)"
