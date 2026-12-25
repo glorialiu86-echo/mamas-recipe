@@ -165,8 +165,9 @@ class TwoKitchens(StaticLiveServerTestCase):
         b.locator("details:has(#id_result)").evaluate("(el)=>el.open=true")
         b.select_option("#id_kind", "success")
         b.fill("#id_result", "TEST result")
-        b.click(".optional-place summary")
+        b.click("#write .optional-place summary")
         b.select_option("#id_country", "FR")
+        b.check("#id_share_origin")
         b.check("#id_consent")
         b.click("button[value=note]")
         expect(b.locator("body")).to_contain_text("TEST result")
@@ -1537,7 +1538,7 @@ class PosterQR(StaticLiveServerTestCase):
         photo = book.memories.create(
             public=True, kind="photo", portrait=media.fallback(family, sample_image().read(), None)
         )
-        quote = "我老师做的饺子天下第一！"
+        quote = "我爸做的红烧肉，全世界最好吃！"
         page = book.pages.create(
             number=1,
             approved=True,
@@ -1639,16 +1640,20 @@ class PosterQR(StaticLiveServerTestCase):
                         p.tap("#save")
                         expect(p.locator("#poster")).to_be_visible(timeout=8000)
                         sizes = p.evaluate("window.typeSizes")
+                        lines = [line for line in sizes if line and line in quote]
+                        self.assertEqual("".join(lines), quote)
+                        self.assertEqual(len({sizes[line] for line in lines}), 1)
+                        quote_size = sizes[lines[0]]
                         if mode == "thanks":
-                            self.assertEqual(max(sizes.values()), sizes[quote])
-                            self.assertEqual(sizes[quote], sizes[info["prefix"]])
+                            self.assertEqual(max(sizes.values()), quote_size)
+                            self.assertEqual(quote_size, sizes[info["prefix"]])
                             self.assertNotIn("TEST", sizes)
                             self.assertNotIn("抖开", sizes)
                             self.assertEqual(info["awards"], [])
                         else:
                             self.assertEqual(max(sizes.values()), sizes[info["title"]])
-                            self.assertGreater(sizes[info["title"]], sizes[quote])
-                            self.assertGreater(sizes[quote], sizes["抖开"])
+                            self.assertGreater(sizes[info["title"]], quote_size)
+                            self.assertGreater(quote_size, sizes["抖开"])
                             self.assertEqual(len({sizes[line] for line in info["highlights"]}), 1)
                         with p.expect_download() as dl:
                             p.tap("#download")
