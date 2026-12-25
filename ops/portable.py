@@ -88,7 +88,7 @@ def restore(root, target):
                 db.execute("delete from django_session")
                 # The package deliberately excludes unclaimed upload bytes.
                 db.execute(
-                    "delete from kitchen_portrait where state in ('pending','checking','ready')"
+                    "delete from kitchen_portrait where state in ('pending','checking','ready','retired')"
                 )
             if db.execute("pragma foreign_key_check").fetchone() or db.execute(
                 "pragma integrity_check"

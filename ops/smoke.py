@@ -72,6 +72,9 @@ book.memories.create(kind='photo',portrait=media.fallback(f,data.getvalue(),None
 book.pages.create(number=1,approved=True,portrait=obj,doc=dict(title="TEST_DISH",pride="TEST_QUOTE",
     cook="TEST",country="CN",region="浙江",language="zh",ingredients=[],steps=["TEST"]))
 media.reserve(f,{"base":100,"thumb":100})
+retired=media.fallback(f,data.getvalue(),None)
+retired.state="retired"
+retired.save(update_fields=["state"])
 Client(HTTP_HOST="localhost").force_login(f.manager)
 assert Session.objects.count()==1
 """,
@@ -79,6 +82,7 @@ assert Session.objects.count()==1
         subprocess.run(
             [sys.executable, "ops/portable.py", "export", str(package)], check=True, env=env
         )
+        assert len(list(package.rglob("base.jpg"))) == 2
         part = next(package.rglob("thumb.jpg"))
         original = part.read_bytes()
         part.write_bytes(bytes(len(original)))

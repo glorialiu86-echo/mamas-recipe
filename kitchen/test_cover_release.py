@@ -82,3 +82,106 @@ class ReleasePreview(TestCase):
         self.check_private()
         self.assertTrue(Report.objects.filter(kind="memory", state="held").exists())
         self.assertNotIn("image", self.anon.get(self.url).context["structured"])
+
+
+class PrivateMemoryRemoval(TestCase):
+    save = tests.Journey.save
+    publish = tests.Journey.publish
+    share_memory = tests.Journey.share_memory
+
+    def setUp(self):
+        tests.Journey.setUp(self)
+        self.save(image=tests.sample_image(), permission="on", story="PRIVATE STORY")
+        self.photo = self.p.book.memories.get(kind="photo")
+        self.story = self.p.book.memories.get(kind="story")
+
+    def change(self, item, action, **values):
+        return self.client.post(item.get_absolute_url() + "change/", {"action": action, **values})
+
+    def confirm(self, item):
+        preview = self.change(item, "check-delete")
+        self.assertEqual(preview.status_code, 200)
+        return preview.context["delete_token"]
+
+    def test_owner_can_only_delete_the_previewed_private_revision(self):
+        token = self.confirm(self.story)
+        url = self.story.get_absolute_url() + "change/"
+        self.assertEqual(self.guest.post(url, dict(action="delete", token=token)).status_code, 404)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.change(self.photo, "delete", token=token).status_code, 409)
+        self.assertEqual(self.change(self.story, "delete").status_code, 409)
+        with patch("django.core.signing.time.time", return_value=time.time() + 1900):
+            self.assertEqual(self.change(self.story, "delete", token=token).status_code, 409)
+        self.assertEqual(self.change(self.story, "edit", text="NEW PRIVATE").status_code, 302)
+        self.assertEqual(self.change(self.story, "delete", token=token).status_code, 409)
+        token = self.confirm(self.story)
+        self.share_memory(self.story)
+        self.assertEqual(self.change(self.story, "check-delete").status_code, 409)
+        self.assertEqual(self.change(self.story, "delete", token=token).status_code, 409)
+        self.change(self.story, "hide")
+        self.story.refresh_from_db()
+        self.story.translations = {"en": ["PRIVATE translation"]}
+        self.story.save()
+        preview = self.change(self.story, "preview")
+        self.assertEqual(
+            self.change(self.story, "delete", token=preview.context["token"]).status_code, 409
+        )
+        token = self.confirm(self.story)
+        self.assertEqual(self.change(self.story, "delete", token=token).status_code, 302)
+        self.assertEqual(self.client.get(self.story.get_absolute_url()).status_code, 404)
+        self.assertEqual(self.change(self.story, "delete", token=token).status_code, 404)
+        self.assertEqual(self.p.book.memories.get(), self.photo)
+        self.assertTrue(
+            Confirmation.objects.filter(purpose="story-deleted", subject=self.story.pk).exists()
+        )
+
+    def test_cover_deletion_across_versions_and_cleanup(self):
+        from datetime import timedelta
+
+        from django.core.management import call_command
+        from django.utils import timezone
+
+        from . import media
+        from .models import Portrait, Tribute
+
+        self.publish()
+        old = self.confirm(self.photo)
+        other = self.p.book.pages.create(
+            number=2, doc=self.p.doc, approved=True, portrait=self.photo.portrait
+        )
+        self.assertEqual(self.change(self.photo, "delete", token=old).status_code, 409)
+        self.share_memory(self.photo)
+        self.photo.refresh_from_db()
+        tribute = Tribute.objects.create(
+            page=other,
+            relation="daughter",
+            photo=self.photo,
+            revision=self.photo.revision,
+            enabled=True,
+        )
+        self.assertTrue(tribute.shared_photo)
+        self.change(self.photo, "hide")
+        token = self.confirm(self.photo)
+        link = self.photo.get_absolute_url()
+        image = self.photo.portrait
+        self.assertEqual(self.change(self.photo, "delete", token=token).status_code, 302)
+        self.assertEqual(self.client.get(link + "image/").status_code, 404)
+        tribute.refresh_from_db()
+        self.assertIsNone(tribute.photo_id)
+        for version in (self.p, other):
+            version.refresh_from_db()
+            self.assertTrue(version.approved)
+            self.assertFalse(version.photo)
+            for path in ("picture/", "picture/?thumb=1", "picture/?mask=1", "original/"):
+                self.assertEqual(
+                    self.client.get(version.get_absolute_url() + path).status_code, 404
+                )
+            self.assertEqual(self.anon.get(version.get_absolute_url()).status_code, 200)
+        self.assertEqual(self.p.book.memories.get(), self.story)
+        image.refresh_from_db()
+        self.assertEqual(image.state, "retired")
+        Portrait.objects.filter(pk=image.pk).update(created=timezone.now() - timedelta(days=2))
+        call_command("clean_photos", apply=True)
+        self.assertFalse(Portrait.objects.filter(pk=image.pk).exists())
+        for part in image.sizes:
+            self.assertFalse(media.local().exists(media.path(image.key, part)))

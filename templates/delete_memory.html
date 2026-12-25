@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% load words %}
+{% block main %}
+<article class="narrow keepsakes">
+<h1>{% if item.portrait_id %}{% say "删除这张照片？" "Delete this photo?" %}{% else %}{% say "删除这段记忆？" "Delete this memory?" %}{% endif %}</h1>
+<div class="keepsake">{% include "keepsake.html" %}</div>
+{% if cover %}<p>{% say "用这张照片做封面的所有版本都会移除它。菜谱会保留。" "This photo will be removed from every version that uses it as a cover. The recipe stays." %}</p>{% endif %}
+{% if item.translations %}<p>{% say "这段记忆的译文也会删除。" "Translations of this memory will also be deleted." %}</p>{% endif %}
+<p>{% say "删除后无法恢复。别人已保存的副本无法收回。" "This can’t be undone. Copies others have saved cannot be recalled." %}</p>
+<form method="post" action="{{ item.get_absolute_url }}change/" class="row">{% csrf_token %}
+<input type="hidden" name="token" value="{{ delete_token }}">
+<a class="btn" href="{% url 'memories' item.book_id %}">{% say "留在相册" "Keep in album" %}</a>
+<button class="plain" name="action" value="delete">{% say "确认删除" "Confirm deletion" %}</button>
+</form>
+</article>
+{% endblock %}

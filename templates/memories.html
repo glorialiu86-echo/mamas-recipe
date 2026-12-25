@@ -35,6 +35,7 @@
 {% if not item.portrait_id %}<details><summary>{% say "改几句" "Edit note" %}</summary>
 <textarea required maxlength="4000" name="text" rows="5" aria-label="{{ item.kind|memory_label }}">{{ item.text }}</textarea>
 <button name="action" value="edit">{% say "保存并转为私藏" "Save privately" %}</button></details>{% endif %}
+{% if not item.public %}<button class="plain" name="action" value="check-delete" formnovalidate>{% say "删除…" "Delete…" %}</button>{% endif %}
 </form>
 </article>{% endfor %}
 </div></article>
