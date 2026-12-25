@@ -16,21 +16,21 @@
   </form></details>
   {% elif album.home_country %}<small>{% location album.home_country album.home_region %}</small>{% endif %}
   {% include "reach.html" %}
-  {% if alignment_stats %}<section class="alignment-stats" aria-label="{% say '公开菜谱阵营' 'Public recipe alignments' %}">
-  <svg aria-hidden="true" viewBox="0 0 {{ alignment_stats.0.total|stringformat:'d' }} 1" preserveAspectRatio="none">{% for row in alignment_stats %}<rect class="side-{{ row.key }}" x="{{ row.offset|stringformat:'d' }}" width="{{ row.count|stringformat:'d' }}" height="1"/>{% endfor %}</svg>
-  <div>{% for row in alignment_stats %}<span class="side-{{ row.key }}"><i></i>{{ row.name }} <b>{{ row.count }}</b> <small>{{ row.percent }}%</small></span>{% endfor %}</div>
-  </section>{% endif %}
   {% if replies %}<details id="my-letters" {% if request.GET.sent %}open{% endif %}><summary>{% say "我寄出的试做记录" "My cooking letters" %}</summary>
   {% for n in replies %}<p><a href="{{ n.get_absolute_url }}">{{ n.page.doc.title }} · {{ n.page.book.family }} ↗</a>
   {% if n.thanked_at %}<small>{% say "收到了这家人的感谢" "The family sent their thanks" %}</small>{% endif %}</p>{% endfor %}
   {% if replies.has_previous %}<a href="?sent={{ replies.previous_page_number }}#my-letters">← {% say "上一页" "Previous" %}</a>{% endif %}
   {% if replies.has_next %}<a href="?sent={{ replies.next_page_number }}#my-letters">{% say "下一页" "Next" %} →</a>{% endif %}</details>{% endif %}
-  {% if cooks|length > 1 %}
-    <div class="row cooks">
-      <a {% if not request.GET.cook %}aria-current="page"{% endif %} href="?">{% say "全部" "Everyone" %}</a>
-      {% for cook in cooks %}<a {% if request.GET.cook == cook %}aria-current="page"{% endif %} href="?cook={{ cook|urlencode }}">{{ cook }}</a>{% endfor %}
+  {% if cooks|length > 1 or request.GET.cook %}
+    <div class="row cooks" id="cooks">
+      <a {% if not request.GET.cook %}aria-current="page"{% endif %} href="{{ album.get_absolute_url }}#cooks">{% say "全部" "Everyone" %}</a>
+      {% for cook in cooks %}<a {% if request.GET.cook == cook %}aria-current="page"{% endif %} href="?cook={{ cook|urlencode }}#cooks"><bdi translate="no">{{ cook }}</bdi></a>{% endfor %}
     </div>
   {% endif %}
+  {% if alignment_stats %}<section class="alignment-stats" aria-label="{% say '公开菜谱阵营' 'Public recipe alignments' %}">
+  <svg aria-hidden="true" viewBox="0 0 {{ alignment_stats.0.total|stringformat:'d' }} 1" preserveAspectRatio="none">{% for row in alignment_stats %}<rect class="side-{{ row.key }}" x="{{ row.offset|stringformat:'d' }}" width="{{ row.count|stringformat:'d' }}" height="1"/>{% endfor %}</svg>
+  <div>{% for row in alignment_stats %}<span class="side-{{ row.key }}"><i></i>{{ row.name }} <b>{{ row.count }}</b> <small>{{ row.percent }}%</small></span>{% endfor %}</div>
+  </section>{% endif %}
 {% else %}
   <h1 class="sr-only">Mama’s Recipe</h1>
   {% include "parent_special.html" %}
@@ -45,7 +45,8 @@
     {% endif %}
   {% empty %}
       {% if cards.paginator.count and not album %}<div class="empty"><a href="/">{% say "这一页的分享已收回，换一页看看" "These entries are no longer public. See another album." %} →</a></div>{% else %}
-      {% if album %}<div class="empty"><span class="youjiang read" aria-hidden="true"></span>
+      {% if album and request.GET.cook %}<div class="empty"><a href="{{ album.get_absolute_url }}">← {% say "全部" "Everyone" %}</a></div>
+      {% elif album %}<div class="empty"><span class="youjiang read" aria-hidden="true"></span>
         <h3>{% say "第一张合照，留给家人。" "A space for the first family photo." %}</h3>
         <p>{% say "不用摆盘。拍下家人把菜端上桌的那一刻，就很好。" "No styling needed. Catch the moment someone brings the dish to the table." %}</p>
         <a href="{% if user.is_authenticated %}/record/{% else %}/start/{% endif %}">{% say "记录 →" "Save a private page →" %}</a>

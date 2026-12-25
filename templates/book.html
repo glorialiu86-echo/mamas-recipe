@@ -10,7 +10,7 @@
 {% if d.pride %}<blockquote dir="auto" class="pride">{% line p d.pride %}</blockquote>{% endif %}
 {% if show_photo %}</a>{% endif %}
 <div class="story-meta">
-<h1 id="dish"><span class="dish-title">{% if d.title %}{% line p d.title %}{% else %}{% say "未命名" "An unnamed family dish" %}{% endif %}</span>{% if d.cook %} <span>· {{ d.cook }}</span>{% endif %}</h1>
+<h1 id="dish"><span class="dish-title">{% if d.title %}{% line p d.title %}{% else %}{% say "未命名" "An unnamed family dish" %}{% endif %}</span>{% if d.cook %} <span>· {% if public and current %}<a href="{{ b.family.get_absolute_url }}?cook={{ d.cook|urlencode }}#cooks"><bdi translate="no">{{ d.cook }}</bdi></a>{% else %}{{ d.cook }}{% endif %}</span>{% endif %}</h1>
 <small>{% if d.country %}{% say "家庭传承地" "Family roots" %} · <span translate="no">{% location d.country d.region %}{% if d.city %} · <bdi translate="no">{{ d.city }}</bdi>{% endif %}</span>{% endif %}{% if d.language %}　{{ d.language|language_name }}{% endif %}</small>
 {% if not public %}<small>{{ d.relation }} {{ d.festivals|join:" · " }}</small>{% elif d.relation or d.festivals %}<div class="tag-links">{% if d.relation %}<a href="/search/?relation={{ d.relation|urlencode }}">#{{ d.relation }}</a>{% endif %}{% for name in d.festivals %}<a href="/search/?festival={{ name|urlencode }}">#{{ name }}</a>{% endfor %}</div>{% endif %}
 {% include 'classification.html' %}

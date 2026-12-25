@@ -82,6 +82,62 @@ class RecipeAlignment(TestCase):
             self.guest.post(self.action, dict(action="agree", alignment="evil")).status_code, 404
         )
 
+    def test_per_cook_counts_follow_public_credit_not_draft_or_old_versions(self):
+        album = self.home.get_absolute_url()
+        credit = "小梅 & Ana"
+        # One dish changes credit publicly, then has an unapproved new draft.
+        self.book.pages.create(number=2, approved=True, doc={**self.p.doc, "cook": credit})
+        self.book.pages.create(number=3, doc={**self.p.doc, "cook": "PRIVATE"})
+        self.save(cook=credit, alignment="evil")
+        self.publish()
+        self.save(cook="TEST 家人", alignment="neutral")
+        self.publish()
+        self.save(cook=credit, alignment="neutral")
+        self.save(cook="OTHER", alignment="evil")
+        self.publish()
+        Book.objects.filter(pk=self.p.book_id).update(hidden=True)
+        for viewer in (self.anon, self.client):
+            for name, counts in [
+                (credit, [1, 1, 0]),
+                ("TEST 家人", [0, 0, 1]),
+                ("", [1, 1, 1]),
+                ("PRIVATE", []),
+                ("OTHER", []),
+            ]:
+                with self.subTest(name=name, owner=viewer == self.client):
+                    response = viewer.get(album, {"cook": name})
+                    rows = response.context["alignment_stats"]
+                    self.assertEqual([row["count"] for row in rows], counts)
+                    if rows:
+                        self.assertEqual(sum(row["percent"] for row in rows), 100)
+                    if viewer == self.anon:
+                        # The language switch echoes the visitor's own query in its return path.
+                        self.assertEqual(set(response.context["cooks"]), {credit, "TEST 家人"})
+                        if not name:
+                            self.assertNotContains(response, "PRIVATE")
+                            self.assertNotContains(response, "OTHER")
+                        self.assertEqual(response.context["cards"].paginator.count, sum(counts))
+
+                    elif name == credit:
+                        self.assertEqual(response.context["cards"].paginator.count, 3)
+                        self.assertIn(self.book.pages.get(number=2), response.context["cards"])
+        self.book.public = False
+        self.book.save(update_fields=["public"])
+        after = self.anon.get(album, {"cook": credit})
+        self.assertEqual([r["count"] for r in after.context["alignment_stats"]], [0, 1, 0])
+        self.assertEqual(after.context["cards"].paginator.count, 1)
+
+    def test_cook_filter_across_pages_and_numeric_names(self):
+        album = self.home.get_absolute_url()
+        for i in range(19):
+            book = self.home.books.create(public=True, alignment="neutral" if i else "evil")
+            book.pages.create(number=1, approved=True, doc={**self.p.doc, "cook": "123"})
+        for page in (1, 2):
+            response = self.anon.get(album, dict(cook="123", page=page))
+            self.assertEqual(response.context["cards"].paginator.count, 19)
+            self.assertEqual([r["count"] for r in response.context["alignment_stats"]], [0, 1, 18])
+            self.assertIn("123", response.context["cooks"])
+
     def test_visible_distribution_and_topics(self):
         for side, role in [
             ("evil", "Dad"),

@@ -10,7 +10,8 @@ from django.core import signing
 from django.core.exceptions import ValidationError as PhotoError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, F, Max, OuterRef, Q, Subquery, Sum
+from django.db.models import Count, F, Max, OuterRef, Q, Subquery, Sum, TextField
+from django.db.models.functions import Cast
 from django.http import Http404, HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404 as get
@@ -23,6 +24,7 @@ from jsonschema import ValidationError
 
 from . import (
     alignments,
+    catalog,
     cheers,
     community,
     covers,
@@ -249,6 +251,35 @@ def preferences(r):
     return redirect("/")
 
 
+def cook_shelf(pages, family, owner, has_public, cook):
+    # Keep names like "123" as text, even when SQLite reads them from JSON.
+    credit = Cast("doc__cook", TextField())
+    pages = pages.annotate(credit=credit)
+    names = set(pages.order_by().values_list("credit", flat=True).distinct())
+    published = pages
+    if owner and has_public:
+        # A private revision may credit someone else. Retain the public cook's tab.
+        published = catalog.current_pages(Page.objects.filter(book__family=family)).annotate(
+            credit=credit
+        )
+        names.update(published.order_by().values_list("credit", flat=True).distinct())
+
+    stats = public_books(family)
+    if cook:
+        pages = pages.filter(credit=cook)
+        published = published.filter(credit=cook)
+        stats = family.books.filter(pk__in=published.order_by().values("book_id"))
+        if owner and has_public:
+            # Prefer the draft if both versions carry the selected credit.
+            extra = published.exclude(book_id__in=pages.order_by().values("book_id"))
+            pages = pages | Page.objects.filter(pk__in=extra.values("pk"))
+    return (
+        pages,
+        sorted(name for name in names if name),
+        alignments.distribution(stats) if has_public else [],
+    )
+
+
 def shelf(r, pk=None, location_form=None):
     family = get(Family, pk=pk) if pk else None
     books = (
@@ -281,11 +312,11 @@ def shelf(r, pk=None, location_form=None):
     draw_token = ""
     cooks = []
     has_public = bool(family and public_books(family).exists())
+    alignment_stats = []
     if family:
-        shelf_pages = selection()
-        cooks = sorted(set(shelf_pages.values_list("doc__cook", flat=True)) - {""})
-        if r.GET.get("cook"):
-            shelf_pages = shelf_pages.filter(doc__cook=r.GET["cook"])
+        shelf_pages, cooks, alignment_stats = cook_shelf(
+            selection(), family, family == me(r), has_public, r.GET.get("cook")
+        )
         cards = Paginator(shelf_pages, 18).get_page(r.GET.get("page"))
     else:
         cards, draw_token = discovery.draw(r, books, selection)
@@ -311,7 +342,7 @@ def shelf(r, pk=None, location_form=None):
         "shelf.html",
         dict(
             album=family,
-            alignment_stats=alignments.distribution(public_books(family)) if has_public else [],
+            alignment_stats=alignment_stats,
             featured=alignments.featured(alignments.season()) if not family else [],
             location_form=(
                 location_form
