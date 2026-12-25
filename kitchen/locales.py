@@ -341,3 +341,36 @@ Copied · paste into a new chat|Copiado · pega en un chat nuevo|Copiato · inco
 Selected · copy now|Seleccionado · copia ahora|Selezionato · copia ora|Sélectionné · copiez maintenant|選択済み · コピーしてください|Selecionado · copie agora|Ausgewählt · jetzt kopieren|선택됨 · 복사하세요
 """)
 )
+
+READING.update(
+    labels("""
+Recipe alignment|Bando de la receta|Schieramento della ricetta|Camp de la recette|レシピの属性|Lado da receita|Rezeptgesinnung|레시피 성향
+Public recipe alignments|Bandos de las recetas públicas|Schieramenti delle ricette pubbliche|Camps des recettes publiques|公開レシピの属性|Lados das receitas públicas|Gesinnung öffentlicher Rezepte|공개 레시피 성향
+Good|Bien|Bene|Bien|善|Bem|Gut|선
+Evil|Mal|Male|Mal|悪|Mal|Böse|악
+Neutral|Neutral|Neutrale|Neutre|中立|Neutro|Neutral|중립
+I want the whole world to taste this.|Quiero que todo el mundo lo pruebe.|Voglio che tutto il mondo lo assaggi.|Je veux que le monde entier y goûte.|世界中の人に食べてほしい。|Quero que o mundo todo prove isto.|Das soll die ganze Welt probieren.|온 세상 사람이 다 먹어 봤으면 좋겠다.
+I want the whole world to know what I had to eat.|Quiero que todo el mundo sepa lo que me tocó comer.|Voglio che tutto il mondo sappia cosa mi è toccato mangiare.|Je veux que le monde entier sache ce que j’ai dû manger.|何を食べさせられたか世界中に知ってほしい。|Quero que o mundo todo saiba o que tive de comer.|Die ganze Welt soll wissen, was ich essen musste.|내가 뭘 먹었는지 온 세상이 알았으면 좋겠다.
+I have no idea what they’re doing, but they look very confident.|No sé qué hace, pero se le ve con mucha confianza.|Non so cosa stia facendo, ma sembra avere tutto sotto controllo.|Je ne comprends rien à ce qui se passe, mais quelle assurance !|何をしているか不明だけど自信満々だ。|Não sei o que está fazendo, mas parece ter muita confiança.|Keine Ahnung, was da passiert, aber so viel Selbstvertrauen!|뭘 하는지는 모르겠지만 자신감은 넘쳐 보인다.
+A family recipe worth passing down.|Una receta familiar para transmitir.|Una ricetta di famiglia da tramandare.|Une recette de famille à transmettre.|受け継ぎたい家族のレシピです。|Uma receita de família para passar adiante.|Ein Familienrezept zum Weitergeben.|물려줄 만한 가족 레시피입니다.
+A family recipe worth keeping on record.|Una receta familiar para dejar constancia.|Una ricetta di famiglia da mettere agli atti.|Une recette de famille à verser au dossier.|証拠として残したい家族のレシピです。|Uma receita de família para guardar como prova.|Ein Familienrezept für die Beweisakte.|증거로 남길 만한 가족 레시피입니다.
+A family recipe worth studying.|Una receta familiar digna de estudio.|Una ricetta di famiglia da studiare.|Une recette de famille qui mérite une étude.|研究に値する家族のレシピです。|Uma receita de família digna de estudo.|Ein erforschenswertes Familienrezept.|연구할 만한 가족 레시피입니다.
+Please share a photo of your family with the dish.|Sube una foto de tu familia con el plato.|Carica una foto della famiglia con il piatto.|Ajoutez une photo de famille avec le plat.|家族と料理が一緒に写った写真をどうぞ。|Envie uma foto da família com o prato.|Lade ein Familienfoto mit dem Gericht hoch.|가족과 요리가 함께 나온 사진을 올려 주세요.
+Please include any surviving photographic evidence.|Adjunta las pruebas gráficas que se conserven.|Allega le prove fotografiche rimaste.|Joignez les éventuelles photos d’archives.|当時の写真があれば添付してください。|Anexe as provas fotográficas disponíveis.|Bitte vorhandene Bildbeweise beifügen.|남아 있는 사진 자료가 있다면 함께 제출해 주세요.
+Please document the scene for further research.|Documenta la escena para futuras investigaciones.|Documenta la scena per ulteriori ricerche.|Documentez la scène pour la suite des recherches.|今後の研究のため現場の記録をお願いします。|Registre a cena para pesquisas futuras.|Bitte die Szene für weitere Studien dokumentieren.|후속 연구를 위해 현장을 기록해 주세요.
+Mother’s Day|Día de la Madre|Festa della mamma|Fête des mères|母の日|Dia das Mães|Muttertag|어버이날 · 엄마
+Father’s Day|Día del Padre|Festa del papà|Fête des pères|父の日|Dia dos Pais|Vatertag|어버이날 · 아빠
+Good Dad Recipes|Recetas de papá · Bien|Ricette di papà · Bene|Recettes de papa · Bien|父のレシピ・善|Receitas do pai · Bem|Papas Rezepte · Gut|아빠 레시피 · 선
+Evil Dad Recipes|Recetas de papá · Mal|Ricette di papà · Male|Recettes de papa · Mal|父のレシピ・悪|Receitas do pai · Mal|Papas Rezepte · Böse|아빠 레시피 · 악
+Neutral Dad Recipes|Recetas de papá · Neutral|Ricette di papà · Neutrale|Recettes de papa · Neutre|父のレシピ・中立|Receitas do pai · Neutro|Papas Rezepte · Neutral|아빠 레시피 · 중립
+Good Mom Recipes|Recetas de mamá · Bien|Ricette di mamma · Bene|Recettes de maman · Bien|母のレシピ・善|Receitas da mãe · Bem|Mamas Rezepte · Gut|엄마 레시피 · 선
+Evil Mom Recipes|Recetas de mamá · Mal|Ricette di mamma · Male|Recettes de maman · Mal|母のレシピ・悪|Receitas da mãe · Mal|Mamas Rezepte · Böse|엄마 레시피 · 악
+Neutral Mom Recipes|Recetas de mamá · Neutral|Ricette di mamma · Neutrale|Recettes de maman · Neutre|母のレシピ・中立|Receitas da mãe · Neutro|Mamas Rezepte · Neutral|엄마 레시피 · 중립
+I agree with this call|Estoy de acuerdo|Concordo|Je suis d’accord|この判定に賛成|Concordo|Ich stimme zu|이 판정에 동의해요
+Undo agreement|Retirar mi acuerdo|Ritira consenso|Retirer mon accord|賛成を取り消す|Retirar apoio|Zustimmung zurücknehmen|동의 취소
+agree|de acuerdo|concordi|d’accord|人が賛成|de acordo|dafür|명 동의
+Save choice|Guardar|Salva|Enregistrer|保存|Salvar|Speichern|저장
+Changing alignment clears agreement with the old choice.|Cambiar de bando borra los apoyos anteriores.|Cambiare schieramento cancella i consensi precedenti.|Changer de camp efface les accords précédents.|属性を変えると以前の賛成が消えます。|Mudar de lado apaga os apoios anteriores.|Ein Wechsel löscht bisherige Zustimmungen.|성향을 바꾸면 이전 동의가 삭제됩니다.
+The classification changed. Refresh to review.|El bando ha cambiado. Actualiza la página.|Schieramento cambiato. Ricarica la pagina.|Le camp a changé. Actualisez la page.|属性が変わりました。再読み込みしてください。|O lado mudou. Atualize a página.|Zuordnung geändert. Seite neu laden.|성향이 변경됐습니다. 새로고침해 주세요.
+""")
+)

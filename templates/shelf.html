@@ -9,6 +9,10 @@
   <form method="post" action="/mine/location/">{% csrf_token %}{{ location_form.as_p }}<p><a href="/terms/#location">{% say "公开展示、距离与统计" "Public display, distances and totals" %}</a></p><button>{% say "保存" "Save" %}</button></form></details>
   {% elif album.home_country %}<small>{% location album.home_country album.home_region %}</small>{% endif %}
   {% include "reach.html" %}
+  {% if alignment_stats %}<section class="alignment-stats" aria-label="{% say '公开菜谱阵营' 'Public recipe alignments' %}">
+  <svg aria-hidden="true" viewBox="0 0 {{ alignment_stats.0.total|stringformat:'d' }} 1" preserveAspectRatio="none">{% for row in alignment_stats %}<rect class="side-{{ row.key }}" x="{{ row.offset|stringformat:'d' }}" width="{{ row.count|stringformat:'d' }}" height="1"/>{% endfor %}</svg>
+  <div>{% for row in alignment_stats %}<span class="side-{{ row.key }}"><i></i>{{ row.name }} <b>{{ row.count }}</b> <small>{{ row.percent }}%</small></span>{% endfor %}</div>
+  </section>{% endif %}
   {% if replies %}<details id="my-letters" {% if request.GET.sent %}open{% endif %}><summary>{% say "我寄出的试做记录" "My cooking letters" %}</summary>
   {% for n in replies %}<p><a href="{{ n.get_absolute_url }}">{{ n.page.doc.title }} · {{ n.page.book.family }} ↗</a>
   {% if n.thanked_at %}<small>{% say "收到了这家人的感谢" "The family sent their thanks" %}</small>{% endif %}</p>{% endfor %}
@@ -22,6 +26,7 @@
   {% endif %}
 {% else %}
   <h1 class="sr-only">Mama’s Recipe</h1>
+  {% include "parent_special.html" %}
   {% if not cards %}{% include 'spring_hero.html' %}{% endif %}
 {% endif %}
 {% include "shelf_switch.html" %}

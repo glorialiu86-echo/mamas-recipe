@@ -22,6 +22,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from jsonschema import ValidationError
 
 from . import (
+    alignments,
     cheers,
     community,
     covers,
@@ -280,6 +281,8 @@ def shelf(r, pk=None, location_form=None):
         "shelf.html",
         dict(
             album=family,
+            alignment_stats=alignments.distribution(public_books(family)) if has_public else [],
+            featured=alignments.featured(alignments.season()) if not family else [],
             location_form=(
                 location_form
                 or HomeLocation(
@@ -365,6 +368,9 @@ def detail(r, pk, v=None, reply=None):
             notes=letters(p).exclude(family_id__in=community.ignored(me(r))) if public else [],
             blocked=community.blocked(me(r), b.family),
             **(milestones(b.family, p) if public else {}),
+            classification=alignments.selected(b.alignment),
+            in_season=public and alignments.eligible(p),
+            agreed=public and me(r) and b.agreements.filter(pk=me(r).pk).exists(),
             starred=b.stars.filter(pk=me(r).pk).exists() if me(r) else False,
             proposals=Book.objects.select_related("proposal", "family")
             .filter(
@@ -536,6 +542,7 @@ def save_fingerprint(r, submission, data):
                 r.POST.get("photo_key", ""),
                 data["relation"],
                 data["festivals"],
+                data["alignment"] or Book.Alignment.GOOD,
                 *r.POST.getlist("confirmed_highlights"),
             ]
         ),
@@ -718,7 +725,9 @@ def edit(r, pk=None, fork=None, proposal=None):
                 return JsonResponse({"error": error.messages[0], "reselect": True}, status=400)
             return HttpResponse(error.messages[0], status=400)
         if not b:
-            b = Book.objects.create(family=family, parent=parent)
+            b = Book.objects.create(
+                family=family, parent=parent, alignment=d["alignment"] or Book.Alignment.GOOD
+            )
         portrait_id = prev.portrait_id if prev and not d["remove"] else None
         if new_photo:
             portrait_id = new_photo.pk
@@ -760,6 +769,17 @@ def action(r, pk, v):
         return HttpResponse(status=429)
     if a in ("star", "propose", "note", "practice") and community.blocked(f, b.family):
         raise Http404
+    if a == "classify":
+        if b.family != f:
+            raise Http404
+        choice = r.POST.get("alignment")
+        if choice not in Book.Alignment.values:
+            return HttpResponse(status=400)
+        if b.alignment != choice:
+            b.alignment = choice
+            b.save(update_fields=["alignment"])
+            b.agreements.clear()
+        return redirect(p)
     if b.family == f:
         if a == "withdraw":
             with transaction.atomic():
@@ -847,6 +867,21 @@ def action(r, pk, v):
             return redirect(p)
     if not b.public or not p.approved or b.hidden:
         raise Http404
+    if a in ("agree", "unagree"):
+        if b.family == f:
+            raise Http404
+        if a == "unagree":
+            b.agreements.remove(f)
+        else:
+            if community.blocked(f, b.family) or not alignments.eligible(p):
+                raise Http404
+            if r.POST.get("alignment") != b.alignment:
+                return HttpResponse(
+                    t("判定已变，请刷新。", "The classification changed. Refresh to review."),
+                    status=409,
+                )
+            b.agreements.add(f)
+        return redirect(p)
     if a in ("thanks", "undo-thanks"):
         if f != b.family or not r.POST.get("id", "").isdecimal():
             raise Http404

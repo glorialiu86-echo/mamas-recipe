@@ -1,0 +1,25 @@
+{% load words %}
+<div class="classification side-{{ b.alignment }}" id="classification">
+{% if owner %}
+<details><summary><i></i>{% say "菜谱阵营" "Recipe alignment" %} · {{ classification.name }} ✎</summary>
+<form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}
+{% alignment_picker b.alignment False %}
+{% if b.agreements.exists %}<small>{% say "更改阵营会清除旧判定的赞同。" "Changing alignment clears agreement with the old choice." %}</small>{% endif %}
+<button name="action" value="classify">{% say "保存判定" "Save choice" %}</button></form></details>
+{% else %}
+<span><i></i>{% say "菜谱阵营" "Recipe alignment" %} · {{ classification.name }}</span>
+{% endif %}
+{% if in_season %}<span class="verdict">{{ classification.why }}</span>{% endif %}
+{% if in_season or agreed %}
+{% if in_season %}<small>{{ b.agreements.count }} {% say "人赞同" "agree" %}</small>{% endif %}
+{% if not owner and not blocked %}
+{% if user.is_authenticated %}
+<form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}
+<input type="hidden" name="alignment" value="{{ b.alignment }}">
+{% if agreed %}<button class="plain" name="action" value="unagree">{% say "撤销赞同" "Undo agreement" %}</button>
+{% else %}<button class="plain" name="action" value="agree">{% say "我赞同这个判定" "I agree with this call" %}</button>{% endif %}
+</form>
+{% else %}<a href="/login/?next={{ p.get_absolute_url }}%23classification">{% say "我赞同这个判定" "I agree with this call" %}</a>{% endif %}
+{% endif %}
+{% endif %}
+</div>

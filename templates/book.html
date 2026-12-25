@@ -13,6 +13,7 @@
 <h1 id="dish"><span class="dish-title">{% if d.title %}{% line p d.title %}{% else %}{% say "未命名" "An unnamed family dish" %}{% endif %}</span>{% if d.cook %} <span>· {{ d.cook }}</span>{% endif %}</h1>
 <small>{% if d.country %}{% say "家庭传承地" "Family roots" %} · <span translate="no">{% location d.country d.region %}{% if d.city %} · <bdi translate="no">{{ d.city }}</bdi>{% endif %}</span>{% endif %}{% if d.language %}　{{ d.language|language_name }}{% endif %}</small>
 {% if not public %}<small>{{ d.relation }} {{ d.festivals|join:" · " }}</small>{% elif d.relation or d.festivals %}<div class="tag-links">{% if d.relation %}<a href="/search/?relation={{ d.relation|urlencode }}">#{{ d.relation }}</a>{% endif %}{% for name in d.festivals %}<a href="/search/?festival={{ name|urlencode }}">#{{ name }}</a>{% endfor %}</div>{% endif %}
+{% include 'classification.html' %}
 {% for source in p.credits %}<div class="credit">{% say "手艺传自" "Adapted from" %} · <a href="{{ source.url }}">{{ source.family }} / {{ source.cook }} v{{ source.version }}</a></div>{% endfor %}
 {% if public %}<div class="story-actions">
 <a class="method-link" href="#recipe">{% include "icon.html" with name="dish" only %}{% say "做法" "Method" %}</a>

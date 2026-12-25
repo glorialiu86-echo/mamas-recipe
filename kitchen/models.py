@@ -22,6 +22,13 @@ class Family(models.Model):
 
 
 class Book(models.Model):
+    class Alignment(models.TextChoices):
+        GOOD = "good", "Good"
+        EVIL = "evil", "Evil"
+        NEUTRAL = "neutral", "Neutral"
+
+    alignment = models.CharField(max_length=7, choices=Alignment.choices, default=Alignment.GOOD)
+    agreements = models.ManyToManyField(Family, blank=True, related_name="agreed_recipes")
     family = models.ForeignKey(Family, on_delete=models.PROTECT, related_name="books")
     parent = models.ForeignKey(
         "Page", null=True, blank=True, on_delete=models.PROTECT, related_name="branches"

@@ -2,8 +2,10 @@
 {% block title %}{% say "探索" "Explore" %} · Mama’s Recipe{% endblock %}
 {% block main %}
 <section class="explore">
-<h1 class="sr-only">{% say "探索" "Explore" %}</h1>
+{% if topic %}<h1>{{ topic }}</h1>{% else %}<h1 class="sr-only">{% say "探索" "Explore" %}</h1>{% endif %}
+{% include "parent_special.html" %}
 <form action="/search/" method="get" role="search" id="explore">
+{% if topic %}<input type="hidden" name="parent" value="{{ request.GET.parent }}"><input type="hidden" name="alignment" value="{{ request.GET.alignment }}">{% endif %}
 <div class="find-bar">
 <label><span class="sr-only">{% say "搜索" "Search" %}</span><input name="q" type="search" maxlength="100" value="{{ filters.q }}" placeholder="{% say '菜名、食材、家庭…' 'Dish, ingredient, family…' %}" dir="auto" enterkeyhint="search"></label>
 <button aria-label="{% say '搜索' 'Search' %}" title="{% say '搜索' 'Search' %}">{% include "icon.html" with name="search" only %}</button>

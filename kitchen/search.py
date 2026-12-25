@@ -11,9 +11,9 @@ from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_safe
 
-from . import catalog, community, covers, places
+from . import alignments, catalog, community, covers, places
 from . import vocabulary as vocab
-from .models import Page, SearchTag
+from .models import Book, Page, SearchTag
 from .templatetags.words import say as t
 
 FIELDS = ("q", "title", "ingredient", "festival", "country", "region", "family", "relation", "cook")
@@ -180,6 +180,16 @@ def explore(r):
     pages = catalog.current_pages(Page.objects.all()).exclude(
         book__family_id__in=community.ignored(me(r))
     )
+    role = r.GET.get("parent", "")
+    side = r.GET.get("alignment", "")
+    if role or side:
+        if role not in alignments.PARENTS or side not in Book.Alignment.values:
+            return HttpResponse(status=400)
+        pages = pages.filter(
+            book__alignment=side,
+            search_tags__kind="relation",
+            search_tags__value__in=alignments.PARENTS[role],
+        )
     matches = results(pages, terms)
     fuzzy = False
     if any(values.values()) and not terms:
@@ -208,11 +218,15 @@ def explore(r):
     for key in list(query):
         if key not in FIELDS or not values[key]:
             del query[key]
+    if role:
+        query.update(parent=role, alignment=side)
     return render(
         r,
         "search.html",
         dict(
             cards=cards,
+            featured=alignments.featured(role or alignments.season()),
+            topic=alignments.topic(role, side) if role else "",
             countries=places.choices(),
             filters=values,
             advanced=any(values[k] for k in FIELDS if k != "q"),

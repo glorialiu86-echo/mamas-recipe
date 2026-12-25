@@ -562,3 +562,37 @@ label[for=id_authority] a{display:inline-block;text-decoration:underline;text-un
 @media(max-width:359px){
   #recipe .ingredient>strong:has(>span[data-original]){font-size:14px}
 }
+
+/* The recorder classifies a recipe, never the cook. */
+.side-good{--side:#39734b}
+.side-evil{--side:#c43c2e}
+.side-neutral{--side:#82549a}
+.alignment-picker{border:0;min-inline-size:0;padding:0;margin:1rem 0}
+.alignment-picker legend{font-weight:700;margin-bottom:.4rem}
+.alignment-picker label,.parent-special a,.classification summary,.classification>span,.alignment-stats span{display:inline-flex;align-items:center;gap:.35rem;color:var(--ink)}
+.alignment-picker label{font-size:14px;cursor:pointer;border-radius:1rem;padding:7px 10px;margin:0 0 5px;border:2px solid transparent}
+.alignment-picker input:focus-visible+label{outline:2px solid var(--ink)}
+.alignment-picker input:checked+label{background:var(--white);border-color:var(--side);box-shadow:0 2px var(--side)}
+:is(.side-good,.side-neutral,.side-evil)>i,.classification i{display:inline-block;width:.67rem;height:.67rem;border-radius:50%;background:var(--side);flex:none}
+.alignment-picker>div>div{display:none;text-wrap:balance;font-size:.94rem;margin-top:.4rem}
+.alignment-picker small{display:block;margin-top:.2rem}
+#align-good:checked~div #why-good,#align-evil:checked~div #why-evil,#align-neutral:checked~div #why-neutral{display:block}
+.classification{font-size:.88rem;display:flex;align-items:center;gap:0 .75rem;flex-wrap:wrap;margin-top:.35rem}
+.classification details{margin:0;max-width:100%}
+.classification .verdict{flex-basis:100%}
+.classification .plain{font-size:.9rem;padding:.55rem 0}
+.alignment-stats{max-width:26rem;margin:1rem 0}
+.alignment-stats svg{display:block;width:100%;height:9px;border-radius:6px}
+.alignment-stats rect{fill:var(--side)}
+.alignment-stats div,.parent-special{display:flex;flex-wrap:wrap;align-items:center;gap:.25rem .8rem;font-size:.86rem;margin-top:.3rem}
+.alignment-stats div{justify-content:space-between;gap:.3rem}
+.alignment-stats small{font-size:.8rem}
+.parent-special{margin:1rem 0}
+.parent-special a{padding:6px 0}
+.parent-special a[aria-current]{box-shadow:inset 0 -3px var(--side)}
+@media(max-width:640px){
+  .parent-special{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));column-gap:.2rem}
+  .parent-special b{grid-column:1/-1}
+  .parent-special a{flex-direction:column;text-align:center;text-wrap:balance;line-height:1.3;align-self:stretch}
+  .classification .verdict{text-wrap:balance}
+}

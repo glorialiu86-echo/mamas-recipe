@@ -1,0 +1,7 @@
+{% load words %}
+{% if featured %}
+<div class="parent-special">
+<b>{% if featured.0.role == "mom" %}{% say "母亲节" "Mother’s Day" %}{% else %}{% say "父亲节" "Father’s Day" %}{% endif %}</b>
+{% for row in featured %}<a class="side-{{ row.key }}" href="/search/?parent={{ row.role }}&amp;alignment={{ row.key }}" {% if request.GET.alignment == row.key and request.GET.parent == row.role %}aria-current="page"{% endif %}><i></i>{{ row.title }}</a>{% endfor %}
+</div>
+{% endif %}

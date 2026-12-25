@@ -2265,3 +2265,113 @@ class StoryLanguages(StaticLiveServerTestCase):
                     self.assertEqual(requests, [])
                 finally:
                     browser.close()
+
+
+class AlignmentFlow(StaticLiveServerTestCase):
+    def test_recorder_and_visitor(self):
+        import re
+        from unittest.mock import patch
+
+        cache.clear()
+        base = self.live_server_url
+        errors = []
+        samples = [
+            ("饺子", "妈妈", "good"),
+            ("博士面", "爸爸", "good"),
+            ("烤鸡", "", "good"),
+            ("长寿面", "爸爸", "evil"),
+            ("剩菜炒饭", "爸爸", "neutral"),
+        ]
+        with (
+            sync_playwright() as pw,
+            patch("kitchen.alignments.season", return_value="dad") as event,
+        ):
+            browser = pw.chromium.launch()
+            a = household(browser, base, errors, "author", "zh-CN", 375)
+            b = household(browser, base, errors, "supporter", "zh-CN", 320)
+            urls = []
+            for i, (title, role, side) in enumerate(samples):
+                a.goto(base + "/record/")
+                # Fixtures exercise presentation only, not cooking instructions.
+                doc = dict(
+                    title=title,
+                    language="zh",
+                    cook="TEST",
+                    country="CN",
+                    region="浙江",
+                    **({"relation": role} if role else {}),
+                    conditions="历史故事，仅供记录" if side == "evil" else "TEST",
+                )
+                a.fill("#raw", json.dumps(dict(format="mama/1", recipe=doc)))
+                a.click("button[name=import]")
+                expect(a.locator("#align-good")).to_be_checked()
+                if i == 0:
+                    for key, why, note, photo in [
+                        (
+                            "evil",
+                            "我希望全世界都知道我吃过什么。",
+                            "这是一份值得存证的家庭食谱。",
+                            "如有历史影像资料，请一并提交。",
+                        ),
+                        (
+                            "neutral",
+                            "虽然不知道他在干什么，但他看起来很有把握。",
+                            "这是一份值得研究的家庭食谱。",
+                            "请尽可能记录现场情况，以便后续研究。",
+                        ),
+                        (
+                            "good",
+                            "我希望全世界都能吃到这个。",
+                            "这是一份值得传承的家庭食谱。",
+                            "请上传一张家人与菜品的合照。",
+                        ),
+                    ]:
+                        a.click(f"label[for=align-{key}]")
+                        shown = a.locator(".alignment-picker > div > div:visible")
+                        expect(shown).to_have_count(1)
+                        for text in (why, note, photo):
+                            expect(shown).to_contain_text(text)
+                a.click(f"label[for=align-{side}]")
+                a.fill("#id_pride", "测试用手写宣言")
+                a.locator("#save > button").last.click()
+                expect(a.locator("[value=publish]")).to_be_visible()
+                urls.append(a.url)
+                a.check("[name=consent]")
+                a.click("[value=publish]")
+                if i == 0:
+                    a.click(".party-close")
+                expect(a.locator("[value=withdraw]")).to_be_visible()
+                expect(a.locator(".classification")).to_have_class(re.compile(".*side-" + side))
+            album = a.locator(".trail a").first.get_attribute("href")
+            b.goto(base + album)
+            expect(b.locator(".alignment-stats b")).to_have_text(["3", "1", "1"])
+            expect(b.locator(".alignment-stats small")).to_have_text(["60%", "20%", "20%"])
+            b.goto(base + "/")
+            b.get_by_text("邪恶爸爸菜谱", exact=True).click()
+            expect(b.locator(".snapshot")).to_have_count(1)
+            b.locator(".snapshot .moment").click()
+            expect(b).to_have_url(urls[3])
+            expect(b.locator("[value=classify]")).to_have_count(0)
+            b.get_by_text("我赞同这个判定", exact=True).click()
+            expect(b.locator("#classification small")).to_have_text("1 人赞同")
+            expect(b.locator("button[value=star]")).to_be_visible()
+            b.click("[value=unagree]")
+            expect(b.locator("#classification small")).to_have_text("0 人赞同")
+            a.goto(urls[3])
+            a.click(".classification summary")
+            a.click("label[for=align-neutral]")
+            a.click("[value=classify]")
+            expect(a.locator(".classification summary")).to_contain_text("中立")
+            b.goto(base + album)
+            expect(b.locator(".alignment-stats b")).to_have_text(["3", "0", "2"])
+            event.return_value = "mom"
+            b.goto(base + "/search/")
+            b.get_by_text("善良妈妈菜谱", exact=True).click()
+            b.locator(".snapshot .moment").click()
+            expect(b).to_have_url(urls[0])
+            expect(b.locator("[value=agree]")).to_be_visible()
+            event.return_value = ""
+            b.reload()
+            expect(b.locator("[value=agree]")).to_have_count(0)
+            self.assertFalse(errors)
+            browser.close()

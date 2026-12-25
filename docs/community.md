@@ -55,3 +55,18 @@
 ## 公开菜谱与教学
 
 公开详情按 [Schema.org Recipe](https://schema.org/Recipe) 输出对应版本的原文，未明确的数值不推算。食材用 PropertyValue，步骤用 HowToStep，提示及条件保留原话。只在当前照片公开时给出图片链接。教学指令由用户复制到外部对话，参考[世卫组织食品安全五大要点](https://www.who.int/publications/i/item/9789241594639)。完成后可用同一版本的复现导入入口，仍需本人预览及提交。
+
+## Recipe alignment
+
+Only the recording family chooses Good (default), Evil or Neutral for a recipe.
+The choice describes the recipe, never a person. It stays with the book across revisions,
+outside the imported document. A change clears agreements with the old choice.
+Family bars count distinct visible public recipes. Neither choices nor agreements
+affect discovery, Stars or moderation.
+
+Mother’s Day (second Sunday of May) and Father’s Day (third Sunday of June)
+feature the Monday–Sunday week ending on that date, in Asia/Shanghai.
+Topics such as `/search/?parent=dad&alignment=neutral` match the published
+parent relationship using the existing vocabulary, without requiring holiday tags.
+Only during the matching week can another signed-in family agree, once per book.
+They can withdraw later. Topic links remain readable outside those weeks.

@@ -40,6 +40,7 @@
 <p>{{ form.festivals.errors }}{{ form.festivals.label_tag }}{{ form.festivals }}</p>
 
 <small>{% say "随配方公开，方便别家找到。" "These tags will be searchable when you publish." %}</small></details>
+{% if not b %}{{ form.alignment.errors }}{% alignment_picker form.alignment.value %}{% endif %}
 <p>{{ form.image.errors }}{{ form.image.label_tag }}{{ form.image }}</p>
 <div id="cover-options" hidden>
   <div class="moment" id="cover-preview"><img alt=""><blockquote dir="auto" class="pride"></blockquote></div>
