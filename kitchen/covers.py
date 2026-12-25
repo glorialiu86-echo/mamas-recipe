@@ -114,16 +114,29 @@ def updates(r):
     ids = r.GET.get("ids", "")
     if target not in LANGS or not re.fullmatch(r"[0-9]{1,15}(,[0-9]{1,15}){0,17}", ids):
         return JsonResponse({}, status=400)
+    # Another tab can change the language cookie while this shelf is open.
+    shelf_target = r.GET.get("target")
+    if shelf_target is not None and shelf_target != target:
+        return JsonResponse({})
     pages = catalog.current_pages(
         Page.objects.select_related("book").filter(pk__in=ids.split(","))
     ).exclude(book__family_id__in=community.ignored(me(r)))
     pairs = {}
+    result = {}
     for p in pages:
         translations.prepare(p, r)
-        pairs.setdefault(keys(p), p)
+        pair = keys(p)
+        pairs.setdefault(pair, p)
+        if shelf_target and p.doc.get("title") in p.localized and p.doc.get("pride") in p.localized:
+            # Two families can share the same machine key but approve different
+            # wording during a poll. Never cache either family's words by hash.
+            result[f"family:{p.pk}"] = {
+                "title": p.localized[p.doc["title"]],
+                "pride": p.localized[p.doc["pride"]],
+                "role": pair[1],
+            }
     cached = CoverTranslation.objects.in_bulk({key for pair in pairs for key in pair if key})
     queued = {}
-    result = {}
     now = timezone.now()
     for (main, role), p in pairs.items():
         # An uncached caption already includes the role. Don't schedule a

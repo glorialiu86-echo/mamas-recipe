@@ -94,6 +94,42 @@ class ShortCards(TestCase):
         self.assertEqual(self.ask("en"), {})
         self.assertFalse(CoverUsage.objects.exists())
 
+    def test_poll_returns_only_current_family_caption_for_the_open_language(self):
+        self.p.doc["relation"] = "大院的王师傅"
+        self.p.translations = {"es": ["ES " + line for line in translations.lines(self.p.doc)]}
+        self.p.save()
+        twin = Book.objects.create(public=True, family=self.book.family).pages.create(
+            number=1, approved=True, doc=self.p.doc
+        )
+        main = covers.identity(twin, "es")
+        role = covers.role_key(twin, "es")
+        CoverTranslation.objects.create(
+            pk=main, target="es", page=twin, ready={"title": "MACHINE", "pride": "MACHINE!"}
+        )
+
+        def poll(language="es"):
+            return self.client.get(
+                "/cards/translation/",
+                {"ids": f"{self.p.pk},{twin.pk}", "target": "es"},
+                HTTP_ACCEPT_LANGUAGE=language,
+            ).json()
+
+        self.assertEqual(poll("fr"), {})
+        self.assertEqual(CoverTranslation.objects.count(), 1)
+        key = f"family:{self.p.pk}"
+        expected = {"title": "ES 饺子", "pride": "ES 我妈最厉害！", "role": role}
+        self.assertEqual(poll(), {key: expected, main + role: None, role: None})
+        CoverTranslation.objects.filter(pk=role).update(ready={"relation": "TEST ROLE"}, due=None)
+        result = poll()
+        self.assertEqual(result[key], expected)
+        self.assertEqual(result[main + role]["title"], "MACHINE")
+        self.assertEqual(result[role], {"relation": "TEST ROLE"})
+        self.assertNotIn("secret", repr(result))
+        self.book.public = False
+        self.book.save()
+        self.assertNotIn(key, poll())
+        self.assertFalse(CoverUsage.objects.exists())
+
     def test_limits(self):
         self.ask()
         self.ask("fr")

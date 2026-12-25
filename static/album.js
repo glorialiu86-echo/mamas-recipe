@@ -55,7 +55,8 @@ async function translatePride() {
       if (!pending.size) break;
       const cards = [...pending.keys()];
       try {
-        const res = await fetch("/cards/translation/?ids="+cards.map(c=>c.dataset.page).join(","),
+        const res = await fetch("/cards/translation/?ids="+cards.map(c=>c.dataset.page).join(",")+
+          "&target="+encodeURIComponent(targetLanguage),
           {cache:"no-store",signal:window.AbortSignal?.timeout?.(7000)});
         if (!res.ok) {
           if (res.status >= 500 || res.status === 408) throw Error();
@@ -66,7 +67,22 @@ async function translatePride() {
         const data = await res.json();
         failures = 0;
         for (const card of cards) {
-          const answer = data[card.dataset.coverKey];
+          const family = data["family:"+card.dataset.page];
+          if (family) {
+            for (const [selector,key] of [[".pride","pride"],[".card-title","title"]]) {
+              const node = card.querySelector(selector);
+              if (!node || node.querySelector(".reading")?.textContent === family[key]) continue;
+              const original = node.querySelector(".source") || node;
+              node.replaceChildren(pairedText(family[key],targetLanguage,original.textContent,card.dataset.source));
+            }
+            button.hidden = false;
+            if (!family.role || !card.querySelector(".card-role .reading")) {
+              card.querySelector(".device-label")?.remove();
+            }
+          }
+          // A custom relationship can still be waiting after the family has
+          // supplied its own caption. Only read that separate key from now on.
+          const answer = data[family ? family.role : card.dataset.coverKey];
           if (answer === null && Date.now() < pending.get(card)) continue;
           pending.delete(card);
           if (!answer || !Object.keys(answer).length) continue;
