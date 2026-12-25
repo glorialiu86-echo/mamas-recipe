@@ -345,7 +345,10 @@ def detail(r, pk, v=None, reply=None):
             **(cooking.public_data(r, p, show_photo) if public else {}),
             poster_info=posters.info(r, p) if public else None,
             tribute=public and Tribute.objects.filter(page=p, enabled=True).exists(),
-            memories=shared.exclude(portrait_id=p.portrait_id) if p.photo else shared,
+            measure_photos=shared.filter(kind="measure", portrait__isnull=False),
+            memories=shared.exclude(kind="measure").exclude(portrait_id=p.portrait_id)
+            if p.photo
+            else shared.exclude(kind="measure"),
             private_cover=private_cover,
             cover_token=memories.preview_token(r, private_cover, p)
             if private_cover and not public
@@ -678,7 +681,7 @@ def edit(r, pk=None, fork=None, proposal=None):
         form.apply_tags(doc)
         submitted_values = save_fingerprint(r, submission, d)
     else:
-        form = Recipe(r.POST if r.method == "POST" else None, r.FILES, initial=data)
+        form = Recipe(r.POST, r.FILES, initial=data) if r.method == "POST" else Recipe(initial=data)
         if not form.is_valid():
             return render(r, "edit.html", {**context, "form": form})
         d = form.cleaned_data

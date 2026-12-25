@@ -1,6 +1,6 @@
 """A version-bound reading of the public recipe, shared by crawlers and home cooks."""
 
-from . import places, practice
+from . import measures, places, practice
 
 FIELDS = """title language cook relation country region city pride festivals highlights
 steps cues conditions yield_text substitutes storage unknown""".split()
@@ -10,8 +10,7 @@ def public_data(request, page, show_photo):
     d = places.projected(page.doc)
     facts = {k: d[k] for k in FIELDS if d.get(k)}
     facts["ingredients"] = [
-        {k: item[k] for k in ("name", "amount", "unit") if item.get(k)}
-        for item in d.get("ingredients", [])
+        {k: item[k] for k in measures.KEYS if item.get(k)} for item in d.get("ingredients", [])
     ]
     url = request.build_absolute_uri(page.get_absolute_url())
     family = page.book.family.name
@@ -26,10 +25,15 @@ def public_data(request, page, show_photo):
         "recipeIngredient": [
             {
                 "@type": "PropertyValue",
-                **{
-                    ("value" if k == "amount" else "unitText" if k == "unit" else k): v
-                    for k, v in item.items()
-                },
+                "name": item["name"],
+                **({"description": item["original"]} if item.get("original") else {}),
+                **({"unitText": item["unit"]} if item.get("unit") else {}),
+                **(
+                    {"value": ("≈ " if item.get("basis") == "estimated" else "") + item["amount"]}
+                    if item.get("amount")
+                    else {}
+                ),
+                **({"propertyID": "mama/1:" + item["basis"]} if item.get("basis") else {}),
             }
             for item in facts["ingredients"]
         ],

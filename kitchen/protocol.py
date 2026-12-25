@@ -2,6 +2,7 @@ import json
 
 from jsonschema import validate
 
+from . import measures
 from .forms import fields
 
 
@@ -25,7 +26,16 @@ doc.update(
     ingredients={
         "type": "array",
         "maxItems": 200,
-        "items": record({"name": string(500, 1), "amount": string(500), "unit": string(500)}),
+        "items": record(
+            {
+                "name": string(500, 1),
+                "amount": string(500),
+                "unit": string(500),
+                "original": {**string(500, 1), "pattern": r"\S"},
+                "basis": {"enum": list(measures.BASES)},
+            },
+            list(measures.KEYS[:3]),
+        ),
     },
     steps={"type": "array", "maxItems": 200, "items": string(10000, 1)},
 )
@@ -129,7 +139,11 @@ def parse(raw, *, interview=False):
     validate(obj, intake if interview else schema)
     d = obj["recipe"]
     for i, item in enumerate(d.get("ingredients", [])):
-        if any("|" in v or len(v.splitlines()) > 1 for v in item.values()):
+        if not measures.valid(item):
+            raise FieldError(
+                f"recipe.ingredients[{i}] · keep original words in original. For a reference include amount, unit and basis measured or estimated. Otherwise leave amount and unit empty and omit basis"
+            )
+        if any("|" in v or len((v + " ").splitlines()) > 1 for v in item.values()):
             raise FieldError(f"recipe.ingredients[{i}] · no | or line breaks")
     for i, step in enumerate(d.get("steps", [])):
         if len(step.splitlines()) > 1:
@@ -140,6 +154,8 @@ def parse(raw, *, interview=False):
         for key in ("cues", "conditions", "yield_text"):
             facts.extend(d.get(key, "").splitlines())
         for item in d.get("ingredients", []):
+            if item.get("basis") == "estimated" or item.get("original"):
+                continue
             facts.append(" ".join(v for v in (item["name"], item["amount"], item["unit"]) if v))
         allowed = {fact.strip() for fact in facts}
         for i, line in enumerate(d["highlights"]):

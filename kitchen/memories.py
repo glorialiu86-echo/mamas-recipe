@@ -128,6 +128,7 @@ def album(r, pk):
                         "Confirm permission. Up to 10 photos and 10 MB per batch.",
                     )
                 )
+            photo_kind = "measure" if r.POST.get("measure") == "on" else "photo"
             pictures = [photo(f) for f in files]
             with transaction.atomic():
                 if text:
@@ -135,11 +136,11 @@ def album(r, pk):
                 for key in keys:
                     portrait = media.claim(book.family, key)
                     Confirmation.record(book.family, "photo-storage", portrait)
-                    book.memories.create(kind="photo", portrait=portrait)
+                    book.memories.create(kind=photo_kind, portrait=portrait)
                 for img in pictures:
                     portrait = media.fallback(book.family, img, None)
                     Confirmation.record(book.family, "photo-storage", portrait)
-                    book.memories.create(kind="photo", portrait=portrait)
+                    book.memories.create(kind=photo_kind, portrait=portrait)
             return redirect("memories", pk=pk)
         except ValidationError as exc:
             messages.error(r, exc.messages[0])

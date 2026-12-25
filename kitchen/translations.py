@@ -52,6 +52,7 @@ def lines(doc):
     ]
     texts += [i["name"] for i in doc["ingredients"]] + doc["steps"]
     texts += doc.get("highlights", [])
+    texts += [i.get("original") for i in doc["ingredients"]]
     return list(dict.fromkeys(filter(None, texts)))
 
 
