@@ -6,11 +6,12 @@ import re
 import time
 from http.cookies import CookieError, SimpleCookie
 from pathlib import Path
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlencode
 
 from django.core.cache import cache
 
 from album.wsgi import application as site
+from kitchen.relationships import LANGS
 
 HOST = "mamasrecipe.fans"
 COOKIE = "__Host-mama-preview"
@@ -20,6 +21,27 @@ TOKEN = hmac.digest(os.environ["SECRET_KEY"].encode(), f"{CODE}:{END}".encode(),
 PAGE = Path(__file__).with_name("invite.html").read_bytes()
 if len(CODE) < 10:
     raise RuntimeError("Missing preview credential")
+
+
+def shared_target(path, query):
+    """Keep the shared view across the invitation POST, without forwarding trackers."""
+    if not re.fullmatch(r"/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*/?", path):
+        return "/"
+    version = r"/r/[0-9]+/v/[0-9]+/"
+    params = parse_qs(query, keep_blank_values=True)
+    selected = {}
+    if re.fullmatch(version + r"(?:card|thanks)/", path):
+        lang = params.get("lang", [])
+        if len(lang) == 1 and lang[0] in (*LANGS, "original"):
+            selected["lang"] = lang[0]
+    recipe = re.fullmatch(version, path)
+    if recipe or re.fullmatch(r"/memory/[0-9]+/", path):
+        read = params.get("read", [])
+        if len(read) == 1 and re.fullmatch("[a-z]{2,3}", read[0]):
+            selected["read"] = read[0]
+    if recipe and params.get("write") in (["1"], ["practice"]):
+        selected["write"] = params["write"][0]
+    return path + ("?" + urlencode(selected) if selected else "")
 
 
 def application(env, start_response):
@@ -75,7 +97,7 @@ def application(env, start_response):
             cookie = (
                 f"{COOKIE}={TOKEN}; Path=/; Max-Age={END - now}; Secure; HttpOnly; SameSite=Lax"
             )
-            target = path if re.fullmatch(r"/[a-zA-Z0-9_-]+(?:/[a-zA-Z0-9_-]+)*/?", path) else "/"
+            target = shared_target(path, env.get("QUERY_STRING", ""))
             return reply("303 See Other", headers=[("Set-Cookie", cookie), ("Location", target)])
         return reply(
             "403 Forbidden", PAGE.replace(b"<!--notice-->", "测试码不正确，请重试。".encode())

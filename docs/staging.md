@@ -2,6 +2,12 @@
 
 2026-12-26 已在现有主机部署公开仓库提交 `d9ae79d` 的独立副本。只接收合成测试资料。正式发布仍关闭。企业备案未变。
 
+## 首次通过邀请进入分享链接（北京时间 2026-12-26）
+
+公开应用仍为 d9ae79d。仅更新独立的 /srv/mama-preview/gate.py，SHA-256 30033646d9a60fa47e6303ecdfd848ba6880deb845b95d0924ea6cee4bab32e1，备份 /srv/mama-preview-before-links.JcPAfDIS/old.py。只重启 mama-preview.service。测试码、到期时间和访问权限不变。首次邀请 POST 成功时，按路径保留海报语言、菜谱或记忆译文、写信和复现入口，丢弃跟踪参数。后续正常应用请求不经过这次跳转。
+
+本地 LOCAL_DEV=1 python manage.py test ops.preview.test_links kitchen.test_mainland kitchen.test_tribute kitchen.browser.MobilePractice kitchen.browser.StoryLanguages kitchen.browser.MobilePosterLanguage 通过 18 项。新用例在本机临时 HTTPS 站模拟首次输入测试码，两引擎先复现原有四类跳转丢失，修复后核对两版海报、菜谱与记忆译文、复现共十组。远端通过邀请服务套接字检查五个不存在的样本地址的 303 落点和丢弃跟踪参数，授权后 start 返回 200。公网未获邀首页 200，三个受限地址 403，后台 404。未创建远端投稿。data/mobile-rehearsal-links.zip 追加首次链接检查，未包含凭据。无微信真机或三网验收结论。
+
 ## 多份访客预览分别接续（北京时间 2026-12-26）
 
 邀请环境 ae882df → d9ae79d。双浏览器复现先接续一道菜导致第二道菜失效。修复后在两个标签页依次打开 ChatGPT 和 Gemini 的合成回复，登录后分别私藏，核对宣言和独立记忆。另用临时库九语 320 像素 Chromium 与 WebKit 注册续接 18 组，未点私藏时没有菜谱和记忆。未测试两次请求同时写同一会话或微信真机。原半小时有效期不变。
