@@ -492,6 +492,53 @@ function languagePicker(field) {
   };
 }
 if (byId("id_language")) languagePicker(byId("id_language"));
+// Keep both inputs on this page until the recorder chooses one. Do not
+// persist family material or send the other source as part of the preview.
+const intakeForm = document.querySelector(".import-card form");
+if (intakeForm) {
+  const raw = intakeForm.elements.raw, upload = intakeForm.elements.document;
+  const choice = byId("import-choice"), source = byId("import-source"), note = byId("import-note");
+  // A character limit would silently truncate long pastes before we can
+  // explain the byte limit. Keep the native cap when scripts are unavailable.
+  const maxBytes = raw.maxLength;
+  raw.removeAttribute("maxlength");
+  const mixed = () => upload.files.length && raw.value.trim().length;
+  function resetSource() {
+    source.value = "";
+    choice.hidden = !mixed();
+    note.hidden = true;
+  }
+  raw.addEventListener("input", resetSource);
+  upload.addEventListener("change", resetSource);
+  source.addEventListener("change", () => { note.hidden = true; });
+  window.addEventListener("pageshow", resetSource);
+  resetSource();
+  intakeForm.addEventListener("submit", event => {
+    const file = upload.files[0], text = raw.value.trim();
+    const both = file && text;
+    choice.hidden = !both;
+    const useFile = both ? source.value === "file" : !!file;
+    function stop(reason, field) {
+      event.preventDefault();
+      note.textContent = note.dataset[reason];
+      note.hidden = false;
+      field?.focus();
+      note.scrollIntoView({block:"nearest"});
+    }
+    if (both && !source.value) return stop("choice", source);
+    if (!file && !text) return stop("choice", raw);
+    // Native multipart submission normalizes line endings to CRLF.
+    const bytes = useFile ? file.size : new Blob([text.replace(/\n/g,"\r\n")]).size;
+    if (bytes > maxBytes) return stop("size", useFile ? upload : raw);
+    if (navigator.onLine === false) return stop("offline");
+    note.hidden = true;
+    const unused = useFile ? raw : upload;
+    unused.disabled = true;
+    // Restore after native serialization, including cancelled navigations.
+    setTimeout(() => { unused.disabled = false; }, 0);
+  });
+}
+
 // A sign-in in another tab rotates the CSRF cookie. Only a guest's first
 // preview is account-neutral. Keep signed saves and edits bound to their owner.
 const guestCSRF = () => document.cookie.match(/(?:^|;\s*)csrftoken=([a-zA-Z0-9]{32})(?:;|$)/)?.[1];

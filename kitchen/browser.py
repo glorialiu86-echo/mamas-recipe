@@ -297,6 +297,62 @@ class TwoKitchens(StaticLiveServerTestCase):
 
 
 class ChatImport(StaticLiveServerTestCase):
+    def test_preview_input_stays_local_until_ready(self):
+        from pathlib import Path
+        from unittest.mock import patch
+
+        from . import intake
+
+        cache.clear()
+        text = (Path(__file__).parent / "fixtures/gemini-draft.txt").read_text()
+        file = dict(
+            name="reply.txt",
+            mimeType="text/plain",
+            buffer=text.replace("厨房记忆", "文件样本").encode(),
+        )
+        with sync_playwright() as pw:
+            for engine in (pw.chromium, pw.webkit):
+                browser = engine.launch()
+                p = browser.new_page(
+                    is_mobile=True, locale="zh-CN", viewport={"width": 320, "height": 740}
+                )
+                p.set_default_timeout(4000)
+                sent = []
+                p.on("request", lambda req: sent.append(req.url) if req.method == "POST" else None)
+                for source, title in (("text", "厨房记忆"), ("file", "文件样本")):
+                    p.goto(self.live_server_url + "/start/")
+                    sent.clear()
+                    if source == "text":
+                        p.fill("#raw", "家" * 166667)
+                        p.click("[name=import]")
+                        expect(p.locator("#import-note")).to_contain_text("500 KB")
+                    p.fill("#raw", text)
+                    p.context.set_offline(True)
+                    p.click("[name=import]")
+                    expect(p.locator("#import-note")).to_contain_text("联网", timeout=1200)
+                    expect(p.locator("#raw")).to_have_value(text)
+                    p.context.set_offline(False)
+                    p.set_input_files("[name=document]", dict(file, buffer=b"x" * 500001))
+                    p.click("[name=import]")
+                    expect(p.locator("#import-note")).to_contain_text("二选一")
+                    p.select_option("#import-source", "file")
+                    p.click("[name=import]")
+                    expect(p.locator("#import-note")).to_contain_text("500 KB")
+                    p.set_input_files("[name=document]", file)
+                    expect(p.locator("#import-source")).to_have_value("")
+                    p.select_option("#import-source", source)
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    self.assertEqual(sent, [])
+                    with patch.object(intake, "read_input", wraps=intake.read_input) as received:
+                        p.click("[name=import]")
+                        expect(p.locator("h1")).to_have_text(title)
+                    self.assertEqual(sent, [self.live_server_url + "/start/"])
+                    received.assert_called_once()
+                    req = received.call_args.args[0]
+                    self.assertEqual("document" in req.FILES, source == "file")
+                    self.assertEqual("raw" in req.POST, source == "text")
+                browser.close()
+
     def test_measurement_cell(self):
         cache.clear()
         with sync_playwright() as tool:
