@@ -21,7 +21,7 @@
 {% if token %}
 {% for lang,pair in card.labels.items %}<p>{{ lang|language_name }} · {{ pair.forward }}{% if pair.reverse %} / {{ pair.reverse }}{% endif %}</p>{% endfor %}
 <form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
-<label><input type="checkbox" name="consent" required>{% say "大厨和出镜人同意公开这个称呼、原话和所选照片，允许亲友保存和转发。保存的图片无法收回。" "The cook and anyone pictured agree to share this relationship, quote and chosen photo. Saved copies cannot be recalled." %}</label>
+<label><input type="checkbox" name="consent" required><a target="_blank" rel="noopener" href="/terms/#photos">{% say "肖像授权" "Photo terms" %}</a> {% say "大厨和出镜人同意公开这个称呼、原话和所选照片，允许亲友保存和转发。保存的图片无法收回。" "The cook and anyone pictured agree to share this relationship, quote and chosen photo. Saved copies cannot be recalled." %}</label>
 <button name="action" value="publish">{% say "确认，送给家人" "Confirm and share" %}</button><a href="{{ request.path }}">{% say "再改一改" "Make changes" %}</a></form>
 {% else %}
 {% include 'poster_actions.html' with cook_view=True %}

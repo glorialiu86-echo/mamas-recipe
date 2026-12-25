@@ -4,6 +4,9 @@ from django.urls import reverse
 
 
 class Family(models.Model):
+    # Older albums stay unset until their manager supplies the public location.
+    home_country = models.CharField(max_length=2, blank=True)
+    home_region = models.CharField(max_length=12, blank=True)
     has_published = models.BooleanField(default=False, editable=False)
     manager = models.OneToOneField(User, on_delete=models.PROTECT)
     name = models.CharField(max_length=60)
@@ -59,7 +62,7 @@ class Portrait(models.Model):
 
 
 class SupportOrigin(models.Model):
-    """An opt-in place for a current like. Not an identity or a home address."""
+    """Public country snapshot for a current like. Not an identity or a home address."""
 
     book = models.ForeignKey(Book, on_delete=models.CASCADE)
     family = models.ForeignKey(Family, on_delete=models.CASCADE)
@@ -264,3 +267,20 @@ class CoverUsage(models.Model):
     input_tokens = models.PositiveIntegerField(default=0)
     output_tokens = models.PositiveIntegerField(default=0)
     micro_yuan = models.PositiveIntegerField()
+
+
+class Confirmation(models.Model):
+    family = models.ForeignKey(Family, on_delete=models.CASCADE)
+    purpose = models.CharField(max_length=32)
+    subject = models.PositiveBigIntegerField()
+    version = models.CharField(max_length=32)
+    recorded_at = models.DateTimeField(auto_now_add=True)
+
+    @classmethod
+    def record(cls, family, purpose, subject):
+        return cls.objects.create(
+            family=family, purpose=purpose, subject=subject.pk, version=TERMS_VERSION
+        )
+
+
+TERMS_VERSION = "2026-12-25.1"

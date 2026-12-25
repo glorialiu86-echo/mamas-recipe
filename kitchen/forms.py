@@ -6,6 +6,7 @@ from django import forms
 from django.conf import settings
 from django.contrib.auth.forms import UserCreationForm
 from django.core.exceptions import ValidationError
+from django.utils.html import format_html
 from PIL import Image, ImageOps, UnidentifiedImageError
 
 from . import places as geography
@@ -13,7 +14,30 @@ from . import relationships
 from .templatetags.words import say as t
 
 
-class Signup(UserCreationForm):
+class HomeLocation(forms.Form):
+    country = forms.ChoiceField(choices=lambda: places())
+    region = forms.CharField(max_length=80, required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["country"].label = t(
+            "家庭所在国家或地区 · 公开", "Family country or region · public"
+        )
+        self.fields["region"].label = t(
+            "省 / 州 · 选填，公开", "Province or state · optional, public"
+        )
+
+    def clean_region(self):
+        raw = self.cleaned_data["region"]
+        if not raw:
+            return ""
+        code = geography.resolve(self.cleaned_data.get("country", ""), raw)
+        if not code:
+            raise ValidationError(t("请选择列表里的省或州。", "Choose a listed province or state."))
+        return code
+
+
+class Signup(HomeLocation, UserCreationForm):
     def clean_family(self):
         from .community import risk
 
@@ -28,16 +52,28 @@ class Signup(UserCreationForm):
         return value
 
     family = forms.CharField(max_length=60)
-    authority = forms.BooleanField()
+    authority = forms.BooleanField(label_suffix="")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.order_fields(
+            ["username", "password1", "password2", "family", "country", "region", "authority"]
+        )
         self.fields["username"].label = t("管理员登录名（不公开）", "Private login name")
         self.fields["family"].label = t(
             "家庭相册名（公开署名）", "Family album name (public credit)"
         )
-        self.fields["authority"].label = t(
-            "家人同意我代为记录并管理相册", "My family authorized me to manage this album"
+        self.fields["authority"].label = format_html(
+            '{} <a target="_blank" rel="noopener" href="/terms/">{}</a>',
+            t(
+                "我获授权管理相册，已阅读并同意",
+                "My family authorized me to manage this album. I accept the",
+            ),
+            t("用户协议及隐私政策", "Terms and Privacy Policy"),
+        )
+        self.fields["authority"].help_text = t(
+            "家庭所在地公开，用于展示、距离估算和后援会统计。",
+            "Family location is public and used for distance estimates and fan club totals.",
         )
 
 
@@ -328,11 +364,9 @@ class Reply(PhotoForm):
     problems = forms.CharField(max_length=1000, required=False)
     actual_yield = forms.CharField(max_length=80, required=False)
     comparable = forms.BooleanField(required=False)
-    share_origin = forms.BooleanField(required=False)
     country = forms.ChoiceField(choices=places, required=False)
     region = forms.CharField(max_length=80, required=False)
     city = forms.CharField(max_length=60, required=False)
-    consent = forms.BooleanField()
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -354,11 +388,6 @@ class Reply(PhotoForm):
             ("country", "复现地 · 自愿公开", "Where you tried it · optional"),
             ("region", "省 / 州 · 可选", "Region · optional"),
             ("city", "城市 · 可选", "City · optional"),
-            (
-                "consent",
-                "同意以家庭署名公开这封来信及填写的地域，不含详细地址",
-                "Publish this letter and any supplied location under our family name. No addresses",
-            ),
         ]:
             self.fields[k].label = t(zh, en)
         self.order_fields(
@@ -371,7 +400,6 @@ class Reply(PhotoForm):
                 "city",
                 "image",
                 "permission",
-                "consent",
             ]
         )
 

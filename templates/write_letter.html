@@ -45,14 +45,14 @@
 <button id="diff-add" type="button" class="plain" hidden>＋ {% say "再记一项" "Another change" %}</button>
 </details></details>
 <details class="optional-place" {% if reply.country.errors or reply.region.errors or reply.city.errors or reply.country.value %}open{% endif %}>
-<summary>{% say "复现地 · 自愿公开" "Where you tried it · optional" %}</summary>
+<summary>{% say "复现地 · 默认家庭所在地，公开" "Public location · defaults to family location" %}</summary>
 <p>{{ reply.country.errors }}<label for="{{ reply.country.id_for_label }}">{% say "国家或地区" "Country or territory" %}</label>{{ reply.country }}</p>
 <p>{{ reply.region.errors }}{{ reply.region.label_tag }}{{ reply.region }}</p>
 <p>{{ reply.city.errors }}{{ reply.city.label_tag }}{{ reply.city }}</p>
-<label>{{ reply.share_origin }} {% say "做成后，同意将国家或地区计入后援会和海报的公开统计" "For a successful recreation, include the country or region in public fan club and poster totals" %}</label></details>{% endif %}
+</details>{% endif %}
 <p>{{ reply.image.errors }}{{ reply.image.label_tag }}{{ reply.image }}</p>
-<p id="note-permission">{{ reply.permission.errors }}{{ reply.permission }} {{ reply.permission.label_tag }}</p>
-<p>{{ reply.consent.errors }}{{ reply.consent }} {{ reply.consent.label_tag }}</p>
+<p id="note-permission">{{ reply.permission.errors }}<label>{{ reply.permission }} {% include "portrait_terms.html" %}</label></p>
+<small>{% say "家庭署名公开，请勿填写详细地址。" "Public under your family name. Omit addresses." %}</small>
 <button name="action" value="note">{% say "公开来信" "Send public letter" %}</button>
 </form></details>
 {% else %}

@@ -283,10 +283,19 @@ Add exclamation mark|Añadir signos de exclamación|Aggiungi punto esclamativo|A
 
 READING.update(
     labels("""
-Thanks for the love!|¡Gracias por el cariño!|Grazie per l’affetto!|Merci pour tout cet amour !|応援ありがとう！|Valeu pelo carinho!|Danke für deine Unterstützung!|응원 고마워요!
 Your like traveled about {} km!|¡Tu «me gusta» recorrió unos {} km!|Il tuo «mi piace» ha percorso circa {} km!|Ton « j’aime » a parcouru environ {} km !|あなたの「いいね」は約{}kmの旅をしたよ！|Sua curtida viajou cerca de {} km!|Dein Like ist rund {} km gereist!|좋아요가 약 {}km를 건너왔어요!
-One more fan of this family’s cooking!|¡Un fan más de la cocina de esta familia!|Un fan in più per la cucina di questa famiglia!|Un fan de plus pour la cuisine de cette famille !|この家の味に、また一人ファンが増えたよ！|Mais um fã da cozinha desta família!|Ein Fan mehr für diese Familienküche!|이 집 요리의 팬이 한 명 더 늘었어요!
+The cook might just go for seconds!|¡Igual hoy quien cocina repite de la alegría!|Che gioia, magari chi cucina farà il bis!|De quoi donner au chef envie de se resservir !|うれしくて、ご飯をもう一杯食べちゃうかも！|Quem cozinhou pode até repetir de alegria!|Vor Freude gibt’s vielleicht einen Nachschlag!|기뻐서 밥 한 공기 더 드실지도 몰라요!
+Family country or region · public|País o región de la familia · público|Paese o territorio della famiglia · pubblico|Pays ou territoire de la famille · public|家族の国・地域（公開）|País ou região da família · público|Land oder Gebiet der Familie · öffentlich|가족이 사는 국가 또는 지역 · 공개
+Province or state · optional, public|Provincia o estado · opcional, público|Provincia o stato · facoltativo, pubblico|Province ou État · facultatif, public|都道府県・州（任意・公開）|Estado ou província · opcional, público|Bundesland oder Provinz · optional, öffentlich|시도 또는 주 · 선택, 공개
+Add family location|Añadir ubicación familiar|Aggiungi luogo di famiglia|Ajouter le lieu de résidence|家族の地域を追加|Adicionar região da família|Familienort ergänzen|가족 지역 추가
 Like with location|Me gusta con mi región|Mi piace con la mia zona|Aimer avec ma région|地域を添えていいね|Curtir com minha região|Mit Region liken|지역과 함께 좋아요
 Could not confirm. Refresh and try again.|No se pudo confirmar. Actualiza e inténtalo de nuevo.|Conferma non riuscita. Ricarica e riprova.|Confirmation impossible. Actualisez et réessayez.|確認できませんでした。再読み込みしてお試しください。|Sem confirmação. Atualize e tente de novo.|Bestätigung fehlgeschlagen. Neu laden und erneut versuchen.|확인하지 못했어요. 새로고침 후 다시 시도해 주세요.
+""")
+)
+
+READING.update(
+    labels("""
+Cook with AI|Cocina con IA|Cucina con IA|Cuisiner avec l’IA|AIと作る|Cozinhe com IA|Mit KI kochen|AI와 요리하기
+Copy and paste into your AI chat|Copia y pega en tu chat de IA|Copia e incolla nella chat IA|Copiez et collez dans votre chat IA|コピーしてAIチャットに貼り付ける|Copie e cole no chat de IA|Kopieren und in den KI-Chat einfügen|복사해서 AI 채팅에 붙여 넣으세요
 """)
 )

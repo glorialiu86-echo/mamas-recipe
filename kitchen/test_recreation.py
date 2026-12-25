@@ -81,7 +81,7 @@ class ReturnToKitchen(TestCase):
             fetch_redirect_response=False,
         )
 
-    def test_consent_union_and_withdrawal(self):
+    def test_public_reach_and_withdrawal(self):
         def post(action, **kw):
             return self.guest.post(self.action, dict(action=action, **kw)).status_code
 
@@ -97,24 +97,20 @@ class ReturnToKitchen(TestCase):
         check([])
         self.assertEqual(post("support_place", support_country="CN", aggregate="yes"), 404)
         self.assertEqual(post("star"), 302)
-        self.assertContains(self.guest.get(self.url), 'name="support_country"')
-        self.assertEqual(post("support_place", support_country="CN"), 400)
-        self.assertEqual(post("support_place", support_country="TW", aggregate="yes"), 400)
+        self.assertNotContains(self.guest.get(self.url), 'name="support_country"')
         check([])
-        self.assertEqual(post("support_place", support_country="FR", aggregate="yes"), 302)
-        check(["FR"])
-        self.assertEqual(post("share_note_place", id=n.pk, aggregate="yes"), 302)
-        check(["FR"])
-        self.assertEqual(post("forget_place"), 302)
-        check(["FR"])
-        self.assertEqual(post("support_place", support_country="CN", aggregate="yes"), 302)
-        check(["CN", "FR"])
-        self.assertEqual(post("forget_note_place", id=n.pk), 302)
-        check(["CN"])
         self.assertEqual(post("unstar"), 302)
+        self.guest.post("/mine/location/", dict(country="CN", region="CN-BJ"))
         self.assertEqual(post("star"), 302)
-        check([])
-        self.assertEqual(post("share_note_place", id=n.pk, aggregate="yes"), 302)
+        check(["CN"])
+        self.guest.post(
+            self.action,
+            dict(action="note", kind="success", result="second", country="FR", consent="on"),
+        )
+        n = Note.objects.latest("id")
+        check(["CN", "FR"])
+        self.assertEqual(post("unstar"), 302)
+        check(["FR"])
         n.hidden = True
         n.save(update_fields=["hidden"])
         check([])
@@ -150,29 +146,32 @@ class ReturnToKitchen(TestCase):
             country="FR",
             share_origin=True,
         )
-        for kwargs in (dict(support_country="FR"), dict(aggregate="yes", support_country="XX")):
-            self.assertEqual(react("star_with_place", **kwargs).status_code, 400)
         self.assertFalse(self.p.book.stars.exists())
         self.assertEqual(
-            react("star", support_country="FR").json()["feedback"]["title"], "谢谢你的喜欢！"
+            react("star", support_country="FR").json()["feedback"]["title"],
+            "这一赞，说不定能让大厨多吃一碗饭！",
         )
         self.assertIsNone(react("star").json()["feedback"])
         self.assertFalse(SupportOrigin.objects.exists())
         self.assertIsNone(react("unstar").json()["feedback"])
-        data = react("star_with_place", support_country="FR", aggregate="yes").json()
+        self.home.home_country = "CN"
+        self.home.home_region = "CN-SH"
+        self.home.save(update_fields=["home_country", "home_region"])
+        self.guest.post("/mine/location/", dict(country="FR"))
+        data = react("star").json()
         self.assertEqual(data["feedback"]["title"], "你的喜欢跨越了约8,000公里！")
         self.assertEqual(data["stars"], 1)
         self.assertEqual(SupportOrigin.objects.get().country, "FR")
-        self.assertIsNone(
-            react("star_with_place", support_country="CN", aggregate="yes").json()["feedback"]
-        )
-        self.assertEqual(SupportOrigin.objects.get().country, "FR")
+        self.assertIsNone(react("star").json()["feedback"])
         self.assertFalse(react("unstar").json()["liked"])
+        for a, b in [("", "CN-SH"), ("CN-BJ", ""), ("CN-BJ", "CN-BJ")]:
+            self.assertIsNone(distance("CN", "CN", a, b))
+        self.guest.post("/mine/location/", dict(country="CN", region="CN-BJ"))
+        self.assertIn("公里", react("star").json()["feedback"]["title"])
+        react("unstar")
         self.assertFalse(SupportOrigin.objects.exists())
         self.home.blocked.add(self.other.family)
-        self.assertEqual(
-            react("star_with_place", support_country="FR", aggregate="yes").status_code, 404
-        )
+        self.assertEqual(react("star").status_code, 404)
         self.assertFalse(self.p.book.stars.exists())
 
     def test_thanks_languages(self):
@@ -189,8 +188,8 @@ class ReturnToKitchen(TestCase):
                 self.assertNotIn("{}", feedback["title"])
                 titles.add(feedback["title"])
                 if lang.startswith("zh"):
-                    self.assertIn("爸爸要是知道了", feedback["detail"])
+                    self.assertIn("爸爸说不定", thanks(doc, "CN")["title"])
                     self.assertNotIn(
-                        "妈妈", thanks(dict(country="CN", relation="邻居"), "CN")["detail"]
+                        "妈妈", thanks(dict(country="CN", relation="邻居"), "CN")["title"]
                     )
         self.assertEqual(len(titles), len(LANGUAGES))
