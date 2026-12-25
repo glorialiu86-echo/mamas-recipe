@@ -120,7 +120,12 @@ class Journey(TestCase):
             self.assertFalse(Book.objects.get().public)
         self.publish()
         self.assertEqual(self.anon.get(self.url + "picture/").status_code, 404)
+        shared = self.url + "picture/?shared=1"
+        self.assertEqual(self.client.get(shared).status_code, 404)
+        self.assertNotContains(self.client.get(self.url + "card/"), shared)
         self.share_memory(self.p.book.memories.get())
+        self.assertEqual(self.anon.get(shared).status_code, 200)
+        self.assertContains(self.anon.get(self.url + "card/"), shared)
         self.assertEqual(self.anon.get(self.url + "picture/").status_code, 200)
         self.assertNotIn(b"private-location", self.anon.get(self.url + "picture/").content)
         self.assertEqual(self.anon.get(self.url + "original/").status_code, 404)

@@ -1,7 +1,7 @@
 {% extends 'base.html' %}{% load words static %}
-{% block main %}<div class="paper narrow account"><img src="{% static 'bowl.svg' %}" alt="">
+{% block main %}<div class="paper narrow account"><span class="crew peek" aria-hidden="true"></span>
 <h1>{{ heading|default:"" }}{% if not heading %}{% say "欢迎回家" "Welcome home" %}{% endif %}</h1>
 <p>{% if heading %}{% say "你来替家人保管这本菜谱。会做菜的那个人，不用专门注册。" "You’ll look after these recipes. The cooks in your family don’t need an account." %}{% else %}{% say "打开相册，接着写上次没记完的那道菜。" "Open your album and pick up where you left off." %}{% endif %}</p>
 <form method="post">{% csrf_token %}{{ form.as_p }}
 <button>{% if heading %}{% say "创建相册" "Create album" %}{% else %}{% say "登录" "Sign in" %}{% endif %}</button></form>
-{% if not heading %}<a href="/signup/">{% say "第一次来？建一本家庭相册" "First visit? Create a family album" %}</a>{% endif %}</div>{% endblock %}
+{% if not heading %}<a href="/signup/{% if next %}?next={{ next|urlencode:'' }}{% endif %}">{% say "第一次来？建一本家庭相册" "First visit? Create a family album" %}</a>{% endif %}</div>{% endblock %}

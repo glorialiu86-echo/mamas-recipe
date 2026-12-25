@@ -1,5 +1,5 @@
 {% load words static %}{% qr_link path as qr %}
-<div class="postcard" data-kind="{{ kind }}" data-path="{{ path }}" data-qr="{{ qr }}" data-image="{% static 'kitchen.svg' %}" data-seal="{% static 'lantern.svg' %}">
+<div class="postcard" data-kind="{{ kind }}" data-path="{{ path }}" data-qr="{{ qr }}" data-image="{% if kind == 'recipe' and show_photo %}{{ p.get_absolute_url }}picture/?shared=1{% else %}{% static 'youjiang.png' %}{% endif %}" data-photo="{{ show_photo|yesno:'yes,no' }}">
   <div hidden>
     <span class="card-heading">{% if kind == 'spring' %}{% say "春节回家，采访一下妈妈" "Interview Mum this Lunar New Year" %}{% elif kind == 'family' %}{{ album.name }}{% else %}{{ d.cook }} · {{ d.title }}{% endif %}</span>
     <span class="card-quote">{% if kind == 'spring' %}{% say "妈，我没玩手机，我在采访您！" "Mum, you’re my cover story!" %}{% elif kind == 'family' %}{% say "快来看看，我家大厨有多厉害！" "Meet the cooks I get to call family." %}{% else %}{{ d.pride }}{% endif %}</span>
@@ -8,7 +8,7 @@
     <span class="card-invite">{% if kind == 'spring' %}{% say "今年咱俩各回各家，看看谁先把妈妈逗笑！" "Let’s each interview our family. Who gets the first laugh?" %}{% else %}{% say "免费读家乡的故事，试做后，给大厨捎句话吧。" "Enjoy the story for free. Try it and write back to the cook." %}{% endif %}</span>
   </div>
   <div class="card-actions">
-    <button type="button" class="make-card">{% if kind == 'spring' %}{% say "制作春节邀请卡" "Make an invitation" %}{% elif kind == 'family' %}{% say "制作家庭荣誉卡" "Make a family card" %}{% else %}{% say "制作拿手菜分享卡" "Make a recipe card" %}{% endif %}</button>
+    <button type="button" class="make-card">{% if kind == 'spring' %}{% say "制作春节邀请卡" "Make an invitation" %}{% elif kind == 'family' %}{% say "家庭荣誉卡" "Make a family card" %}{% else %}{% say "生成分享卡" "Make a recipe card" %}{% endif %}</button>
     <button type="button" class="plain share">{% say "分享链接 ↗" "Share link ↗" %}</button>
   </div>
   <div class="card-output" hidden>

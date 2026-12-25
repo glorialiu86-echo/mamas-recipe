@@ -26,6 +26,8 @@ def pieces(root):
             if not re.fullmatch("[a-f0-9]{32}", key) or set(sizes) not in (
                 {"base", "thumb"},
                 {"base", "thumb", "warm"},
+                {"base", "thumb", "mask"},
+                {"base", "thumb", "warm", "mask"},
             ):
                 raise ValueError("Invalid media reference")
             for part, size in sizes.items():

@@ -65,9 +65,10 @@
   const needsLogin=response=>response.type==="opaqueredirect" || response.status===403;
   async function send(form,file,warm,receipts,index) {
     let receipt=receipts[index];
-    if (!receipt || receipt.warm!==warm) {
+    const cut = form.id==="save" && form.elements.cover?.value==="comic" && form.elements.image.coverMask;
+    if (!receipt || receipt.warm!==warm || receipt.cut!==cut) {
       const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
-      receipt={id,warm};
+      receipt={id,warm,cut};
       receipts[index]=receipt;
     }
     if (receipt.key) return receipt.key;
@@ -80,6 +81,7 @@
       if (image.naturalWidth*image.naturalHeight>24000000) throw Error(retry);
       parts.base=await render(image,1440,600000);
       parts.thumb=await render(image,480,100000);
+      if (cut) parts.mask=await cleanJPEG(cut);
       if (warm) parts.warm=await render(image,1440,600000,true);
     } finally {
       URL.revokeObjectURL(src);
@@ -228,6 +230,8 @@
         return;
       }
       busy=true;
+      // Do not wait for segmentation. Freeze the displayed choice while saving.
+      if (preview) form.dispatchEvent(new Event("cover-freeze"));
       const warm=!!form.elements.warm?.checked;
       try {
         const keys=[];
@@ -251,6 +255,7 @@
       } finally {
         form.querySelectorAll('input[name=photo_key]').forEach(el=>el.remove());
         input.disabled=prepared=busy=false;
+        if (preview) form.dispatchEvent(new Event("cover-release"));
       }
     });
   }

@@ -123,6 +123,10 @@ os.execv(sys.executable,[sys.executable,"-m","gunicorn",*sys.argv[1:]])""",
             response = conn.getresponse()
             body = response.read()
             assert response.status == expected, (path, response.status)
+            if path.endswith((".onnx", ".wasm")):
+                assert "max-age=604800" in response.getheader("Cache-Control", "")
+            if path.endswith(".wasm"):
+                assert response.getheader("Content-Type").startswith("application/wasm")
             if https:
                 assert body
                 assert response.getheader("Strict-Transport-Security")
@@ -152,7 +156,20 @@ os.execv(sys.executable,[sys.executable,"-m","gunicorn",*sys.argv[1:]])""",
                 "/about/",
                 "/schema.json",
                 "/static/album.css",
+                "/static/masthead.svg",
+                "/static/crew.png",
+                "/static/kickers.svg",
+                "/static/spark.svg",
+                "/static/love.svg",
+                "/static/theme.css",
+                "/static/youjiang.png",
                 "/static/album.js",
+                "/static/cover.js",
+                "/static/seg/worker.js",
+                "/static/seg/ort.wasm.min.js",
+                "/static/seg/ort-wasm-simd-threaded.mjs",
+                "/static/seg/ort-wasm-simd-threaded.wasm",
+                "/static/seg/person.onnx",
                 "/static/photos.js",
                 "/static/kitchen.svg",
                 "/static/SKILL.md",

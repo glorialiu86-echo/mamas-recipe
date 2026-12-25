@@ -148,9 +148,10 @@ async function translateRecipe() {
   if (info.prepared === "yes") activate(info.family);
   if (sourceLanguage === targetLanguage) return;
   // A fixed list of public fields excludes memories, photos, bylines and letters.
-  const nodes = Array.from(document.querySelectorAll(
-    "#story h1,#story .pride,#recipe .ingredient>span,#recipe li,#recipe p:not([translate=no])"
-  ));
+  const nodes = [
+    ...document.querySelectorAll("#story .dish-title"),
+    ...document.querySelectorAll("#story .pride,#recipe .ingredient>span,#recipe li,#recipe p:not([translate=no])")
+  ];
   const rows = nodes.map(el => (el.querySelector(".source") || el).textContent);
   const ref = Array.from(crypto.getRandomValues(new Uint32Array(2))).join("-");
   byId("reader-prompt").value =
@@ -385,3 +386,52 @@ if (photos) photos.onchange = () => {
   }
 };
 if (photos?.files.length) photos.onchange();
+
+// Reading progress lives only in this view. Turning a page never reports a result.
+if (document.querySelector("#recipe[data-kitchen]")) {
+  for (const item of document.querySelectorAll("#recipe .ingredient")) {
+    const checkbox=document.createElement("input");
+    checkbox.type="checkbox";
+    checkbox.autocomplete="off";
+    checkbox.setAttribute("aria-labelledby",item.querySelector("span").id);
+    item.prepend(checkbox);
+    item.addEventListener("click",event=>{
+      if (event.target!==checkbox && !window.getSelection()?.toString()) checkbox.click();
+    });
+  }
+  const steps=Array.from(document.querySelectorAll("#steps li"));
+  if (steps.length>1) {
+    const toggle=byId("one-step"), next=byId("forward-step"), back=byId("back-step");
+    const counter=byId("step-count"), after=byId("after-steps");
+    const startLabel=toggle.textContent;
+    let index=0;
+    function draw(single) {
+      toggle.setAttribute("aria-pressed",String(single));
+      toggle.textContent=single ? toggle.dataset.all : startLabel;
+      byId("steps").classList.toggle("single-step",single);
+      byId("move-step").hidden=counter.hidden=!single;
+      steps.forEach((step,i)=>{step.hidden=single && i!==index;});
+      counter.textContent=(index+1)+" / "+steps.length;
+      back.disabled=index===0;
+      next.hidden=index===steps.length-1;
+      if (after) after.hidden=!next.hidden;
+      if (single) {
+        const step=steps[index];
+        step.setAttribute("tabindex","-1");
+        step.setAttribute("aria-describedby","step-count");
+        step.focus({preventScroll:true});
+      } else {
+        for(const step of steps) step.removeAttribute("aria-describedby");
+      }
+      byId("directions").scrollIntoView({block:"start"});
+    }
+    toggle.hidden=false;
+    toggle.onclick=()=>draw(toggle.getAttribute("aria-pressed")!=="true");
+    back.onclick=()=>{if(index>0){index--;draw(true);}};
+    next.onclick=()=>{if(index<steps.length-1){index++;draw(true);}};
+    if (after) after.onclick=()=>{
+      const details=document.querySelector("#write>details");
+      if (details) details.open=true;
+    };
+  }
+}

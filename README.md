@@ -4,7 +4,7 @@
 
 **春节回家，采访一下妈妈。**「妈，我没玩手机，我在采访您！」举起手机当话筒，让家里大厨挑一道最想向世界炫耀的菜。不会做饭也能当个好记者。
 
-[春节首发文案与短片脚本](docs/spring-festival.md) · 本地启动后打开 /spring/ 换一句问题、制作邀请卡。家庭相册和已公开的菜谱也可以在浏览器里生成 PNG 分享卡，默认使用厨房插画。HTTPS 公网页面会在本地生成二维码。
+[春节首发文案与短片脚本](docs/spring-festival.md) · 本地启动后打开 /spring/ 换一句问题、制作邀请卡。家庭相册和已公开的菜谱也可以在浏览器里生成 PNG 分享卡，菜谱卡优先使用单独授权公开的照片。HTTPS 公网页面会在本地生成二维码。
 
 An independent, noncommercial, self-hostable family cookbook. [图片与成本](docs/storage.md) · [部署地区与隐私](docs/regions.md) · [迁移与恢复](docs/operations.md). Each household keeps an album. Each dish credits the person who makes it. The recorder writes one line about what makes them proud. Ask before recording and again before sharing. Keep the cook’s words, even when measurements are unknown.
 
@@ -23,6 +23,8 @@ A returning recorder can review the previous facts before copying them with the 
 The home page shuffles a sample of up to 198 confirmed public recipes without replacement per draw. Stars and past popularity have no influence. Useful notes, open questions, public photos and stories are alternative ways to add context. Repetition gives no extra credit. The first few spots include chances for new and less frequently shown dishes. The counter belongs to the dish across revisions, never to a visitor. Family albums keep their own ordering.
 
 ## Family memories
+
+选图时浏览器可以生成[漫画封面](docs/design.md)。保留餐桌和菜肴，蒙版仅处理上沿。选原照或处理失败时照常保存。
 
 每份菜谱都能单独存放回忆和多张照片。可以只讲一件小事，或继续用自己的 AI 整理口述。每条默认私藏，预览后逐条公开。单独分享的链接不随配方撤回。骄傲宣言由记录者亲自写，私稿可留空，公开前必填。详见[家庭记忆协议](docs/protocol.md#optional-memories)。
 

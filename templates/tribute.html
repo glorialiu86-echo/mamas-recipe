@@ -3,6 +3,7 @@
 <title translate="no">{{ headline }}</title>
 <meta name="robots" content="noindex,noarchive">
 {% if not token %}{% include 'social.html' with path=request.path headline=headline summary=d.title %}{% endif %}
+<link rel="stylesheet" href="{% static 'theme.css' %}">
 <link rel="stylesheet" href="{% static 'tribute.css' %}">
 {% if not token %}<script defer src="{% static 'tribute.js' %}"></script>{% endif %}</head>
 <body>

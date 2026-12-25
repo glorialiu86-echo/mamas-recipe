@@ -4,10 +4,11 @@
 <details><summary>{% say "只复制这段话，不含家庭资料" "Only this instruction is copied, without family data" %}</summary>
 <textarea id="repair-text" readonly rows="6" aria-label="Correction">{{ repair }}</textarea></details>
 <a href="#raw">{% say "直接粘贴修正后的回复" "Paste the corrected reply" %} ↓</a></section>{% endif %}
-<small>FROM OUR FAMILY TO YOURS</small>
-<h1>{% if prev %}{% say "又问到了一点？" "Learned a little more?" %}{% else %}{% say "春节回家，采访一下妈妈。" "Interview Mum this Lunar New Year." %}{% endif %}</h1>
-{% if not prev %}<p>{% say "「妈，我今天申请不洗碗，改当您的随身记者，行吗？」她要是说不行，碗还是得洗。采访可以接着玩。" "“Mum, can I be your personal reporter instead of doing the dishes?” She might still hand you the sponge. You can do the interview anyway." %}</p>
-<details class="guide"><summary>{% say "手机当话筒，先试一句" "Try a question with your phone as the mic" %}</summary>
+<div class="interview-intro"><div>
+<h1>{% if prev %}{% say "又问到了一点？" "Learned a little more?" %}{% else %}{% say "春节，采访妈妈！" "Interview Mum this Lunar New Year!" %}{% endif %}</h1>
+{% if not prev %}<p>{% say "「妈，今天不洗碗，改当您的随身记者，行吗？」" "“Mum, can I be your reporter instead of doing the dishes?”" %}</p>{% endif %}
+</div><span class="youjiang" aria-hidden="true"></span></div>
+{% if not prev %}<details class="guide"><summary>{% say "第一句问什么？" "What should I ask first?" %}</summary>
 {% include 'questions.html' %}{% include 'guide.html' %}</details>{% endif %}
 {% if prev %}<p><a href="{{ prev.get_absolute_url }}">← {{ prev.doc.title }} · v{{ prev.number }}</a>　<a href="{{ prev.get_absolute_url }}export/">{% say "下载上一版" "Download previous version" %}</a></p>
 {% if previous_facts %}
@@ -25,24 +26,21 @@
 {% endif %}{% endif %}
 {% if previous_facts %}<details><summary>{% say "只取采访指令，不带旧记录" "Get prompts without previous notes" %}</summary>{% endif %}
 <section class="paper prompt-card">
-<small>01　{% say "先去聊一聊" "Start a conversation" %}</small>
-<h2>{% say "把这段话交给你常用的 AI" "Paste this into a new chat" %}</h2>
-<p>{% say "新开一个普通对话。它会一次问一句，告诉你该拍哪里、怎么问家人。照片、视频或录音只在家人同意后交给你信任的 AI。" "Any ordinary chat will do. It will ask one question at a time and tell you what to photograph or ask. Share photos, videos or recordings with a trusted AI only with permission." %}</p>
-<button type="button" id="interview-copy" data-copy-prompt="interview-text">{% if prev %}{% say "不带旧记录 · " "Without previous notes · " %}{% endif %}{% say "复制完整采访指令" "Copy interview instructions" %}</button>
-<details id="instructions"><summary>{% say "读一读这段话" "Read the instructions" %}</summary>
+<h2>01　{% say "交给 AI" "Start a chat" %}</h2>
+<p>{% say "把指令贴进常用 AI 的新对话，跟着问就好。发照片或录音前先问过家人。" "Paste the instructions into a new AI chat. Follow along. Ask permission before sharing photos or recordings." %}</p>
+<button type="button" id="interview-copy" data-copy-prompt="interview-text">{% include "icon.html" with name="copy" only %}{% if prev %}{% say "不带旧记录 · " "Without previous notes · " %}{% endif %}{% say "复制指令" "Copy interview instructions" %}</button>
+<details id="instructions"><summary>{% say "查看" "Read the instructions" %}</summary>
 <textarea id="interview-text" readonly rows="10" aria-label="Interview">{{ prompt }}</textarea></details>
-<p>{% say "还没问完也没关系。对它说「先出草稿」，把最后一条回复整段复制回来。" "It's okay to stop early. Say “Give me the draft” and copy the entire last reply back here." %}</p>
 </section>
 {% if previous_facts %}</details><p>{% say "说「先出草稿」，再把整段回复贴到下面。" "Ask for the full draft and paste the entire reply below." %}</p>{% endif %}
 <section class="paper">
-<small>02　{% say "带回家人说的话" "Bring their words home" %}</small>
-<h2>{% say "看看这一页长什么样" "Preview your page" %}</h2>
-{% if not user.is_authenticated %}<p>{% say "不用先注册。把回复交给本站排成预览，核对以后再决定要不要存进相册。" "No sign-in needed to preview. Send the reply here to see the page before deciding whether to keep it." %}</p>{% endif %}
+<h2>02　{% say "带回草稿" "Bring back the draft" %}</h2>
+{% if not previous_facts %}<p>{% say "没问完也行。说「先出草稿」，复制整段回复。" "Not finished? Say “Give me the draft” and copy the entire reply." %}</p>{% endif %}
 <form method="post" enctype="multipart/form-data" action="{% if not user.is_authenticated %}/start/{% elif b %}{{ request.path }}{% else %}/record/{% endif %}">{% csrf_token %}
-<label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea id="raw" autocorrect="off" spellcheck="false" autocapitalize="none" name="raw" rows="4" maxlength="500000" placeholder="{% say '不用删开头和结尾，也不用自己改格式。' 'No need to edit the formatting.' %}">{{ request.POST.raw }}</textarea></label>
-<p><label>{% say "或者选择它给你的文档（500 KB 以内）" "Or choose its document (up to 500 KB)" %}<input type="file" name="document" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label></p>
-<button name="import">{% say "翻开预览 →" "Preview →" %}</button></form>
-{% if not user.is_authenticated %}<p><a class="btn" href="/signup/">{% say "创建家庭相册" "Create a family album" %}</a>　<a href="/login/?next=/record/">{% say "登录" "Sign in" %}</a></p>
+<label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea id="raw" autocorrect="off" spellcheck="false" autocapitalize="none" name="raw" rows="3" maxlength="500000" placeholder="{% say '不用删开头和结尾，也不用自己改格式。' 'No need to edit the formatting.' %}">{{ request.POST.raw }}</textarea></label>
+<p><label>{% say "或上传文档 · ≤ 500 KB" "Or choose its document (up to 500 KB)" %}<input type="file" name="document" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label></p>
+<button name="import">{% say "预览 →" "Preview →" %}</button></form>
+{% if not user.is_authenticated %}<p><a href="/signup/">{% say "创建家庭相册" "Create a family album" %}</a>　<a href="/login/?next=/record/">{% say "登录" "Sign in" %}</a></p>
 {% endif %}
 </section>
 {% if user.is_authenticated %}
@@ -55,6 +53,4 @@
 <a href="?manual=1">{% say "需要自己动笔？手动编辑" "Prefer to edit by hand?" %}</a>
 {% endif %}
 <details><summary>{% say "开放工具与格式" "Open tools and formats" %}</summary><a href="{% static 'SKILL.md' %}" download>SKILL.md</a>　<a href="/schema.json">mama/1</a></details>
-<section class="after-dinner"><h3>{% say "今晚的彩蛋，念给大厨听。" "Tonight’s surprise for the cook." %}</h3>
-<p>{% say "把你最骄傲的那句话当面念出来。家人愿意公开，世界各地的人就能免费读到家乡的故事、照着做、点 Star，寄回他们的成品照。下次回家，带上这些回信。" "Read your line of pride aloud. With permission, families around the world can enjoy the story for free, cook along, leave Stars and send photos. Bring their letters home next time." %}</p></section>
-</article>{% endblock %}
+<p>{% say "最后，把你写的那句夸奖念给她听。" "Finally, read your own words of pride to the cook." %}</p></article>{% endblock %}

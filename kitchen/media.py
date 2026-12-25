@@ -25,7 +25,12 @@ from PIL import Image
 from .models import Portrait
 from .templatetags.words import say as t
 
-LIMITS = {"base": (1440, 600000), "thumb": (480, 100000), "warm": (1440, 600000)}
+LIMITS = {
+    "base": (1440, 600000),
+    "thumb": (480, 100000),
+    "warm": (1440, 600000),
+    "mask": (192, 24000),
+}
 WINDOW = timedelta(minutes=15)
 
 
@@ -115,7 +120,7 @@ def put_local(key, parts):
 
 
 def reserve(family, sizes, upload_id=None):
-    if not isinstance(sizes, dict) or set(sizes) not in ({"base", "thumb"}, set(LIMITS)):
+    if not isinstance(sizes, dict) or not {"base", "thumb"} <= set(sizes) <= set(LIMITS):
         raise ValueError
     if not all(type(v) is int and 0 < v <= LIMITS[k][1] for k, v in sizes.items()):
         raise ValueError
@@ -189,6 +194,7 @@ def validate_jpeg(data, part):
             if (
                 not data.endswith(b"\xff\xd9")
                 or max(im.size) > LIMITS[part][0]
+                or (part == "mask" and im.size != (192, 192))
                 or "exif" in im.info
                 or "comment" in im.info
                 or "photoshop" in im.info
@@ -299,7 +305,11 @@ def serve(request, photo, *, warm=False, download=False, public=False):
     if photo is None or photo.state != "claimed":
         raise Http404
     part = "warm" if warm and "warm" in photo.sizes else "base"
-    if not download and request.GET.get("thumb") == "1":
+    if not download and request.GET.get("mask") == "1":
+        if "mask" not in photo.sizes:
+            raise Http404
+        part = "mask"
+    elif not download and request.GET.get("thumb") == "1":
         part = "thumb"
     name = path(photo.key, part)
     if settings.PHOTO_BUCKET:
