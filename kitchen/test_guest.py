@@ -121,3 +121,46 @@ class GuestPreview(TestCase):
             self.assertEqual(self.client.post("/start/keep/", {"enter": "login"}).status_code, 302)
         self.assertEqual(self.client.post("/login/").status_code, 429)
         self.assertEqual(self.client.post("/start/keep/", {"enter": "login"}).status_code, 429)
+
+
+class InterviewLanguages(TestCase):
+    def test_interface_language_is_not_recipe_evidence(self):
+        from .locales import LANGUAGES, READING
+
+        cache.clear()
+        for code, name in LANGUAGES[2:]:
+            with self.subTest(code=code):
+                client = Client(HTTP_ACCEPT_LANGUAGE=code)
+                start = client.get("/start/")
+                prompt = start.context["prompt"]
+                self.assertIn(name.casefold(), prompt.splitlines()[0].casefold())
+                self.assertIn(READING["Organize recipe"][code], prompt)
+                self.assertNotIn("“Organize recipe”", prompt)
+                self.assertNotIn("$schema", prompt)
+                self.assertIn("Never suggest, complete, polish or write my line of pride", prompt)
+                self.assertIn("Start now by asking only", prompt)
+                export = start.context["export_prompt"]
+                self.assertIn("$schema", export)
+                self.assertIn("Preserve original language", export)
+                self.assertIn("not evidence", export.splitlines()[0])
+                error = client.post("/start/", {"raw": "PRIVATE_TRIAL_BAD_FORMAT"})
+                self.assertIn(export, error.context["repair"])
+                self.assertNotIn("PRIVATE_TRIAL_BAD_FORMAT", error.context["repair"])
+                raw = json.dumps({"recipe": {"title": "测试菜", "language": "zh"}})
+                preview = client.post("/start/", {"raw": raw})
+                self.assertEqual(preview.context["doc"]["language"], "zh")
+                self.assertNotContains(preview, "Private preview · not saved yet")
+                self.assertNotContains(preview, "Family location is public")
+        self.assertFalse(Page.objects.exists())
+
+    def test_gemini_japanese_chat_chinese_record(self):
+        raw = (Path(__file__).parent / "fixtures/gemini-ja-zh.txt").read_text()
+        preview = self.client.post("/start/", {"raw": raw}, HTTP_ACCEPT_LANGUAGE="ja")
+        doc = preview.context["doc"]
+        self.assertEqual((doc["title"], doc["cook"], doc["language"]), ("拌黄瓜", "外婆", "zh"))
+        self.assertEqual(doc["ingredients"], json.loads(raw)["recipe"]["ingredients"])
+        for key in ("region", "country", "steps", "pride"):
+            self.assertFalse(doc[key])
+        self.assertContains(preview, "两根手指捏一撮")
+        self.assertContains(preview, "自分だけのプレビュー")
+        self.assertFalse(Page.objects.exists())
