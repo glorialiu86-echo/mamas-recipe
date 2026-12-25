@@ -14,7 +14,7 @@
 {% if not blocked %}<a href="#write" id="after-steps" hidden>{% say "给家人捎句话" "Write to the family" %} →</a>{% endif %}</div>{% endif %}
 {% endif %}
 {% if d.cues %}<h3>{% say "怎么判断" "What to look for" %}</h3><p>{% line p d.cues %}</p>{% endif %}
-{% if d.conditions %}<h3>{% say "火候与条件" "Cooking conditions" %}</h3><p>{% line p d.conditions %}</p>{% endif %}
+{% if d.conditions %}<h3>{% say "工具与条件" "Tools and conditions" %}</h3><p>{% line p d.conditions %}</p>{% endif %}
 {% if d.yield_text %}<h3>{% say "产量" "Yield" %}</h3><p translate="no">{{ d.yield_text }}</p>{% endif %}
 {% if d.substitutes %}<h3>{% say "替代材料" "Substitutions" %}</h3><p>{% line p d.substitutes %}</p>{% endif %}
 {% if d.storage %}<h3>{% say "保存" "Storage" %}</h3><p>{% line p d.storage %}</p>{% endif %}

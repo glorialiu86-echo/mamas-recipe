@@ -108,6 +108,8 @@ class Discovery(TestCase):
 
     def test_sampling_and_limits(self):
         basic = discovery.weight(BASE, False)
+        for field in ("ingredients", "steps", "cues", "conditions"):
+            self.assertEqual(discovery.weight({field: BASE[field]}, False), basic)
         self.assertEqual(
             basic,
             discovery.weight(

@@ -13,7 +13,7 @@
 <div class="filters">
 <label>{% say "菜名" "Dish" %}<input name="title" maxlength="100" value="{{ filters.title }}" dir="auto"></label>
 <label>{% say "食材" "Ingredients" %}<input name="ingredient" maxlength="100" value="{{ filters.ingredient }}" dir="auto"></label>
-<label>{% say "节日" "Festival" %}<input name="festival" maxlength="100" value="{{ filters.festival }}" dir="auto"></label>
+<label>{% say "节日或主题" "Festival or topic" %}<input name="festival" maxlength="100" value="{{ filters.festival }}" dir="auto"></label>
 <label>{% say "与大厨的关系" "Relationship" %}<input name="relation" maxlength="100" value="{{ filters.relation }}" dir="auto"></label>
 <label>{% say "家庭来自" "Families from" %}<input list="origins" name="country" maxlength="100" value="{{ filters.country }}" dir="auto"></label>
 <datalist id="origins">{% for code,name in countries %}<option value="{{ name }}" data-code="{{ code }}"></option>{% endfor %}</datalist>

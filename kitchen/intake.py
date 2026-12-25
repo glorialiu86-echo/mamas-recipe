@@ -206,12 +206,10 @@ def missing(d):
         ("cook", "家人署名", "cook’s name"),
         ("language", "原话语言", "language"),
         ("country", "家庭传承地", "family provenance"),
-        ("ingredients", "食材", "ingredients"),
-        ("steps", "动作顺序", "steps"),
-        ("cues", "怎么判断", "sensory cues"),
-        ("conditions", "烹饪条件", "conditions"),
     ]
     gaps = [t(zh, en) for k, zh, en in checks if not d.get(k)]
+    if not any(d.get(key) for key in ("ingredients", "steps", "cues", "conditions")):
+        gaps.append(t("食材或实际做法", "an ingredient or a cooking detail"))
     if not (d.get("region") or d.get("no_region")):
         gaps.append(t("省或州", "first-level region"))
     return gaps
@@ -248,7 +246,7 @@ def interview_fields():
         "cook": t("家人署名", "Cook’s credit"),
         "highlights": t("菜谱亮点", "Recipe highlights"),
         "relation": t("与大厨的关系", "Relationship"),
-        "festivals": t("节日", "Festivals"),
+        "festivals": t("节日或主题", "Festivals or topics"),
         "language": t("原话语言", "Original language"),
         "country": t("家庭传承地", "Family provenance"),
         "region": t("省或州", "Region"),
@@ -257,7 +255,7 @@ def interview_fields():
         "ingredients": t("食材和用量", "Ingredients and amounts"),
         "steps": t("做法", "Steps"),
         "cues": t("怎么判断", "What to look for"),
-        "conditions": t("锅具与火候", "Cooking conditions"),
+        "conditions": t("工具与条件", "Tools and conditions"),
         "yield_text": t("做出来有多少", "Yield"),
         "substitutes": t("替代材料", "Substitutions"),
         "storage": t("怎么保存", "Storage"),

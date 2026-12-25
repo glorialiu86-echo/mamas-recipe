@@ -15,12 +15,11 @@ FRONT = 4
 
 def weight(doc, has_public_memory):
     # Approval is a prerequisite, not a proxy for professional credentials.
-    # A family's own words ("unknown", "a handful") count as an answer.
-    complete = all(doc.get(k) for k in ("ingredients", "steps", "cues", "conditions"))
+    # The number of applicable cooking fields says nothing about quality.
     context = has_public_memory or any(
         doc.get(k) for k in ("unknown", "yield_text", "storage", "substitutes")
     )
-    return 10 + 2 * int(complete) + int(context)
+    return 12 + int(context)
 
 
 def shuffle(rows, rng):
