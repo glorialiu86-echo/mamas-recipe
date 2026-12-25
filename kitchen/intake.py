@@ -67,7 +67,7 @@ def instructions(r):
             "Do not search, open it or include it in the recipe. For now ask only about consent.",
         )
         prompt += f"\n{reminder}\n{link}"
-    return dict(prompt=prompt, export_prompt=export)
+    return dict(prompt=prompt, export_prompt=export, max_bytes=MAX_BYTES)
 
 
 def feedback(r, context, error):
