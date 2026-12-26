@@ -1,6 +1,7 @@
 """Manual smoke test of the restricted site. Never logs the invite or creates accounts."""
 
 import base64
+import json
 from getpass import getpass
 from io import BytesIO
 from pathlib import Path
@@ -107,6 +108,28 @@ def check_chat_return(page, code, fixtures):
         receiver.tap("[name=import]")
         expect(receiver.locator("h1")).to_have_text("厨房记忆")
         expect(receiver.locator("#guest-access")).to_be_visible()
+        receiver.wait_for_load_state()
+        receiver.context.set_offline(True)
+        receiver.tap("#device-copy summary")
+        with receiver.expect_download() as downloaded:
+            receiver.tap("#draft-download")
+        file = downloaded.value
+        assert file.suggested_filename == "mama-draft.txt"
+        text = file.path().read_text()
+        assert code not in text
+        doc = json.loads(text)
+        assert set(doc) == {"format", "recipe"} and doc["format"] == "mama/1"
+        assert doc["recipe"]["title"] == "厨房记忆" and "pride" not in doc["recipe"]
+        # The first browser still has its own session. Only send the synthetic document.
+        assert page.url.startswith(URL + "/start/")
+        page.set_input_files(
+            "input[name=document]",
+            dict(name=file.suggested_filename, mimeType="text/plain", buffer=text.encode()),
+        )
+        page.tap("[name=import]")
+        expect(page.locator("h1")).to_have_text("厨房记忆")
+        expect(page.locator("#guest-access")).to_be_visible()
+        assert json.loads(page.input_value("#draft-text")) == doc
         assert receiver.evaluate("document.documentElement.scrollWidth <= innerWidth")
     finally:
         receiver.context.close()
