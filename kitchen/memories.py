@@ -14,7 +14,7 @@ from jsonschema import ValidationError as InvalidDocument
 
 from . import community, intake, media, protocol, safety, translations
 from .forms import photo
-from .models import TERMS_VERSION, Book, Confirmation, Memory, Portrait
+from .models import TERMS_VERSION, Book, Confirmation, Memory
 from .templatetags.words import say as t
 
 
@@ -243,12 +243,8 @@ def remove_private(request, item, *, confirm):
     if versions is not None:
         versions.update(portrait=None)
     item.delete()
-    # Keep object keys for the existing offline cleaner. Retired bytes must not
-    # be served or included in new portable exports while awaiting cleanup.
     if photo:
-        Portrait.objects.filter(pk=photo.pk, page=None, note=None, memory=None).update(
-            state="retired"
-        )
+        media.retire_unused(photo)
     return redirect("memories", pk=item.book_id)
 
 

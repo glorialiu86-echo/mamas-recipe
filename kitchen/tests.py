@@ -188,6 +188,7 @@ class Journey(TestCase):
         self.assertEqual(Report.objects.count(), 1)
         self.guest.post(self.url + "action/", dict(action="remove", id=n.id))
         self.assertFalse(Note.objects.exists())
+        self.assertEqual(n.picture.state, "retired")
         for path in [self.url, self.home.get_absolute_url()]:
             response = self.anon.get(path)
             self.assertEqual(response.context["success"], 0)

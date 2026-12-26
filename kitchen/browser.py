@@ -2907,6 +2907,54 @@ class ParallelAlbum(StaticLiveServerTestCase):
 
 
 class AcrossTables(StaticLiveServerTestCase):
+    def test_remove_sent_letter_without_source(self):
+        from django.contrib.auth.models import User
+
+        from .locales import READING
+        from .models import Family
+
+        sender = Family.objects.create(manager=User.objects.create_user("sender"), name="TEST")
+        home = Family.objects.create(manager=User.objects.create_user("cook"), name="OTHER FAMILY")
+        book = Book.objects.create(public=False, family=home)
+        recipe = book.pages.create(number=1, approved=False, doc={"title": "PRIVATE RECIPE"})
+        self.client.force_login(sender.manager)
+        for engine, lang, script in [("chromium", "es", True), ("webkit", "de", False)]:
+            with self.subTest(engine=engine):
+                note = recipe.notes.create(family=sender, kind="attempt", result="TEST" + "a" * 200)
+                with sync_playwright() as pw, getattr(pw, engine).launch() as browser:
+                    p = browser.new_page(
+                        locale=lang,
+                        is_mobile=True,
+                        has_touch=True,
+                        java_script_enabled=script,
+                        viewport=dict(width=320, height=640),
+                    )
+                    p.context.add_cookies(
+                        [
+                            dict(
+                                name="sessionid",
+                                value=self.client.cookies["sessionid"].value,
+                                url=self.live_server_url,
+                            )
+                        ]
+                    )
+                    p.set_default_timeout(4000)
+                    p.goto(self.live_server_url + "/mine/")
+                    p.tap("#my-letters > summary")
+                    area = p.locator(".sent-letter")
+                    expect(area).to_contain_text("TEST")
+                    expect(area.locator("a")).to_have_count(0)
+                    self.assertNotIn("PRIVATE RECIPE", p.content())
+                    self.assertNotIn("OTHER FAMILY", p.content())
+                    expect(area.locator("button")).to_be_hidden()
+                    area.locator("summary").tap()
+                    expect(area.locator("button")).to_have_text(READING["Confirm deletion"][lang])
+                    self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    expect(area.locator("button")).to_be_visible()
+                    area.locator("button").tap()
+                    expect(p.locator(".sent-letter")).to_have_count(0)
+                self.assertFalse(Note.objects.filter(pk=note.pk).exists())
+
     def test_follow_original_step_while_cooking(self):
         from django.contrib.auth.models import User
 

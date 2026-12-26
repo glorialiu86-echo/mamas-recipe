@@ -159,6 +159,10 @@ Send public thanks from our family|Agradecer públicamente en familia|Ringrazia 
 Withdraw thanks|Retirar agradecimiento|Ritira il ringraziamento|Retirer les remerciements|お礼を取り下げる|Retirar agradecimento|Dank zurücknehmen|감사 인사 취소
 Read and thank them|Leer y agradecer|Leggi e ringrazia|Lire et remercier|読んでお礼を伝える|Ler e agradecer|Lesen und danken|읽고 감사 전하기
 The family sent their thanks|La familia te dio las gracias|La famiglia ha ringraziato|La famille vous remercie|ご家族からお礼が届きました|A família agradeceu|Die Familie bedankt sich|가족이 감사를 전했어요
+Letter deleted.|Carta eliminada.|Lettera eliminata.|Lettre supprimée.|便りを削除しました。|Carta excluída.|Brief gelöscht.|편지를 삭제했습니다.
+With photo|Con foto|Con foto|Avec photo|写真付き|Com foto|Mit Foto|사진 첨부
+Delete letter|Eliminar carta|Elimina lettera|Supprimer la lettre|便りを削除|Excluir carta|Brief löschen|편지 삭제
+This permanently deletes the letter and any attached photo.|La carta y la foto adjunta se eliminarán de forma permanente.|La lettera e l’eventuale foto allegata saranno eliminate definitivamente.|La lettre et son éventuelle photo seront supprimées définitivement.|便りと添付写真は削除され、元に戻せません。|A carta e a foto anexada serão excluídas permanentemente.|Der Brief und ein angehängtes Foto werden endgültig gelöscht.|편지와 첨부 사진은 삭제되며 복구할 수 없습니다.
 My cooking letters|Mis cartas de cocina|Le mie lettere dalla cucina|Mes lettres de cuisine|作って送ったお便り|Minhas cartas da cozinha|Meine Küchenbriefe|내가 보낸 요리 기록
 Start a family album|Crear un álbum familiar|Crea un album di famiglia|Créer un album de famille|家族のアルバムを作る|Criar um álbum de família|Familienalbum anlegen|가족 앨범 만들기
 Welcome home|Bienvenido a casa|Bentornati a casa|Bienvenue à la maison|おかえりなさい|Boas-vindas|Willkommen zu Hause|어서 오세요
