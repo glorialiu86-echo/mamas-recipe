@@ -1256,9 +1256,7 @@ def action(r, pk, v):
             form.diffs = practice.formset(p.doc, initial=items)
             form.preview = True
             form.preview_fields = [
-                (form.fields[k].label, v)
-                for k, v in values.items()
-                if k not in ("actual_yield", "result") and v
+                form[k] for k in ("source", "substitutions", "changes", "effect", "problems")
             ]
         return detail(r, pk, v, form)
     elif a == "note":

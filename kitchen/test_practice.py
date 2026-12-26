@@ -316,6 +316,20 @@ class CookingNotes(TestCase):
                 self.assertIn('"version": 1', prompt)
                 self.assertIn("mama/recreation/1", prompt)
 
+    def test_form_line_endings_match_import_limits(self):
+        source = "A" * 498 + "\n" + "B" * 501
+        reason = "A" * 199 + "\n" + "B" * 200
+        data = self.rows(dict(action="add", name="TEST", reason=reason.replace("\n", "\r\n")))
+        data["source"] = source.replace("\n", "\r\n")
+        for key in ("source", "diff-0-reason"):
+            response = self.guest.post(self.action, {**data, key: data[key] + "!"})
+            self.assertEqual(response.status_code, 200)
+            self.assertFalse(Note.objects.exists())
+        self.assertEqual(self.guest.post(self.action, data).status_code, 302)
+        note = Note.objects.get()
+        self.assertEqual(note.practice["source"], source)
+        self.assertEqual(note.practice["items"][0]["reason"], reason)
+
     def test_confirm_and_version(self):
         before = self.p.doc
         for item in [

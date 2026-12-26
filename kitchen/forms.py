@@ -404,17 +404,29 @@ def initial(doc):
     }
 
 
+class NoteText(forms.CharField):
+    """Keep pasted line breaks through preview, form submission and export."""
+
+    def __init__(self, limit, *, rows=1, required=False):
+        super().__init__(
+            max_length=limit, required=required, widget=forms.Textarea(attrs={"rows": rows})
+        )
+
+    def to_python(self, value):
+        # Browsers submit CRLF even when the original text had single LF.
+        # Normalize before checking the protocol's character limit.
+        return super().to_python(value).replace("\r\n", "\n").replace("\r", "\n")
+
+
 class Reply(PhotoForm):
     kind = forms.ChoiceField()
-    changes = forms.CharField(
-        required=False, max_length=2000, widget=forms.Textarea(attrs={"rows": 2})
-    )
-    result = forms.CharField(max_length=3000, widget=forms.Textarea(attrs={"rows": 3}))
-    source = forms.CharField(max_length=1000, required=False)
-    substitutions = forms.CharField(max_length=1000, required=False)
-    effect = forms.CharField(max_length=1000, required=False)
-    problems = forms.CharField(max_length=1000, required=False)
-    actual_yield = forms.CharField(max_length=80, required=False)
+    changes = NoteText(2000, rows=2)
+    result = NoteText(3000, rows=3, required=True)
+    source = NoteText(1000, rows=2)
+    substitutions = NoteText(1000, rows=2)
+    effect = NoteText(1000, rows=2)
+    problems = NoteText(1000, rows=2)
+    actual_yield = NoteText(80)
     comparable = forms.BooleanField(required=False)
     country = forms.ChoiceField(choices=places, required=False)
     region = forms.CharField(max_length=80, required=False)

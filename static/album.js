@@ -1024,9 +1024,17 @@ for(const form of document.querySelectorAll('form')){
 // confirm a removal or replacement, even after importing an assistant reply.
 if (byId("diff-editor")) {
   const texts=byId("practice-text");
-  if(texts) texts.oninput=()=>{
-    document.querySelectorAll(".practice-preview").forEach(el=>el.remove());
-  };
+  if(texts) {
+    const refreshPreview=()=>{
+      for(const line of document.querySelectorAll(".practice-preview")){
+        const value=byId(line.dataset.field).value.trim();
+        line.hidden=texts.open || !value;
+        line.querySelector("bdi").textContent=value;
+      }
+    };
+    texts.ontoggle=refreshPreview;
+    refreshPreview();
+  }
   const count=byId("id_diff-TOTAL_FORMS"), add=byId("diff-add"), rows=byId("diff-rows");
   const setup=row=>{
     const action=row.querySelector('[name$="-action"]'), confirm=row.querySelector('[name$="-confirm"]');
@@ -1049,7 +1057,7 @@ if (byId("diff-editor")) {
       })){
         const box=row.querySelector("[data-"+field+"]");
         box.hidden=!show;
-        for(const input of box.querySelectorAll("input,select")) input.disabled=!show;
+        for(const input of box.querySelectorAll("input,select,textarea")) input.disabled=!show;
       }
       confirm.required=!confirm.disabled;
       clear.hidden=!mode;
@@ -1063,7 +1071,7 @@ if (byId("diff-editor")) {
     };
     action.onchange=update;
     clear.onclick=()=>{
-      for(const el of row.querySelectorAll("input,select")) {
+      for(const el of row.querySelectorAll("input,select,textarea")) {
         if(el.type==="checkbox") el.checked=false; else el.value="";
       }
       update();

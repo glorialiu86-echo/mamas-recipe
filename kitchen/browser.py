@@ -4092,10 +4092,11 @@ class MobilePractice(StaticLiveServerTestCase):
                             recipe=book.pk,
                             version=1,
                             result="模拟试做反馈",
-                            source="测试超市",
+                            source="测试超市 1\n2 号货架",
+                            effect="第一份\n第二份",
                             actual_yield="4 personas",
                             items=[
-                                dict(action="swap", ref=1, name="替代原料", reason="原料缺货"),
+                                dict(action="swap", ref=1, name="替代原料", reason="原料缺货\n换了品牌"),
                                 dict(action="amount", ref=2, amount="¼", unit="kilogramo"),
                                 dict(action="remove", ref=3),
                                 dict(action="amount", ref=4, amount="0.01", unit="克"),
@@ -4125,7 +4126,17 @@ class MobilePractice(StaticLiveServerTestCase):
                         expect(p.locator("#id_result")).to_have_value("模拟试做反馈")
                         expect(p.locator("#id_kind")).to_have_value("")
                         expect(p.locator("#id_comparable")).not_to_be_checked()
-                        expect(p.locator("#id_source")).to_have_value("测试超市")
+                        self.assertEqual(p.input_value("#id_source"), payload["source"])
+                        self.assertEqual(p.input_value("#id_diff-0-reason"), payload["items"][0]["reason"])
+                        p.click("#practice-text > summary")
+                        p.fill("#id_effect", "A\nB")
+                        p.fill("#id_problems", "C\nD")
+                        p.click("#practice-text > summary")
+                        expect(p.locator(".practice-preview:visible")).to_have_count(3)
+                        self.assertEqual(
+                            p.locator(".practice-preview:visible bdi").all_text_contents(),
+                            [payload["source"], "A\nB", "C\nD"],
+                        )
                         expect(p.locator("#id_diff-0-confirm")).not_to_be_checked()
                         p.check("#id_diff-0-confirm")
                         p.check("#id_diff-2-confirm")
@@ -4133,8 +4144,16 @@ class MobilePractice(StaticLiveServerTestCase):
                     else:
                         p.fill("#id_result", "直接填写")
                         p.click(".practice > summary")
+                        p.fill("#id_source", "本地 1\n2 号货架")
                         p.click("#diff-editor > summary")
+                        p.select_option("#id_diff-0-action", "add")
+                        p.fill("#id_diff-0-name", "A\nB")
+                        p.fill("#id_diff-0-reason", "C\nD")
+                        p.click(".adjustment [data-clear]")
+                        expect(p.locator("#id_diff-0-name")).to_have_value("")
+                        expect(p.locator("#id_diff-0-reason")).to_have_value("")
                         p.select_option("#id_diff-0-action", "remove")
+                        expect(p.locator("#id_diff-0-name")).to_be_disabled()
                         p.select_option("#id_diff-0-ref", "1")
                         p.check("#id_diff-0-confirm")
                         p.select_option("#id_diff-0-ref", "2")
@@ -4174,6 +4193,8 @@ class MobilePractice(StaticLiveServerTestCase):
                     letter.locator(".permalink").click()
                     expect(p.locator("article img").first).to_be_visible()
                     expect(p.locator(".practice-diff")).to_contain_text("新增原料")
+                    lines = p.locator("article [data-letter-line]").all_text_contents()
+                    self.assertIn(payload["source"] if width == 320 else "本地 1\n2 号货架", lines)
                     if width == 320:
                         expect(p.locator(".practice-diff")).to_contain_text("替代原料")
                         expect(p.locator(".practice-diff")).to_contain_text("25%")
@@ -4184,6 +4205,9 @@ class MobilePractice(StaticLiveServerTestCase):
                         self.assertEqual(exported["recipe"]["ingredients"], page.doc["ingredients"])
                         record = exported["responses"][0]["practice"]
                         self.assertEqual(record["actual_yield"], "4 personas")
+                        self.assertEqual(record["source"], payload["source"])
+                        self.assertEqual(record["items"][0]["reason"], payload["items"][0]["reason"])
+                        self.assertEqual((record["effect"], record["problems"]), ("A\nB", "C\nD"))
                         self.assertEqual(record["items"][1]["unit"], "kilogramo")
                         expect(p.locator(".practice-diff")).to_contain_text(">99.9%")
                         expect(p.locator(".practice-diff")).not_to_contain_text("100%")
