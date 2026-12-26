@@ -72,6 +72,7 @@ class PublicCooking(TestCase):
         for text in [
             "每次只教一步",
             "#step-N",
+            "独立的纯文本代码块里只放一行完整地址",
             "AI 调整建议",
             "生熟分开",
             "未测量",

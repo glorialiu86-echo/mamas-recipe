@@ -285,10 +285,12 @@ Start only with preparation questions.""",
         if lesson.get("steps"):
             intro += t(
                 "我想核对某一步原文时，给出 source 末尾加 #step-N 的纯文本地址。"
-                "N 是 steps 从 1 起的原序号，不能用教学轮次。AI 新增的步骤没有原文链接。不搜索或访问地址。",
+                "N 是 steps 从 1 起的原序号，不能用教学轮次。AI 新增的步骤没有原文链接。"
+                "独立的纯文本代码块里只放一行完整地址，不用超链接、方括号或圆括号。不搜索或访问地址。",
                 " If I ask to check an original step, give the plain text source URL with #step-N "
                 "appended. N is the one-based position in steps, never the coaching turn. "
-                "No reference for AI additions. Do not search or open URLs.",
+                "No reference for AI additions. Put just the full URL on one line in its own plain "
+                "text code block without hyperlinks, brackets or parentheses. Do not search or open URLs.",
             )
         if allow_notes:
             label = t("导入复现记录", "Import your cooking notes")
