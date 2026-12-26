@@ -15,6 +15,113 @@ class ReturnToKitchen(TestCase):
         self.publish()
         self.action = self.url + "action/"
 
+    def test_sender_can_remove_after_recipe_withdrawal(self):
+        from .models import Confirmation
+
+        self.guest.post(
+            self.action,
+            dict(
+                action="note",
+                kind="success",
+                result="MY LETTER",
+                image=tests.sample_image(),
+                permission="on",
+            ),
+        )
+        note = Note.objects.get()
+        photo = note.picture
+        image = self.url + f"picture/{note.pk}/"
+        self.assertEqual(self.anon.get(image).status_code, 200)
+        self.client.post(self.action, {"action": "withdraw"})
+        remove = f"/mine/letters/{note.pk}/remove/"
+        shelf = self.other.family.get_absolute_url()
+        page = self.guest.get(shelf)
+        self.assertContains(page, remove)
+        self.assertContains(page, "MY LETTER")
+        for private in (
+            self.p.doc["title"],
+            self.home.name,
+            self.url,
+            note.get_absolute_url(),
+            image,
+        ):
+            self.assertNotContains(page, private)
+        self.assertEqual(self.guest.get(remove).status_code, 405)
+        self.assertEqual(self.client.post(remove).status_code, 404)
+        self.assertEqual(self.anon.post(remove).status_code, 302)
+        self.assertTrue(Note.objects.filter(pk=note.pk).exists())
+        self.assertEqual(self.guest.post(remove).status_code, 302)
+        self.assertEqual(self.guest.post(remove).status_code, 404)
+        photo.refresh_from_db()
+        self.assertEqual(photo.state, "retired")
+        self.assertTrue(
+            Confirmation.objects.filter(
+                family=self.other.family, purpose="photo-withdrawn", subject=photo.pk
+            ).exists()
+        )
+        self.publish()
+        self.assertEqual(self.anon.get(image).status_code, 404)
+        self.assertEqual(self.anon.get(note.get_absolute_url()).status_code, 404)
+        self.assertEqual(self.anon.get(self.url + "export/").json()["responses"], [])
+        self.assertEqual(milestones(self.home)["success"], 0)
+
+    def test_sender_controls_stay_private_for_blocked_and_held_letters(self):
+        from . import community
+
+        sender = self.other.family
+        self.p.book.family.blocked.add(sender)
+        sender.blocked.add(self.home)
+        note = Note.objects.create(page=self.p, family=sender, kind="issue", result="OWN NOTE")
+        shelf = sender.get_absolute_url()
+        remove = f"/mine/letters/{note.pk}/remove/"
+        page = self.guest.get(shelf)
+        self.assertContains(page, remove)
+        self.assertNotContains(page, self.p.doc["title"])
+        note.hidden = True
+        note.save()
+        case = community.file_case(note, "held", "test")
+        sender.blocked.clear()
+        self.home.blocked.clear()
+        self.assertContains(self.guest.get(shelf), remove)
+        self.assertNotContains(self.guest.get(shelf), self.p.doc["title"])
+        self.assertEqual(self.guest.post(remove).status_code, 302)
+        case.refresh_from_db()
+        self.assertTrue(case.resolved)
+        self.assertEqual(case.state, "cancelled")
+        self.assertFalse(Note.objects.filter(pk=note.pk).exists())
+
+    def test_private_outbox_is_scoped_to_sender_and_page(self):
+        from .models import Book
+
+        sender = self.other.family
+        book = Book.objects.create(family=sender, public=True)
+        book.pages.create(number=1, approved=True, doc=self.p.doc)
+        notes = [
+            Note.objects.create(
+                page=self.p,
+                family=sender,
+                kind="attempt",
+                result=f"ONLY THE SENDER {i}",
+                hidden=True,
+            )
+            for i in range(7)
+        ]
+        shelf = sender.get_absolute_url()
+        for client in (self.anon, self.client):
+            for sent in (1, 2):
+                response = client.get(shelf, {"sent": sent})
+                self.assertNotContains(response, "ONLY THE SENDER")
+                self.assertNotContains(response, "/mine/letters/")
+        response = self.guest.get(shelf, {"sent": 2})
+        self.assertContains(response, "ONLY THE SENDER 0")
+        self.assertNotContains(response, "ONLY THE SENDER 6")
+        self.assertRedirects(
+            self.guest.post(f"/mine/letters/{notes[0].pk}/remove/", {"sent": "2"}),
+            shelf + "?sent=2#my-letters",
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(Note.objects.filter(family=sender).count(), 6)
+
     def test_only_an_explicit_success_counts(self):
         reply = dict(action="note", result="TEST", consent="on")
         self.assertEqual(self.guest.post(self.action, reply).status_code, 200)

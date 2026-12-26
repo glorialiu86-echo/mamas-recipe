@@ -149,6 +149,11 @@ li::marker {color:var(--rust);font:bold 18px var(--face)}
 .case-text { overflow-wrap: anywhere; white-space: pre-wrap }
 
 /* Kitchen reading and public letters */
+.sent-letter {padding:14px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.sent-letter small {display:block;margin-top:4px}
+.sent-letter p {margin:6px 0}
+.sent-letter details {padding:0;margin:0;border:0;box-shadow:none}
+.sent-letter summary {font-size:14px;min-height:40px;line-height:30px}
 #recipe[data-kitchen] .ingredient {align-items:center;cursor:pointer;min-height:48px}
 #recipe[data-kitchen] .ingredient>span {flex:1;min-width:0}
 #recipe .ingredient input {flex:none;width:22px;height:22px;margin:0}

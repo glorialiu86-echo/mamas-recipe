@@ -16,9 +16,17 @@
   </form></details>
   {% elif album.home_country %}<small>{% location album.home_country album.home_region %}</small>{% endif %}
   {% include "reach.html" %}
-  {% if replies %}<details id="my-letters" {% if request.GET.sent %}open{% endif %}><summary>{% say "我寄出的试做记录" "My cooking letters" %}</summary>
-  {% for n in replies %}<p><a href="{{ n.get_absolute_url }}">{{ n.page.doc.title }} · {{ n.page.book.family }} ↗</a>
-  {% if n.thanked_at %}<small>{% say "收到了这家人的感谢" "The family sent their thanks" %}</small>{% endif %}</p>{% endfor %}
+  {% if replies %}<details id="my-letters" {% if request.GET.sent %}open{% endif %}><summary>{% say "我寄出的信" "My cooking letters" %}</summary>
+  {% for n in replies %}<div class="sent-letter">
+  {% if n.sent_link %}<a href="{{ n.sent_link }}">{{ n.sent_title }} · {{ n.sent_family }} ↗</a>
+  {% if n.thanked_at %}<small>{% say "收到了这家人的感谢" "The family sent their thanks" %}</small>{% endif %}{% endif %}
+  <small>#{{ n.pk }} · {{ n.created|date:"Y-m-d" }}{% if n.picture_id %} · {% say "附照片" "With photo" %}{% endif %}</small>
+  <p dir="auto">{{ n.result|truncatechars:100 }}</p>
+  <details><summary>{% say "删除来信" "Delete letter" %}…</summary>
+  <form method="post" action="{% url 'remove-sent-letter' n.pk %}">{% csrf_token %}<input type="hidden" name="sent" value="{{ replies.number }}">
+  <p>{% if n.picture_id %}{% say "来信和随信照片将一起删除，无法恢复。" "This permanently deletes the letter and any attached photo." %}{% else %}{% say "删除后无法恢复，别人已保存的副本无法收回。" "This can’t be undone. Copies others have saved cannot be recalled." %}{% endif %}</p>
+  <button type="submit">{% say "确认删除" "Confirm deletion" %}</button></form></details>
+  </div>{% endfor %}
   {% if replies.has_previous %}<a href="?sent={{ replies.previous_page_number }}#my-letters">← {% say "上一页" "Previous" %}</a>{% endif %}
   {% if replies.has_next %}<a href="?sent={{ replies.next_page_number }}#my-letters">{% say "下一页" "Next" %} →</a>{% endif %}</details>{% endif %}
   {% if cooks|length > 1 or request.GET.cook %}

@@ -339,6 +339,11 @@ def upload(request):
         )
 
 
+def retire_unused(photo):
+    # Stop serving or exporting these bytes. Keep keys for offline cleanup.
+    Portrait.objects.filter(pk=photo.pk, page=None, note=None, memory=None).update(state="retired")
+
+
 def serve(request, photo, *, warm=False, download=False, public=False, evidence=False):
     if photo is None or photo.state != "claimed" or (not evidence and prohibited(photo.checksum)):
         raise Http404

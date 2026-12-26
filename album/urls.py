@@ -51,6 +51,7 @@ urlpatterns = [
     path("memory/<int:pk>/change/", memories.change),
     path("memory/<int:pk>/languages/", k.story_languages),
     path("mine/", k.mine, name="mine"),
+    path("mine/letters/<int:pk>/remove/", k.remove_sent_letter, name="remove-sent-letter"),
     path("mine/preferences/", k.preferences),
     path("mine/location/", k.home_location),
     path("family/<int:pk>/", k.shelf, name="family"),

@@ -325,19 +325,31 @@ def shelf(r, pk=None, location_form=None):
     replies = []
     if family and family == me(r):
         replies = Paginator(
-            Note.objects.filter(
-                family=family,
-                kind__in=("success", "attempt"),
-                hidden=False,
-                page__approved=True,
-                page__book__public=True,
-                page__book__hidden=False,
-            )
-            .exclude(page__book__family_id__in=community.ignored(family))
-            .select_related("page__book__family")
-            .order_by("-thanked_at", "-pk"),
-            5,
+            Note.objects.filter(family=family).order_by("-thanked_at", "-pk"), 5
         ).get_page(r.GET.get("sent"))
+        # A sender can withdraw their own words even when the source is no
+        # longer readable. Only resolve titles and links from accessible pages.
+        sources = (
+            Page.objects.filter(
+                pk__in=[n.page_id for n in replies if not n.hidden],
+                approved=True,
+                book__public=True,
+                book__hidden=False,
+            )
+            .exclude(book__family_id__in=community.ignored(family))
+            .select_related("book__family")
+            .in_bulk()
+        )
+        for n in replies:
+            source = sources.get(n.page_id) if not n.hidden else None
+            if source:
+                n.sent_title = source.doc.get("title")
+                n.sent_family = source.book.family.name
+                n.sent_link = (
+                    n.get_absolute_url()
+                    if n.kind in ("success", "attempt")
+                    else f"{source.get_absolute_url()}#letter-{n.pk}"
+                )
     return render(
         r,
         "shelf.html",
@@ -953,6 +965,32 @@ def edit(r, pk=None, fork=None, proposal=None):
     return saved_page(page, asynchronous)
 
 
+def delete_letter(request, note):
+    photo = note.picture
+    community.close_submission(request, note)
+    Confirmation.record(note.family, "letter-deleted", note)
+    if photo:
+        Confirmation.record(note.family, "photo-withdrawn", photo)
+    note.delete()
+    if photo:
+        media.retire_unused(photo)
+
+
+@login_required
+@require_POST
+@transaction.atomic
+def remove_sent_letter(r, pk):
+    family = me(r)
+    if not family:
+        raise Http404
+    note = get(Note.objects.select_for_update(), pk=pk, family=family)
+    delete_letter(r, note)
+    messages.success(r, t("来信已删除。", "Letter deleted."))
+    sent = r.POST.get("sent", "")
+    number = sent if re.fullmatch("[1-9][0-9]{0,8}", sent) else "1"
+    return redirect(f"{family.get_absolute_url()}?sent={number}#my-letters")
+
+
 @require_POST
 @login_required
 @transaction.atomic
@@ -1232,7 +1270,7 @@ def action(r, pk, v):
     elif a == "remove":
         if not r.POST.get("id", "").isdecimal():
             raise Http404
-        get(Note, page=p, family=f, pk=r.POST["id"]).delete()
+        delete_letter(r, get(Note, page=p, family=f, pk=r.POST["id"]))
     else:
         raise Http404
     return redirect(p)
