@@ -13,11 +13,16 @@ table{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse}td,t
 <label>图片方案<select name="tier"><option>融合审核</option><option>低价基线（可用性待核）</option></select></label>
 <label>每月投稿<input name="posts" type="number" min="0" value="10000" required></label>
 <label>平均文本段数<input name="segments" type="number" step="any" min="0" value="2" required></label>
-<label>平均新图数<input name="images" type="number" step="any" min="0" value="3" required></label>
+<label>平均计费图次<input name="images" type="number" step="any" min="0" value="3" required></label>
 <label>文本触发率 %<input name="risk" type="number" min="0" max="100" step="any" value="10" required></label>
 <label>图片触发率 %<input name="imageRisk" type="number" min="0" max="100" step="any" value="10" required></label>
 <label>默认案件率 %<input name="cases" type="number" min="0" max="100" step="any" value="1" required></label>
 <label>人工折算 元/时<input name="hourly" type="number" min="0" step="any" value="50" required></label>
+<details style="grid-column:1/-1"><summary>减少独立图次值得吗？</summary>
+<p>仅用于比较验证通过后的方案。现有独立上传的缩略图和蒙版仍需检查。192 × 192 蒙版低于中国站建议尺寸，需单测效果。</p>
+<label>每份可省图次<input name="saved" type="number" step="any" min="0" value="0" required></label>
+<label>新增月成本（与接口同币种）<input name="fixed" type="number" step="any" min="0" value="0" required></label>
+<p id="savings" aria-live="polite"></p></details>
 <details style="grid-column:1/-1"><summary>按方案调整人工复核率</summary>
 <p>留空沿用默认值。填入举报、暂缓等去重后的案件比例。</p>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px">
@@ -37,21 +42,32 @@ table{width:100%;font-variant-numeric:tabular-nums;border-collapse:collapse}td,t
 const form=document.querySelector('form'), body=document.querySelector('tbody'), note=document.querySelector('output')
 function update(){
  body.replaceChildren()
+ const savings=document.querySelector('#savings')
+ savings.textContent=''
  const labor=document.querySelector('#labor')
  labor.replaceChildren()
  if(!form.checkValidity()){note.textContent='请检查输入，比例应在 0 到 100 之间。';return}
- const {posts,segments,images,risk,imageRisk,cases,hourly}=Object.fromEntries(new FormData(form))
+ const {posts,segments,images,risk,imageRisk,cases,hourly,saved,fixed}=Object.fromEntries(new FormData(form))
  const intl=form.elements.site.selectedIndex===1, unit=intl?0.0003:0.0015
  const imageUnit=form.elements.tier.selectedIndex===1?unit*2:(intl?0.0012:0.0045)
  const cash=n=>(intl?'US$':'¥')+n.toFixed(2)
  const yuan=n=>'¥'+n.toFixed(2)
+ const count=(each,rate=100)=>Math.ceil(Number((posts*each*rate/100).toPrecision(14)))
+ if(+saved>+images){
+  savings.textContent='可省图次不能超过平均计费图次。'
+ }else{
+  const avoided=count(images)-count(images-saved)
+  const gross=avoided*imageUnit, net=gross-fixed
+  savings.textContent='按全部新图检测，每月少查 '+avoided+' 图次，可省 '+cash(gross)+'。计入新增成本后，'+
+   (Math.abs(net)<0.005?'收支持平。':(net>0?'节省 ':'多花 ')+cash(Math.abs(net))+'。')
+ }
  const estimates={}
  const rates=['localCases','riskCases','mixedCases','fullCases']
- const extraTexts=Math.ceil(posts*segments)-Math.ceil(posts*segments*risk/100)
+ const extraTexts=count(segments)-count(segments,risk)
  const extraCost=extraTexts*unit
  const perCase=hourly*3.8/60
  for(const [name,t,i] of [['仅本地规则',0,0],['仅风险图文',risk,imageRisk],['新图＋风险文本',risk,100],['全部图文',100,100]]){
-  const row=body.insertRow(), texts=Math.ceil(posts*segments*t/100), pics=Math.ceil(posts*images*i/100)
+  const row=body.insertRow(), texts=count(segments,t), pics=count(images,i)
   const fee=unit*texts+imageUnit*pics
   for(const item of [name,texts,pics,cash(fee)])row.insertCell().textContent=item
   const key=rates[labor.rows.length], rate=form.elements[key].value || cases
