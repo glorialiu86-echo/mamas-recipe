@@ -54,7 +54,12 @@
 
 <small>{% say "随配方公开，方便别家找到。" "These tags will be searchable when you publish." %}</small></details>
 {% if not b %}{{ form.alignment.errors }}{% alignment_picker form.alignment.value %}{% endif %}
-<p>{{ form.image.errors }}{{ form.image.label_tag }}{{ form.image }}</p>
+{{ form.image.errors }}<div class="cover-source">
+<label for="{{ form.image.id_for_label }}">{{ form.image.label }}</label>{{ form.image }}
+<div id="cover-on-demand" hidden{% if request.META.HTTP_SAVE_DATA|lower == "on" %} data-saver{% endif %}>
+  <button class="plain" type="button" id="try-cover" aria-describedby="cover-size">{% include 'icon.html' with name="star" filled=True only %} {% say "试试漫画封面" "Try a comic cover" %}</button>
+  <small id="cover-size">{% say "首次下载最多约 17.5 MB" "First download up to about 17.5 MB" %}</small>
+</div></div>
 <div id="cover-options" hidden data-working="{% say '正在做封面，也可直接保存原照。' 'Making the cover. You can save the photo now.' %}">
   <div class="moment" id="cover-preview"><img alt=""><blockquote dir="auto" class="pride"></blockquote></div>
   <div class="row">
@@ -62,8 +67,8 @@
     <label><input type="radio" name="cover" value="plain">{% say "原照" "Original photo" %}</label>
   </div>
 </div>
-<p data-photo-choice>{{ form.permission.errors }}{{ form.permission }} {{ form.permission.label_tag }}</p>
-<p{% if not prev.photo %} data-photo-choice{% endif %}>{{ form.warm }} {{ form.warm.label_tag }}</p>{% if prev.photo %}<p>{{ form.remove }} {{ form.remove.label_tag }}</p>{% endif %}
+<div data-photo-choice>{{ form.permission.errors }}<label class="photo-check">{{ form.permission }} <span>{{ form.permission.label }}</span></label></div>
+<label class="photo-check"{% if not prev.photo %} data-photo-choice{% endif %}>{{ form.warm }} <span>{{ form.warm.label }}</span></label>{% if prev.photo %}<p>{{ form.remove }} {{ form.remove.label_tag }}</p>{% endif %}
 <button>{% say "先私藏，再给家人确认 →" "Save privately and review →" %}</button>
 </form>
 <form id="resume-login" class="paper" method="post" action="/record/resume/" hidden>

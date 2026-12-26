@@ -370,6 +370,88 @@ class CoverFlow(StaticLiveServerTestCase):
         Family.objects.create(manager=user, name="TEST")
         self.client.force_login(user)
 
+    def test_slow_connection_or_data_saver_keeps_model_optional(self):
+        from .models import Portrait
+
+        raw = (Path(__file__).parent / "fixtures/direct.txt").read_text()
+        base = self.live_server_url
+        sample = camera_image((480, 360))
+        with sync_playwright() as pw:
+            for engine in (pw.chromium, pw.webkit):
+                with self.subTest(engine=engine.name), engine.launch() as browser:
+                    page = browser.new_page(
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport={"width": 320, "height": 700},
+                        locale="zh-CN" if engine == pw.webkit else "de",
+                    )
+                    page.context.add_cookies(
+                        [
+                            dict(
+                                name="sessionid",
+                                value=self.client.cookies["sessionid"].value,
+                                url=base,
+                            )
+                        ]
+                    )
+                    page.set_default_timeout(5000)
+                    page.add_init_script("""Object.defineProperty(navigator, "connection", {
+                        value:{saveData:false,effectiveType:"4g"},configurable:true
+                    })""")
+                    requests = []
+
+                    def block_model(route):
+                        requests.append(route.request.url)
+                        route.abort()
+
+                    page.route("**/seg/**", block_model)
+                    page.goto(base + "/record/")
+                    page.fill("#raw", raw)
+                    page.tap("[name=import]")
+                    page.fill("#id_pride", "TEST!")
+                    choice = page.locator("#try-cover")
+                    for signal in ("slow-2g", "2g", "3g", "saveData"):
+                        page.evaluate(
+                            """value=>{
+                            navigator.connection.saveData=value==='saveData';
+                            navigator.connection.effectiveType=value==='saveData'?'4g':value;
+                        }""",
+                            signal,
+                        )
+                        page.set_input_files("#id_image", sample)
+                        expect(choice).to_be_visible(timeout=1800)
+                        expect(page.locator(".upload-preview")).to_be_visible()
+                        self.assertTrue(
+                            page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                        )
+                        if signal != "saveData":
+                            page.tap(".clear-selection")
+                            expect(choice).to_be_hidden()
+                    self.assertEqual(requests, [])
+                    # Only a deliberate tap starts the optional worker. A failure must
+                    # leave a usable photo and must not retry the download.
+                    with page.expect_request("**/seg/worker.js"):
+                        choice.tap()
+                    expect(choice).to_be_hidden()
+                    expect(page.locator(".upload-preview")).to_be_visible()
+                    page.tap(".clear-selection")
+                    # A browser may expose only the HTTP preference, without a connection API.
+                    page.set_extra_http_headers({"Save-Data": "on"})
+                    page.goto(base + "/record/")
+                    page.fill("#raw", raw)
+                    page.tap("[name=import]")
+                    page.fill("#id_pride", "TEST!")
+                    page.evaluate(
+                        "Object.defineProperty(navigator, 'connection', {value:undefined})"
+                    )
+                    page.set_input_files("#id_image", sample)
+                    expect(choice).to_be_visible()
+                    page.check("#id_permission")
+                    page.tap("#save > button")
+                    expect(page.locator("#release")).to_be_visible()
+                    self.assertEqual(requests, [base + "/static/seg/worker.js"])
+        self.assertEqual(["mask" in p.sizes for p in Portrait.objects.all()], [False, False])
+
     def test_cover_choices_and_failures(self):
         import io
 

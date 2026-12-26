@@ -568,6 +568,8 @@ These tags will be searchable when you publish.|Al publicar, se podrá buscar po
 What do you call them?|¿Cómo le llamas?|Come chiami questa persona?|Comment l’appelez-vous ?|いつも何と呼んでいますか？|Como você chama essa pessoa?|Wie nennst du diese Person?|평소에 뭐라고 부르세요?
 Lunar New Year, Christmas…|Año Nuevo lunar, Navidad…|Capodanno lunare, Natale…|Nouvel An lunaire, Noël…|旧正月, クリスマス…|Ano-Novo Lunar, Natal…|Mondneujahr, Weihnachten…|설날, 크리스마스…
 Up to 8 tags, 50 characters each.|Hasta 8 etiquetas de 50 caracteres cada una.|Fino a 8 tag di 50 caratteri ciascuno.|8 mots-clés maximum, 50 caractères chacun.|タグは8個まで、各50文字以内です。|Até 8 etiquetas de 50 caracteres cada.|Bis zu 8 Tags mit je 50 Zeichen.|태그는 최대 8개, 각각 50자까지예요.
+Try a comic cover|Probar portada de cómic|Prova la copertina a fumetti|Essayer une couverture BD|マンガ風にしてみる|Testar capa de quadrinhos|Comic-Cover ausprobieren|만화 표지 만들기
+First download up to about 17.5 MB|Primera descarga de hasta 17,5 MB aprox.|Primo download fino a circa 17,5 MB|Premier téléchargement jusqu’à environ 17,5 Mo|初回ダウンロードは最大約17.5 MB|Primeiro download de até cerca de 17,5 MB|Erster Download bis ca. 17,5 MB|첫 다운로드 최대 약 17.5 MB
 Comic cover|Portada de cómic|Copertina a fumetti|Couverture BD|マンガ風|Capa em quadrinhos|Comic-Cover|만화 표지
 Original photo|Foto original|Foto originale|Photo d’origine|元の写真|Foto original|Originalfoto|원래 사진
 Warm print, keep unfiltered compressed copy|Tonos cálidos · conservar copia comprimida sin filtro|Toni caldi · conserva la copia compressa senza filtro|Tons chauds · garder la copie compressée sans filtre|暖色仕上げ・加工前の圧縮版も保存|Tons quentes · manter cópia comprimida sem filtro|Warme Farben · komprimierte Kopie ohne Filter behalten|따뜻한 색감 · 필터 없는 압축본도 보관

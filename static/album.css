@@ -404,6 +404,15 @@ nav .login-link {white-space:nowrap;flex:none}
 [data-sticker=love] .plane:after {background:url(love.svg) center/contain no-repeat}
 [data-sticker=spark] .plane:after {background:url(spark.svg) center/contain no-repeat}
 [data-sticker=rays] .plane:after {background:url(kickers.svg) center/contain no-repeat}
+#save > button {text-wrap:balance}
+.cover-source {display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 8px;margin-block:1em}
+.cover-source>label,.cover-source>input,.cover-source>[role=status] {width:100%}
+.cover-source .upload-preview {width:100%}
+.cover-source .clear-selection {min-height:44px}
+.photo-check {display:flex;align-items:flex-start;gap:6px;min-height:44px;padding-block:8px;text-wrap:pretty}
+.photo-check input {flex:none;margin:4px 0}
+#cover-on-demand {text-align:right;margin-left:auto}
+#try-cover {display:inline-flex;gap:6px;align-items:center;min-height:44px;max-width:100%}
 #cover-options {max-width:480px;margin:18px auto}
 #cover-options .row {justify-content:center;margin:12px auto}
 #cover-options label {min-height:44px;display:flex;align-items:center;gap:4px}

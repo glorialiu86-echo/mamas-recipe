@@ -26,6 +26,12 @@
 3. 用户选用漫画封面时，将 192 × 192 灰度 JPEG 蒙版作为同一照片的可选 mask 变体上传，限 24,000 字节。原始无滤镜压缩照、缩略图与暖色版仍独立存放。保存、直传、限额、权限、清理与备份复用原有机制。照片单独公开前不对外提供蒙版。对外可见时，浏览器将灰度还原为透明度，以蒙版内容确定贴纸。阅读时若取不到蒙版，照片仍然可见。
 4. 验收时检查双人同框、端盘、炒锅、纯菜品和断网。验证原照切换、不等待推理直接保存、单独公开、匿名回看及收回照片。模拟设备不能替代真实的微信内置浏览器和移动网络验证。
 
+### 弱网与省流量
+
+当浏览器发送 `Save-Data: on`、报告 `navigator.connection.saveData`，或当前 `effectiveType` 为 `slow-2g`、`2g`、`3g`，符合尺寸的照片先按原照预览。可以直接私藏，也可以点「试试漫画封面」。每次换图重新检查，失败不重试。未提供这些信号的设备沿用自动生成。网页不主动测速、不根据地区判断，也不为检测网络发送额外请求。这里的网络等级仅为浏览器提供的估计，不表示实际运营商制式。
+
+本地 Chromium、WebKit 冷启动用同一张合成双人照，原先选图后请求 worker、运行库及模型共 5 个文件，未压缩 17,444,306 字节。省流量时点击前为 0，主动选择后才请求这 5 个文件。实际流量取决于缓存、传输压缩和连接中断情况。九语在 320 像素视口模拟仅有请求头的浏览器，核对选图、授权、无横向滚动。自动回归运行 `python manage.py test kitchen.browser_direct.CoverFlow`。仍须真机检查浏览器是否报告信号，不能把模拟网络类型当成大陆三网的现场结果。
+
 ## 本地组件与授权
 
 - [OpenCV Zoo PPHumanSeg](https://github.com/opencv/opencv_zoo/tree/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/human_segmentation_pphumanseg) 的 human_segmentation_pphumanseg_2023mar.onnx 原文件以 person.onnx 保存。[Apache 2.0](../static/seg/PPHumanSeg-LICENSE)。SHA-256 为 552d8a984054e59b5d773d24b9b12022b22046ceb2bbc4c9aaeaceb36a9ddf24。三张合成家庭样片上，量化版大面积漏检，选用标准版。每次选图只使用这一版。
