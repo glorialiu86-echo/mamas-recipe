@@ -11,7 +11,7 @@
 <div class="method-heading" id="directions"><h2>{% say "做法" "Method" %}</h2>
 {% if public %}<button type="button" id="one-step" class="plain" aria-controls="steps" aria-pressed="false" hidden data-all="{% say '看全部步骤' 'Show all steps' %}">{% say "一步一步看" "One step at a time" %}</button>{% endif %}</div>
 {% if public %}<div id="step-count" hidden></div>{% endif %}
-<ol id="steps">{% for step in d.steps %}<li id="step-{{ forloop.counter }}" dir="auto">{% line p step %}</li>{% endfor %}</ol>
+<ol id="steps">{% for step in d.steps %}<li id="step-{{ forloop.counter }}" dir="auto">{% line p step %}{% with item=step_photos|step_photo:forloop.counter %}{% if item %}<a class="step-shot" href="{{ item.get_absolute_url }}image/"><img loading="lazy" decoding="async" src="{{ item.get_absolute_url }}image/?thumb=1" alt="{% say '步骤照' 'Step photo' %} {{ forloop.counter }}"></a>{% endif %}{% endwith %}</li>{% endfor %}</ol>
 {% if public %}<div id="move-step" hidden>
 <button type="button" class="plain" id="back-step">← {% say "上一步" "Previous step" %}</button>
 <button type="button" id="forward-step">{% say "下一步" "Next step" %} →</button>

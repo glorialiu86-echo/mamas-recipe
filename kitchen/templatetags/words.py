@@ -168,3 +168,24 @@ def honor_count(kind, n):
         "place": ("{n} 个国家或地区", "{n} country or territory", "{n} countries or territories"),
     }[kind]
     return say(zh, one if n == 1 else many).format(n=n)
+
+
+@register.inclusion_tag("recipe_editor.html")
+def recipe_editor(doc, guest):
+    from kitchen import forms, intake, memories
+
+    languages = forms.spoken_languages()
+    if doc["language"] and doc["language"] not in dict(languages):
+        languages.append((doc["language"], language_name(doc["language"])))
+    labels = intake.interview_fields()
+    return dict(
+        doc=doc, guest=guest, countries=forms.places(), languages=languages,
+        kinds=memories.labels().items(), labels=labels,
+        notes=[(key, labels[key], forms.fields[key][2], doc.get(key, "")) for key in
+               ("conditions", "yield_text", "cues", "substitutes", "storage", "unknown")],
+    )
+
+
+@register.filter
+def step_photo(photos, number):
+    return photos.get(number) if photos else None

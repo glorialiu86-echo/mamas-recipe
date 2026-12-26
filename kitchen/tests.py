@@ -202,7 +202,7 @@ class Journey(TestCase):
         url = f"/fork/{self.p.pk}/"
         start = self.guest.get(url)
         self.assertContains(start, 'id="interview-copy"')
-        self.assertContains(start, f'action="{url}"')
+        self.assertContains(self.guest.get(url + "?import=1"), f'action="{url}"')
         self.assertNotContains(start, 'id="id_ingredients"')
         self.assertContains(self.guest.get(url + "?manual=1"), 'id="id_ingredients"')
         self.assertIn("少许", start.context["prompt"])

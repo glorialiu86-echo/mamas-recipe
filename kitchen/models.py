@@ -211,6 +211,9 @@ class Memory(models.Model):
     """One visibility decision per item, shared across revisions of this dish."""
 
     book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name="memories")
+    # A step belongs to one exact recipe revision. Its photo retains normal album controls.
+    step_page = models.ForeignKey(Page, null=True, on_delete=models.SET_NULL, related_name="step_photos")
+    step_number = models.PositiveSmallIntegerField(null=True)
     kind = models.CharField(max_length=20)
     text = models.TextField(blank=True)
     portrait = models.OneToOneField(Portrait, null=True, blank=True, on_delete=models.PROTECT)

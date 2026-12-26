@@ -475,6 +475,10 @@ def detail(r, pk, v=None, reply=None):
         if owner and p.photo
         else None
     )
+    step_photos = b.memories.filter(step_page=p).order_by("step_number")
+    if not owner or public:
+        step_photos = step_photos.filter(public=True)
+    step_photos = {item.step_number: item for item in step_photos}
     from . import cooking, posters
 
     rule = (
@@ -518,10 +522,15 @@ def detail(r, pk, v=None, reply=None):
             readings=readings,
             poster_info=posters.info(r, p) if public else None,
             tribute=public and Tribute.objects.filter(page=p, enabled=True).exists(),
+            step_photos=step_photos,
+            step_release=[
+                (n, item, memories.preview_token(r, item, p))
+                for n, item in step_photos.items() if not item.public and owner
+            ],
             measure_photos=shared.filter(kind="measure", portrait__isnull=False),
-            memories=shared.exclude(kind="measure").exclude(portrait_id=p.portrait_id)
+            memories=shared.filter(step_page__isnull=True).exclude(kind="measure").exclude(portrait_id=p.portrait_id)
             if p.photo
-            else shared.exclude(kind="measure"),
+            else shared.filter(step_page__isnull=True).exclude(kind="measure"),
             private_cover=private_cover,
             cover_token=memories.preview_token(r, private_cover, p)
             if private_cover and not public
@@ -600,12 +609,12 @@ def pending_previews(r):
 @sensitive_post_parameters()
 def start(r):
     context = intake.instructions(r)
-    if r.method == "GET":
+    if r.method == "GET" and "blank" not in r.GET:
         return render(r, "start.html", context)
     if community.limited("preview:" + r.writer_key, 20, 600):
         return HttpResponse(status=429)
     try:
-        doc = intake.unpack(intake.read_input(r))
+        doc = intake.blank() if r.method == "GET" else intake.unpack(intake.read_input(r))
     except (ValueError, KeyError, TypeError, ValidationError, RecursionError) as error:
         return import_problem(r, context, error)
     if safety.denied(doc, channel="guest"):
@@ -654,6 +663,16 @@ def keep_preview(r):
             ),
         )
         return redirect("/start/")
+    try:
+        doc = intake.edited(r, doc)
+    except (ValueError, KeyError, TypeError, ValidationError, RecursionError):
+        messages.error(r, t("请核对修改的内容。", "Check your edits."))
+        return guest_review(r, doc, token)
+    if safety.denied(doc, channel="guest") or ingredients.assess(doc) == ingredients.Rule.REJECT:
+        messages.error(r, safety.message())
+        return redirect("/start/?import=1")
+    if "edited_recipe" in r.POST:
+        token = signing.dumps([binding, doc], salt="guest-preview", compress=True)
     if r.user.is_authenticated:
         return continue_preview(r, pending, binding, doc)
     if r.POST.get("enter") == "signup":
@@ -777,6 +796,8 @@ def save_fingerprint(r, submission, data):
                 data["festivals"],
                 data["alignment"] or Book.Alignment.GOOD,
                 *r.POST.getlist("confirmed_highlights"),
+                *([{"edit": r.POST["edited_recipe"]}] if "edited_recipe" in r.POST else []),
+                *r.POST.getlist("step_photo"),
                 # Preserve receipts for earlier clients and skipped fields.
                 *([additions] if additions else []),
                 *(
@@ -880,9 +901,12 @@ def edit(r, pk=None, fork=None, proposal=None):
     if prev and not branch:
         context.update(intake.follow_up(prev.doc, context["prompt"]))
     base = data["base"]
+    step_keys = {}
     submission = None
     submitted_values = ""
     context["form"] = Review(initial=data)
+    if r.method == "GET" and "blank" in r.GET and not source:
+        return review_document(r, context, intake.blank(), base)
     if r.method == "GET" and "manual" not in r.GET:
         if branch and "import" not in r.GET:
             return review_document(r, context, proposal_doc, base)
@@ -899,6 +923,14 @@ def edit(r, pk=None, fork=None, proposal=None):
                         )
                     base = base[0]
                 form = Review(r.POST, r.FILES, initial=data, recipe=doc)
+                try:
+                    doc = intake.edited(r, doc)
+                except (ValueError, KeyError, TypeError, ValidationError, RecursionError):
+                    error = t("请核对食材、用量、步骤和亮点。", "Check ingredients, amounts, steps and highlights.")
+                    if asynchronous:
+                        return JsonResponse({"error": error}, status=400)
+                    messages.error(r, error)
+                    return review_document(r, context, doc, base)
             else:
                 doc = intake.unpack(intake.read_input(r))
         except (
@@ -935,7 +967,7 @@ def edit(r, pk=None, fork=None, proposal=None):
             return HttpResponse(status=400)
         if chosen:
             doc["highlights"] = chosen
-        if d.get("country"):
+        if d.get("country") and "edited_recipe" not in r.POST:
             doc.update({key: d[key] for key in ("country", "region", "no_region")})
         doc["pride"] = d["pride"]
         form.apply_tags(doc)
@@ -949,6 +981,13 @@ def edit(r, pk=None, fork=None, proposal=None):
             form.add_error(None, safety.message())
             return review_document(r, {**context, "form": form}, doc, base)
         doc.update(additions)
+        for entry in r.POST.getlist("step_photo"):
+            position, _, key = entry.partition(":")
+            if (not re.fullmatch("[1-9][0-9]{0,2}", position)
+                    or int(position) > len(doc["steps"]) or not key or int(position) in step_keys
+                    or not d["permission"] or len(step_keys) >= 10):
+                return JsonResponse({"error": t("请核对步骤照片和授权。", "Check step photos and permission.")}, status=400)
+            step_keys[int(position)] = key
         submitted_values = save_fingerprint(r, submission, d)
     else:
         form = Recipe(r.POST, r.FILES, initial=data) if r.method == "POST" else Recipe(initial=data)
@@ -988,8 +1027,10 @@ def edit(r, pk=None, fork=None, proposal=None):
                     t("建议已更新，请重新核对。", "Proposal changed. Review again."), status=409
                 )
         try:
+            step_images = {n: media.claim(family, key) for n, key in step_keys.items()}
             new_photo = save_photo(family, d["image"], d["warm"]) if d["image"] else None
         except PhotoError as error:
+            transaction.set_rollback(True)
             if asynchronous:
                 return JsonResponse({"error": error.messages[0], "reselect": True}, status=400)
             return HttpResponse(error.messages[0], status=400)
@@ -1019,6 +1060,9 @@ def edit(r, pk=None, fork=None, proposal=None):
             warm=d["warm"],
             merged=source if branch else None,
         )
+        for n, photo in step_images.items():
+            Confirmation.record(family, "photo-storage", photo)
+            b.memories.create(kind="photo", portrait=photo, step_page=page, step_number=n)
         if branch:
             branch.proposal = None
             branch.save(update_fields=["proposal"])
@@ -1148,6 +1192,16 @@ def action(r, pk, v):
                             ),
                         )
                         return redirect(p)
+                selected_steps = []
+                if tokens := r.POST.getlist("step_release"):
+                    candidates = list(b.memories.select_for_update().filter(step_page=p, public=False))
+                    for token in tokens:
+                        item = next((m for m in candidates if memories.matches(r, token, m, p)), None)
+                        if not item:
+                            messages.error(r, t("步骤照片已变化，请重新核对。", "Step photos changed. Please review again."))
+                            return redirect(p)
+                        candidates.remove(item)
+                        selected_steps.append(item)
                 if rule == ingredients.Rule.CHECK:
                     Confirmation.record(f, "ingredients", p)
                 Confirmation.record(f, "recipe", p)
@@ -1162,6 +1216,9 @@ def action(r, pk, v):
                             "Your photo stays private. The recipe will be shared without it.",
                         ),
                     )
+                for item in selected_steps:
+                    if not memories.release(r, item):
+                        messages.info(r, t("有步骤照片仍在私藏。", "Some step photos are still private."))
                 p.approved = True
                 p.save(update_fields=["approved"])
                 b.public = True

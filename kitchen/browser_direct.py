@@ -92,6 +92,7 @@ class SameOriginJourney(StaticLiveServerTestCase):
                     )
                     owner.set_default_timeout(5000)
                     owner.goto(base + "/record/")
+                    owner.click("#bring")
                     owner.fill("#raw", (Path(__file__).parent / "fixtures/direct.txt").read_text())
                     owner.click("button[name=import]")
                     owner.fill("#id_pride", "测试家庭的手写宣言")
@@ -226,6 +227,7 @@ class SameOriginJourney(StaticLiveServerTestCase):
             a.locator("form:has(#id_family) button").tap()
             expect(a).to_have_url(base + "/record/")
             draft = Path(__file__).parent / "fixtures/direct.txt"
+            a.click("#bring")
             a.fill("#raw", draft.read_text(encoding="utf-8"))
             a.tap("button[name=import]")
             a.fill("#id_pride", "测试家庭的手写宣言")
@@ -406,6 +408,7 @@ class CoverFlow(StaticLiveServerTestCase):
 
                     page.route("**/seg/**", block_model)
                     page.goto(base + "/record/")
+                    page.click("#bring")
                     page.fill("#raw", raw)
                     page.tap("[name=import]")
                     page.fill("#id_pride", "TEST!")
@@ -438,6 +441,7 @@ class CoverFlow(StaticLiveServerTestCase):
                     # A browser may expose only the HTTP preference, without a connection API.
                     page.set_extra_http_headers({"Save-Data": "on"})
                     page.goto(base + "/record/")
+                    page.click("#bring")
                     page.fill("#raw", raw)
                     page.tap("[name=import]")
                     page.fill("#id_pride", "TEST!")
@@ -497,6 +501,7 @@ class CoverFlow(StaticLiveServerTestCase):
                 sample = {"name": "test.jpg", "mimeType": "image/jpeg", "buffer": source.getvalue()}
                 calls.clear()
                 page.goto(base + "/record/")
+                page.click("#bring")
                 page.fill("#raw", (Path(__file__).parent / "fixtures/direct.txt").read_text())
                 page.click("[name=import]")
                 page.fill("#id_pride", "A family quote")
@@ -589,6 +594,7 @@ class CoverFlow(StaticLiveServerTestCase):
 
                     p.route("**/seg/worker.js", worker)
                     p.goto(self.live_server_url + "/record/")
+                    p.click("#bring")
                     p.fill("#raw", raw)
                     p.click("[name=import]")
                     p.set_input_files("#id_image", sample)

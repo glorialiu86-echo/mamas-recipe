@@ -76,6 +76,9 @@
 <div id="cover-terms">{% include "portrait_terms.html" %}</div>
 </div>
 {% elif p.photo %}<p>{% say "封面照已公开，可在相册单独撤回。" "This photo is already public. Withdraw it separately in the album." %}</p>{% endif %}
+{% if step_release %}<fieldset class="step-release"><legend>{% say "公开步骤照 · 可选" "Share step photos · optional" %}</legend>
+{% for number,item,token in step_release %}<label><input type="checkbox" name="step_release" autocomplete="off" value="{{ token }}"><img loading="lazy" src="{{ item.get_absolute_url }}image/?thumb=1" alt="">{{ number }} · {% say "步骤照" "Step photo" %}</label>{% endfor %}
+{% if not cover_token %}<small>{% include "portrait_terms.html" %}</small>{% endif %}</fieldset>{% endif %}
 <p><button name="action" value="publish">{% say "公开给其他家庭" "Publish for other families" %}</button></p></form>{% endif %}
 {% if b.public %}<form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}
 <button class="plain" name="action" value="withdraw">{% say "撤回所有配方版本（不改变单独公开的记忆）" "Withdraw recipes only · shared memories stay visible" %}</button>

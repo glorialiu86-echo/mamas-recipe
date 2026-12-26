@@ -1,6 +1,22 @@
 {% extends 'base.html' %}{% load words static %}{% block main %}
 <article class="narrow journal">
-{% if repair %}<details><summary>01　{% say "开始采访" "Start interview" %}　·　02　{% say "整理菜谱" "Organize recipe" %}</summary>{% endif %}
+{% if request.GET.import or request.method == "POST" %}
+<a class="under" href="{{ request.path }}">← {% say "开始采访" "Start interview" %}</a>
+{% include "repair.html" %}
+<section class="paper import-card">
+<small>02 / 03</small>
+<h1>{% say "带回菜谱" "Bring back your recipe" %}</h1>
+<form method="post" enctype="multipart/form-data" action="{% if not user.is_authenticated %}/start/{% elif b or parent %}{{ request.path }}{% else %}/record/{% endif %}">{% csrf_token %}
+{% if branch %}<input type="hidden" name="proposal" value="{{ source.pk }}">{% endif %}
+<label>{% if repair %}{% say "直接粘贴修正后的回复" "Paste the corrected reply" %}{% else %}{% say "粘贴 AI 的整段回复" "Paste the full reply" %}{% endif %}<textarea id="raw" autocomplete="off" dir="auto" autocorrect="off" spellcheck="false" autocapitalize="none" name="raw" rows="8" maxlength="{{ max_bytes|stringformat:'d' }}" placeholder="{% say '不用删开头和结尾，也不用自己改格式。' 'No need to edit the formatting.' %}">{% if not repair %}{{ request.POST.raw }}{% endif %}</textarea></label>
+<p><label>{% say "或上传文档 · ≤ 500 KB" "Or choose its document (up to 500 KB)" %}<input type="file" name="document" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label></p>
+{% include "import_source.html" %}
+<button name="import">{% say "预览 →" "Preview →" %}</button></form>
+{% if not user.is_authenticated %}<p><a href="/signup/">{% say "创建家庭相册" "Create a family album" %}</a>　<a href="/login/?next=/record/">{% say "登录" "Sign in" %}</a></p>
+{% endif %}
+</section>
+{% else %}
+<small>01 / 03</small>
 <div class="interview-intro"><div>
 <h1>{% if parent %}{% say "换我家来做！" "Our family’s version" %}{% elif branch %}{% say "一起改一改" "Adapt their suggestion" %}{% elif prev %}{% say "又问到了一点？" "Learned a little more?" %}{% else %}{% say "春节，采访妈妈！" "Interview Mum this Lunar New Year" %}{% endif %}</h1>
 {% if parent or branch %}{% include "adapted.html" %}{% elif not prev %}<p>{% say "「妈，今天不洗碗，改当您的随身记者，行吗？」" "“Mum, can I be your reporter instead of doing the dishes?”" %}</p>{% endif %}
@@ -28,26 +44,15 @@
 <textarea id="interview-text" readonly rows="10" aria-label="{% say '开始采访' 'Start interview' %}">{{ prompt }}</textarea></details>
 <p>{% if parent %}{% say "带上原做法，去新对话聊聊我家改了哪一步。" "Take the original method into a new chat. What did your family change?" %}{% else %}{% say "复制到 AI 新对话，先问家人愿不愿意。" "Paste into a new AI chat. Ask your family first." %}{% endif %}</p>
 {% if previous_facts %}</section></details><section class="paper prompt-card">{% else %}<hr>{% endif %}
-<button type="button" id="export-copy" data-copy-prompt="export-text">02　{% say "整理菜谱" "Organize recipe" %} {% include "icon.html" with name="copy" only %}</button>
+<div id="export-part"><button type="button" id="export-copy" disabled data-copy-prompt="export-text">02　{% say "整理菜谱" "Organize recipe" %} {% include "icon.html" with name="copy" only %}</button>
 <details><summary>{% say "查看" "Read" %}</summary>
 <textarea id="export-text" readonly rows="10" aria-label="{% say '整理菜谱' 'Organize recipe' %}">{{ export_prompt }}</textarea></details>
-<p>{% say "贴回原对话，没聊完也能先存草稿。" "Paste into the same chat. You can save a draft anytime." %}</p>
+<p>{% say "贴回原对话，没聊完也能先存草稿。" "Paste into the same chat. You can save a draft anytime." %}</p></div>
 </section>
-{% if repair %}</details>{% include "repair.html" %}{% endif %}
-<section class="paper import-card">
-<h2>03　{% say "导入发布" "Import & publish" %}</h2>
-<form method="post" enctype="multipart/form-data" action="{% if not user.is_authenticated %}/start/{% elif b or parent %}{{ request.path }}{% else %}/record/{% endif %}">{% csrf_token %}
-{% if branch %}<input type="hidden" name="proposal" value="{{ source.pk }}">{% endif %}
-<label>{% if repair %}{% say "直接粘贴修正后的回复" "Paste the corrected reply" %}{% else %}{% say "粘贴 AI 的整段回复" "Paste the full reply" %}{% endif %}<textarea id="raw" autocomplete="off" dir="auto" autocorrect="off" spellcheck="false" autocapitalize="none" name="raw" rows="3" maxlength="{{ max_bytes|stringformat:'d' }}" placeholder="{% say '不用删开头和结尾，也不用自己改格式。' 'No need to edit the formatting.' %}">{% if not repair %}{{ request.POST.raw }}{% endif %}</textarea></label>
-<p><label>{% say "或上传文档 · ≤ 500 KB" "Or choose its document (up to 500 KB)" %}<input type="file" name="document" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label></p>
-{% include "import_source.html" %}
-<button name="import">{% say "预览 →" "Preview →" %}</button></form>
-{% if not user.is_authenticated %}<p><a href="/signup/">{% say "创建家庭相册" "Create a family album" %}</a>　<a href="/login/?next=/record/">{% say "登录" "Sign in" %}</a></p>
-{% endif %}
-</section>
-{% if user.is_authenticated %}
-<a href="?manual=1">{% say "需要自己动笔？手动编辑" "Prefer to edit by hand?" %}</a>
-{% endif %}
+<div class="route-choice">
+<a id="bring" class="btn" href="?import=1" data-ready="{% say '下一步 · 导入菜谱' 'Next · import recipe' %}">{% say "已有 AI 回复" "I have a reply" %} →</a>
+<a class="under" id="handwrite" href="{% if prev or parent or branch %}?manual=1{% else %}?blank=1{% endif %}">{% say "自己写" "Write it myself" %}</a>
+</div>
 <details><summary>{% say "开放工具与格式" "Open tools and formats" %}</summary>
 <ul>
 <li><a href="{% static 'SKILL.md' %}" download>SKILL.md</a></li>
@@ -55,4 +60,4 @@
 <li><a href="/recreation.schema.json">{% say "复现导入" "Cooking notes import" %} · mama/recreation/1</a></li>
 <li><a href="/schema.json">{% say "菜谱导出" "Recipe export" %} · mama/1</a></li>
 </ul></details>
-<p>{% say "最后，把你写的那句夸奖念给她听。" "Finally, read your own words of pride to the cook." %}</p></article>{% endblock %}
+<p>{% say "最后，把你写的那句夸奖念给她听。" "Finally, read your own words of pride to the cook." %}</p>{% endif %}</article>{% endblock %}

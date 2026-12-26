@@ -22,6 +22,23 @@ def labels(rows):
 
 
 READING = labels("""
+Review before saving|Revisa antes de guardar|Controlla prima di salvare|Vérifier avant d’enregistrer|保存前に確認|Revise antes de salvar|Vor dem Speichern prüfen|저장 전 확인
+Bring back your recipe|Trae tu receta|Importa la ricetta|Importer la recette|レシピを取り込む|Importe a receita|Rezept importieren|레시피 가져오기
+Next · import recipe|Siguiente · importar receta|Avanti · importa ricetta|Suite · importer la recette|次へ · レシピを取り込む|Avançar · importar receita|Weiter · Rezept importieren|다음 · 레시피 가져오기
+I have a reply|Ya tengo la respuesta|Ho già la risposta|J’ai la réponse|回答を持っている|Já tenho a resposta|Antwort liegt vor|답변이 있어요
+Write it myself|Escribir a mano|Scrivo io|Écrire moi-même|自分で書く|Escrever à mão|Selbst schreiben|직접 쓰기
+Step photo|Foto del paso|Foto del passaggio|Photo de l’étape|手順の写真|Foto da etapa|Foto zum Schritt|단계 사진
+Share step photos · optional|Compartir fotos de los pasos · opcional|Condividi foto dei passaggi · facoltativo|Partager les photos des étapes · facultatif|手順の写真を公開（任意）|Compartilhar fotos das etapas · opcional|Schrittfotos teilen · optional|단계 사진 공개 · 선택
+I have permission to save these photos privately|Tengo permiso para guardar estas fotos en privado|Ho il permesso di salvare queste foto in privato|Je suis autorisé à conserver ces photos en privé|この写真を非公開で保存する許可を得ています|Tenho permissão para salvar estas fotos em privado|Ich darf diese Fotos privat speichern|사진을 비공개로 저장할 동의를 받았어요
+Family measure|Medida familiar|Misura di famiglia|Mesure familiale|わが家の量り方|Medida da família|Familienmaß|우리 집 계량법
+Measurement basis|Base de medición|Metodo di misura|Méthode de mesure|計量の根拠|Base da medida|Messgrundlage|측정 근거
+Remove ingredient|Quitar ingrediente|Rimuovi ingrediente|Retirer l’ingrédient|材料を削除|Remover ingrediente|Zutat entfernen|재료 삭제
+Remove step|Quitar paso|Rimuovi passaggio|Retirer l’étape|手順を削除|Remover etapa|Schritt entfernen|단계 삭제
+Delete memory|Borrar recuerdo|Elimina ricordo|Supprimer le souvenir|思い出を削除|Excluir memória|Erinnerung löschen|추억 삭제
+Add the ingredient name or step.|Añade el ingrediente o el paso.|Inserisci l’ingrediente o il passaggio.|Ajoutez l’ingrédient ou l’étape.|材料名か手順を入力してください。|Inclua o ingrediente ou a etapa.|Zutat oder Schritt ergänzen.|재료명이나 단계를 입력하세요.
+Check amount, unit and measurement basis.|Revisa cantidad, unidad y método de medición.|Verifica quantità, unità e metodo di misura.|Vérifiez la quantité, l’unité et la méthode de mesure.|分量・単位・計量方法を確認してください。|Confira quantidade, unidade e método de medição.|Menge, Einheit und Messgrundlage prüfen.|분량과 단위, 측정 근거를 확인하세요.
+Keep each step on one line. Add another step with +.|Un paso por línea. Añade otro con +.|Un passaggio per riga. Aggiungine un altro con +.|Une étape par ligne. Ajoutez-en une avec +.|手順は1行ずつ。＋で追加できます。|Uma etapa por linha. Adicione outra com +.|Ein Schritt pro Zeile. Mit + weitere hinzufügen.|한 줄에 한 단계씩 적고 +로 추가하세요.
+Use a complete recipe line or untick this highlight.|Usa una línea completa de la receta o desmarca este punto.|Usa una riga intera della ricetta o togli la spunta.|Reprenez une ligne entière de la recette ou décochez ce point.|レシピの1行をそのまま使うか、チェックを外してください。|Use uma linha completa da receita ou desmarque o destaque.|Ganze Rezeptzeile übernehmen oder Haken entfernen.|레시피 한 줄을 그대로 쓰거나 선택을 해제하세요.
 Start interview|Iniciar entrevista|Inizia l’intervista|Commencer l’entretien|取材を始める|Iniciar entrevista|Interview starten|인터뷰 시작
 Organize recipe|Organizar receta|Organizza ricetta|Organiser la recette|レシピをまとめる|Organizar receita|Rezept ordnen|레시피 정리
 Import & publish|Importar y publicar|Importa e pubblica|Importer et publier|取り込み・公開|Importar e publicar|Importieren und veröffentlichen|가져오기 및 공개

@@ -700,6 +700,37 @@ coachReturn?.addEventListener("click", event => {
   raw.focus({preventScroll:true});
   raw.scrollIntoView({block:"center"});
 });
+// Keep only a progress flag in this tab, never the interview or its reply.
+const firstPrompt=byId("interview-copy"), secondPrompt=byId("export-copy");
+function advanceInterview(id){
+  if(!firstPrompt || !["interview-text","follow-text","export-text"].includes(id)) return;
+  const done=id==="export-text" || secondPrompt.classList.contains("copied-step");
+  byId("export-part").classList.remove("waiting");
+  secondPrompt.disabled=false;
+  byId("export-part").querySelector("details").hidden=false;
+  firstPrompt.classList.add("copied-step");
+  if(done){
+    secondPrompt.classList.add("copied-step");
+    const link=byId("bring");
+    link.textContent=link.dataset.ready+" →";
+    link.classList.add("ready");
+  }
+  try {sessionStorage.setItem("interview:"+location.pathname,done?"2":"1");} catch {}
+}
+if(firstPrompt){
+  byId("export-part").classList.add("waiting");
+  secondPrompt.disabled=true;
+  byId("export-part").querySelector("details").hidden=true;
+  for(const id of ["interview-text","follow-text","export-text"]){
+    byId(id)?.addEventListener("copy",()=>advanceInterview(id));
+  }
+  try {
+    const progress=sessionStorage.getItem("interview:"+location.pathname);
+    if(progress) advanceInterview(progress==="2"?"export-text":"interview-text");
+  }catch{}
+  if(location.hash==="#raw") location.replace("?import=1#raw");
+}
+
 // Some embedded browsers never settle a clipboard request. Fall back to
 // manual selection only while the user is still waiting on this action.
 async function copyPrompt(){
@@ -734,6 +765,7 @@ async function copyPrompt(){
     ]);
     copied = true;
   } catch { /* manual selection below */ }
+  if(copied) advanceInterview(prompt.id);
   if (this.cancelCopy !== reset) return;
   stopWaiting();
   if (copied) {
@@ -1105,9 +1137,15 @@ for(const form of document.forms){
   const input=form.querySelector('input[type=file][name=image], input[type=file][name=photos]');
   if(!input) continue;
   const update=()=>choices.forEach(choice=>{
-    choice.hidden=!input.files.length && !choice.querySelector(".errorlist");
+    const hasStep=choice.hasAttribute("data-all-photos") &&
+      [...document.querySelectorAll("[data-step-file]")].some(el=>el.files.length);
+    choice.hidden=!input.files.length && !hasStep && !choice.querySelector(".errorlist");
   });
-  input.addEventListener("change",()=>{form.elements.permission.checked=false;update();});
+  const changed=()=>{form.elements.permission.checked=false;update();};
+  input.addEventListener("change",changed);
+  if(form.id==="save") byId("recipe-editor")?.addEventListener("change",e=>{
+    if(e.target.hasAttribute("data-step-file")) changed();
+  });
   update();
 }
 

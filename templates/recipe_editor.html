@@ -1,0 +1,55 @@
+{% load words static %}
+{{ doc|json_script:"initial-recipe" }}
+<form id="recipe-editor" hidden autocomplete="off" method="post">
+<small>03 / 03　{% say "核对后再保存" "Review before saving" %}</small>
+<label class="dish-name">{% say "菜名" "Dish" %}<input dir="auto" maxlength="120" id="{% if not guest %}id_{% endif %}missing_title" data-doc="title" value="{{ doc.title }}"></label>
+<label>{{ labels.cook }}<input dir="auto" maxlength="80" id="{% if not guest %}id_{% endif %}missing_cook" data-doc="cook" value="{{ doc.cook }}"></label>
+<details id="{% if not doc.title or not doc.cook or not doc.language %}complete-identity{% else %}complete-origin{% endif %}" class="optional-place">
+<summary>{{ labels.country }} · {{ labels.language }}</summary>
+<label>{{ labels.language }}<select data-doc="language" id="{% if not guest %}id_{% endif %}missing_language">{% for value,text in languages %}<option value="{{ value }}" {% if value == doc.language %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
+<label>{{ labels.country }}<select name="country" data-doc="country" id="{% if not guest %}id_{% endif %}country">{% for value,text in countries %}<option value="{{ value }}" {% if value == doc.country %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
+<label>{{ labels.region }}<input data-doc="region" name="region" id="{% if not guest %}id_{% endif %}region" maxlength="80" value="{{ doc.region }}"></label>
+<label data-no-region><input data-doc="no_region" name="no_region" type="checkbox" {% if doc.no_region %}checked{% endif %}> {{ labels.no_region }}</label>
+<label>{{ labels.city }}<input data-doc="city" maxlength="60" value="{{ doc.city }}"></label>
+</details>
+{% if guest %}<label>{{ labels.relation }}<input maxlength="50" data-doc="relation" value="{{ doc.relation }}"></label>
+<label>{{ labels.festivals }}<input id="edit-tags" maxlength="420" value="{{ doc.festivals|join:', ' }}"></label>{% endif %}
+<h2>{% say "食材" "Ingredients" %}</h2>
+<div id="ingredient-rows"></div>
+<template id="ingredient-row"><div class="edit-row">
+<div class="quantities">
+<label>{% say "食材" "Ingredients" %}<input maxlength="500" data-key="name"></label>
+<label>{% say "用量" "Amount" %}<input maxlength="500" data-key="amount"></label>
+<label>{% say "单位" "Unit" %}<input maxlength="500" data-key="unit"></label></div>
+<details><summary>{% say "家人的量法" "Family measure" %}</summary>
+<input aria-label="{% say '家庭原话' 'Family measure' %}" maxlength="500" data-key="original">
+<select aria-label="{% say '测量依据' 'Measurement basis' %}" data-key="basis"><option value="">—</option><option value="measured">{% say "实测" "Measured" %}</option><option value="estimated">{% say "AI 估算" "AI estimate" %}</option></select></details>
+<button class="plain erase" type="button" aria-label="{% say '删除食材' 'Remove ingredient' %}">×</button>
+</div></template>
+<button class="plain" type="button" id="new-ingredient">＋ {% say "食材" "Ingredients" %}</button>
+<h2>{{ labels.steps }}</h2>
+<div id="step-rows"></div>
+<template id="step-row"><div class="edit-row">
+<label><b>{% say "步骤" "Steps" %} <span class="step-number"></span></b><textarea rows="2" maxlength="10000" dir="auto" data-key="step"></textarea></label>
+{% if not guest %}<div class="step-picker"><label>＋ {% say "步骤照" "Step photo" %}<input type="file" accept="image/jpeg,image/png,image/webp" data-step-file></label>
+<img alt="{% say '上传前预览' 'Photo preview' %}" hidden><button type="button" class="plain" data-unpick hidden>{% say "取消选图" "Clear selection" %}</button></div>{% endif %}
+<button type="button" class="plain erase" aria-label="{% say '删除步骤' 'Remove step' %}">×</button>
+</div></template>
+<button type="button" class="plain" id="new-step">＋ {% say "步骤" "Steps" %}</button>
+{% for key,label,limit,value in notes %}
+<details {% if value %}open{% endif %}><summary>{{ label }}</summary><textarea aria-label="{{ label }}" data-doc="{{ key }}" maxlength="{{ limit }}" dir="auto" rows="2">{{ value }}</textarea></details>
+{% endfor %}
+<details id="edit-memories" {% if doc.story or doc.memories %}open{% endif %}><summary>{% say "家庭记忆" "Family memories" %} · {% say "私藏" "Private" %}</summary>
+{% if doc.story %}<label>{% say "我家的故事" "A family story" %}<textarea data-doc="story" maxlength="2000">{{ doc.story }}</textarea></label>{% endif %}
+<div id="memory-rows"></div>
+<template id="memory-row"><div class="edit-row">
+<select aria-label="{% say '家庭记忆' 'Family memories' %}" data-key="kind">{% for value,label in kinds %}<option value="{{ value }}">{{ label }}</option>{% endfor %}</select>
+<textarea dir="auto" rows="3" maxlength="4000" data-key="text" aria-label="{% say '我家的故事' 'A family story' %}"></textarea>
+<button class="plain erase" type="button" aria-label="{% say '删除记忆' 'Delete memory' %}">×</button></div></template>
+<button type="button" class="plain" id="new-memory">＋ {% say "家庭记忆" "Family memories" %}</button></details>
+{% if doc.highlights %}<fieldset class="picks"><legend>{{ labels.highlights }}</legend>
+<small>{% say "只勾选核实过、愿意放上海报的细节。" "Only tick verified details you want on the poster." %}</small>
+{% for line in doc.highlights %}<label>{% if not guest %}<input type="checkbox" data-approve>{% endif %}<input maxlength="80" data-highlight value="{{ line }}" aria-label="{{ labels.highlights }} {{ forloop.counter }}"></label>{% endfor %}</fieldset>{% endif %}
+<p hidden role="alert" id="editor-error" data-single="{% say '每步写一行。另一步点「＋ 步骤」。' 'Keep each step on one line. Add another step with +.' %}" data-amount="{% say '请核对用量、单位与测量依据。' 'Check amount, unit and measurement basis.' %}" data-missing="{% say '请补上食材名或步骤。' 'Add the ingredient name or step.' %}" data-highlight="{% say '请从配方中选取完整原句，或取消勾选。' 'Use a complete recipe line or untick this highlight.' %}"></p>
+</form>
+<script defer src="{% static 'recipe-editor.js' %}"></script>

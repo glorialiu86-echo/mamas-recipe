@@ -165,9 +165,9 @@
     }
   }
 
-  async function send(form,file,warm,receipts,index,preparedParts) {
+  async function send(form,file,warm,receipts,index,preparedParts,step=false) {
     let receipt=receipts[index];
-    const cut = form.id==="save" && form.elements.cover?.value==="comic" && form.elements.image.coverMask;
+    const cut = !step && form.id==="save" && form.elements.cover?.value==="comic" && form.elements.image.coverMask;
     if (!receipt || receipt.warm!==warm || receipt.cut!==cut) {
       const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
       receipt={id,warm,cut};
@@ -431,15 +431,18 @@
       if (prepared) return;
       if (busy) {event.preventDefault();return;}
       const files=Array.from(input.files);
+      const editor=preview && document.getElementById("recipe-editor");
+      const steps=editor ? [...editor.querySelectorAll("[data-step-file]")].filter(el=>el.files.length) : [];
+      const allFiles=[...files,...steps.map(el=>el.files[0])];
       if (!files.length && !preview) return;
       event.preventDefault();
       status.dataset.photo="1";
-      if (files.length && !form.elements.permission.checked) {
+      if (allFiles.length && !form.elements.permission.checked) {
         status.textContent=message("请先确认照片授权。","Confirm photo permission first.");
         form.elements.permission.focus();
         return;
       }
-      if (files.length>10 || files.reduce((n,f)=>n+f.size,0)>10000000) {
+      if (allFiles.length>10 || allFiles.reduce((n,f)=>n+f.size,0)>10000000) {
         status.textContent=message("一次最多 10 张，共 10 MB。","Up to 10 photos, 10 MB total.");
         return;
       }
@@ -470,6 +473,7 @@
       const warm=!!form.elements.warm?.checked;
       try {
         const keys=[];
+        if(editor) editor.inert=true;
         input.disabled=clear.disabled=true;
         for (const file of files) {
           current=keys.length;
@@ -477,8 +481,16 @@
           if(!form.elements.permission.checked) throw Error(retry);
           keys.push(await send(form,file,warm,receipts,current,batch[current]?.parts));
         }
+        for(const [i,slot] of steps.entries()){
+          if(!form.elements.permission.checked) throw Error(retry);
+          status.textContent=message("正在压缩并保存照片","Preparing photos")+" "+(files.length+i+1)+"/"+allFiles.length;
+          const key=await send(form,slot.files[0],false,slot.receipts ||= [],0,null,true);
+          const field=document.createElement("input");
+          field.type="hidden";field.name="step_photo";field.value=slot.dataset.stepFile+":"+key;
+          form.append(field);
+        }
         current=files.length;
-        if (files.length && (!form.elements.permission.checked || warm!==!!form.elements.warm?.checked)) throw Error(retry);
+        if (allFiles.length && (!form.elements.permission.checked || warm!==!!form.elements.warm?.checked)) throw Error(retry);
         for (const key of keys) {
           const hidden=document.createElement("input");
           hidden.type="hidden";hidden.name="photo_key";hidden.value=key;
@@ -494,7 +506,8 @@
         tiles[current]?.classList.add("failed");
         status.textContent=tiles[current] ? (current+1)+"/"+files.length+" · "+detail : detail;
       } finally {
-        form.querySelectorAll('input[name=photo_key]').forEach(el=>el.remove());
+        if(editor) editor.inert=false;
+        form.querySelectorAll('input[name=photo_key],input[name=step_photo]').forEach(el=>el.remove());
         input.disabled=clear.disabled=prepared=busy=false;
         if (preview) form.dispatchEvent(new Event("cover-release"));
       }

@@ -115,7 +115,7 @@ class GuestPreview(TestCase):
                     self.assertContains(preview, "AI 估算")
                     self.assertEqual(doc["ingredients"][3]["basis"], "estimated")
                 else:
-                    self.assertNotContains(preview, "AI 估算")
+                    self.assertFalse(any(i.get("basis") == "estimated" for i in doc["ingredients"]))
         self.assertFalse(Page.objects.exists())
         self.assertFalse(Family.objects.exists())
 

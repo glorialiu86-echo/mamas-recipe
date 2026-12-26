@@ -230,6 +230,23 @@ def unpack(raw):
     return normalized
 
 
+def blank():
+    return {**dict.fromkeys(fields, ""), "ingredients": [], "steps": [], "no_region": False}
+
+
+def edited(request, original):
+    # The signed preview still binds the account, path, revision and receipt.
+    # Browser edits are a fresh, untrusted interview, never publication metadata.
+    raw = request.POST.get("edited_recipe")
+    if raw is None:
+        if original == blank():
+            raise ValueError
+        return original
+    if len(raw.encode()) > MAX_BYTES or "\x00" in raw:
+        raise ValueError
+    return unpack(raw)
+
+
 def device_copy(doc):
     """A fresh interview document, never a session token or a published export."""
     recipe = {
