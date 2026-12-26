@@ -1655,6 +1655,91 @@ class MobileCommunity(StaticLiveServerTestCase):
 
 
 class MobileTribute(StaticLiveServerTestCase):
+    def test_check_shared_photos_before_first_download(self):
+        from django.contrib.auth.models import User
+
+        from . import media
+        from .models import Family, Tribute
+        from .test_discovery import BASE
+
+        owner = Family.objects.create(manager=User.objects.create_user("keeper"), name="TEST")
+        self.client.force_login(owner.manager)
+        for engine in ("chromium", "webkit"):
+            book = owner.books.create(public=True)
+            portrait = media.fallback(owner, sample_image().read(), None)
+            photo = book.memories.create(public=True, kind="photo", portrait=portrait)
+            page = book.pages.create(number=1, approved=True, doc=BASE, portrait=portrait)
+            Tribute.objects.create(
+                page=page, enabled=True, relation="daughter", photo=photo, revision=photo.revision
+            )
+            with sync_playwright() as pw, getattr(pw, engine).launch() as browser:
+                visitors = browser.new_context(
+                    locale="en",
+                    is_mobile=True,
+                    has_touch=True,
+                    viewport=dict(width=360, height=740),
+                )
+                url = self.live_server_url + page.get_absolute_url()
+                reader, cook = visitors.new_page(), visitors.new_page()
+                cook.goto(url + "thanks/")
+                reader.goto(url + "card/")
+                draft = cook.locator("footer textarea")
+                cook.tap("footer summary")
+                draft.fill("TEST unresolved report")
+                for tab in [reader, cook]:
+                    tab.evaluate("""() => {
+                        window.background = hidden => {
+                            Object.defineProperty(document,'hidden',{value:hidden,configurable:true});
+                            document.dispatchEvent(new Event('visibilitychange'));
+                        };
+                    }""")
+                for tab, image in [(cook, "#cook"), (reader, ".honor-photo")]:
+                    expect(tab.locator(image)).to_be_visible()
+                    tab.evaluate("background(true)")
+                    expect(tab.locator(image)).to_be_hidden(timeout=1000)
+                    tab.evaluate("background(false)")
+                    expect(tab.locator(image)).to_be_visible()
+                    tab.evaluate("background(true)")
+                # Returning offline must not flash the old portrait or erase the report.
+                visitors.set_offline(True)
+                cook.evaluate("background(false)")
+                expect(cook.locator("#refresh-share")).to_be_visible()
+                expect(cook.locator("#cook")).to_be_hidden()
+                expect(cook).to_have_title("Mama’s Recipe")
+                expect(draft).to_have_value("TEST unresolved report")
+                visitors.set_offline(False)
+                cook.evaluate("background(true)")
+                cook.evaluate("background(false)")
+                expect(cook.locator("#cook")).to_be_visible()
+                self.assertIn(BASE["pride"], cook.title())
+                cook.evaluate("background(true)")
+                # A second session withdraws only the photo, leaving both links valid.
+                editor = browser.new_page()
+                editor.context.add_cookies(
+                    [
+                        dict(
+                            name="sessionid",
+                            value=self.client.cookies["sessionid"].value,
+                            url=self.live_server_url,
+                        )
+                    ]
+                )
+                editor.goto(self.live_server_url + f"/r/{book.pk}/memories/")
+                with editor.expect_navigation():
+                    editor.click("button[value=hide]")
+                self.assertEqual(editor.request.get(url + "picture/?shared=1").status, 404)
+                cook.evaluate("background(false)")
+                expect(cook.locator("#cook")).to_be_hidden()
+                expect(cook.locator("#refresh-share")).to_be_visible()
+                expect(draft).to_have_value("TEST unresolved report")
+                expect(cook.locator("#send")).to_be_disabled()
+                reader.evaluate("background(false)")
+                expect(reader.locator(".honor-photo")).to_have_count(0)
+                expect(reader.locator("h1")).to_have_text(BASE["title"])
+                cook.tap("#refresh-share")
+                expect(cook.locator("#cook")).to_have_count(0)
+                expect(cook.locator("h1")).to_contain_text(BASE["pride"])
+
     def test_public_long_image(self):
         import io
         import re
@@ -1767,9 +1852,10 @@ class MobileTribute(StaticLiveServerTestCase):
                     expect(p.locator("#send")).to_be_disabled()
                     expect(p.locator("#copy-link")).to_be_disabled()
                     self.assertEqual(p.request.get(p.evaluate("window.shared.url")).status, 404)
-                    p.tap("#save")
-                    expect(p.locator("#message")).to_contain_text("刷新")
-                    expect(p.locator("#poster")).not_to_be_visible()
+                    expect(p.locator("#save")).to_be_disabled()
+                    expect(p.locator("#refresh-share")).to_be_visible()
+                    expect(p.locator("#cook")).to_be_hidden()
+                    expect(p.locator("h1")).to_be_hidden()
                 finally:
                     browser.close()
 
@@ -4106,6 +4192,26 @@ class MobilePosterLanguage(StaticLiveServerTestCase):
                     expect(p.locator("#postcard .family-side")).to_have_attribute(
                         "href", url + "thanks/?lang=fr"
                     )
+                    # A pending FileReader callback must not restore a stale download.
+                    p.evaluate("""() => {
+                        const read = FileReader.prototype.readAsDataURL;
+                        FileReader.prototype.readAsDataURL = function(blob) {
+                            FileReader.prototype.readAsDataURL = read;
+                            window.finishPoster = () => read.call(this, blob);
+                        };
+                        window.pausePoster = hidden => {
+                            Object.defineProperty(document,'hidden',{value:hidden,configurable:true});
+                            document.dispatchEvent(new Event('visibilitychange'));
+                        };
+                    }""")
+                    p.tap("#save")
+                    expect(p.locator("#download")).to_have_attribute("href", re.compile("blob:"))
+                    p.evaluate("pausePoster(true)")
+                    p.evaluate("pausePoster(false)")
+                    expect(p.locator("#save")).to_be_enabled(timeout=3000)
+                    p.evaluate("finishPoster()")
+                    expect(p.locator("#download")).not_to_have_attribute("href", re.compile(".+"))
+                    expect(p.locator("#id_result")).to_have_value("TEST draft")
                     p.tap("#save")
                     expect(p.locator("#poster")).to_be_visible(timeout=8000)
                     # Returning offline must not leave an unchecked PNG available.

@@ -52,8 +52,9 @@
       controls.forEach(el=>el.disabled=false);
     }
   };
-  async function verify(refresh=false, signal){
-    const latest=await projection(url,signal);
+  async function verify(attempt,refresh=false){
+    const latest=await projection(url);
+    if(attempt!==generation) throw Error();
     if(refresh && info.kind==="recorder") info.honors=latest.content.honors;
     if(refresh && info.kind==="cook"){
       info.awards=latest.content.awards;
@@ -106,8 +107,8 @@
       return plane;
     });
   }
-  async function render(){
-    const qr=await verify(true);
+  async function render(attempt){
+    const qr=await verify(attempt,true);
     const [photo,mask,logo,star,code]=await Promise.all([picture(info.photo),picture(info.mask).catch(()=>null),picture(data.logo),picture(data.star),picture(qr)]);
     const canvas=document.createElement("canvas"), c=canvas.getContext("2d");
     const css=getComputedStyle(document.documentElement);
@@ -363,46 +364,95 @@
       c.imageSmoothingQuality="high";
       c.drawImage(code,Math.round(891-n/2),cook?Math.round((qrY+112-n/2)/3)*3:Math.round(qrY+112-n/2),n,n);
     }
-    await verify();
+    await verify(attempt);
     return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(),"image/png"));
   }
-  let blobURL, pending;
-  // A family can revoke a portrait or a whole tribute while a reader is away.
-  // Hide the PNG until the original public projection is confirmed again.
-  document.addEventListener("visibilitychange", async ()=>{
-    if (!blobURL || !$("poster").hasAttribute("src")) return;
-    pending?.abort();
+  let blobURL, pending, generation=0, drawing=false;
+  // Standalone share pages also show a portrait before anyone generates a PNG.
+  // Keep the inline recipe editor (and its unsent cooking letter) independent.
+  const standalone=$("postcard") ? null : root.closest("main");
+  const initial=JSON.stringify(info), originalTitle=document.title;
+  function pauseShare(){
+    if(standalone){
+      document.title="Mama’s Recipe";
+      standalone.classList.add("checking-share");
+    }
     $("output").hidden=true;
     picker.disabled=button.disabled=$("send").disabled=$("copy-link").disabled=true;
     status.textContent="…";
-    if (document.hidden) return;
+  }
+  function retryShare(){
+    stale();
+    if(!standalone) return;
+    button.disabled=picker.disabled=true;
+    standalone.classList.add("share-unavailable");
+    if($("refresh-share")) return;
+    const refresh=document.createElement("a");
+    refresh.id="refresh-share";
+    refresh.href=url.href;
+    refresh.textContent=data.failed;
+    standalone.prepend(refresh);
+  }
+  document.addEventListener("visibilitychange", async ()=>{
+    if (!standalone && !blobURL && !drawing && !pending) return;
+    pending?.abort();
+    if(drawing){
+      generation++;
+      drawing=false;
+      clearPoster();
+    }
+    pauseShare();
     const controller=new AbortController();
     pending=controller;
+    if (document.hidden) return;
     const timer=setTimeout(()=>controller.abort(),10000);
     try {
-      await verify(false,controller.signal);
+      const latest=await projection(url,controller.signal);
       if (pending!==controller || document.hidden) return;
-      $("output").hidden=false;
+      const current=JSON.stringify(latest.content);
+      if(standalone && current!==initial){
+        // Do not throw away a visitor's unfinished report by reloading.
+        if(standalone.querySelector("textarea")?.value) return retryShare();
+        return location.reload();
+      }
+      if(current!==JSON.stringify(info)) return retryShare();
+      if(standalone){
+        document.title=originalTitle;
+        standalone.classList.remove("checking-share","share-unavailable");
+      }
+      $("refresh-share")?.remove();
+      $("output").hidden=!blobURL;
       status.textContent="";
       picker.disabled=button.disabled=$("send").disabled=$("copy-link").disabled=false;
     } catch {
-      if (pending===controller && !document.hidden) stale();
+      if (pending===controller && !document.hidden) retryShare();
     } finally {
       clearTimeout(timer);
       if (pending===controller) pending=null;
     }
   });
   button.onclick=async ()=>{
+    const attempt=++generation;
+    drawing=true;
+    function failed(){
+      if(attempt!==generation) return;
+      generation++;
+      drawing=false;
+      stale();
+    }
     picker.disabled=button.disabled=true;clearPoster();status.textContent="…";
     try {
       let timer;
       const deadline=new Promise((_,reject)=>{timer=setTimeout(reject,25000);});
-      const blob=await Promise.race([render(),deadline]).finally(()=>clearTimeout(timer));
+      const blob=await Promise.race([render(attempt),deadline]).finally(()=>clearTimeout(timer));
+      if(attempt!==generation) return;
       blobURL=URL.createObjectURL(blob);
       const download=$("download");
       download.href=blobURL;
       const reader=new FileReader();
       reader.onload=()=>{
+        if(attempt!==generation) return;
+        drawing=false;
         $("poster").src=reader.result;
         $("output").hidden=document.hidden;
         $("send").disabled=$("copy-link").disabled=false;
@@ -410,7 +460,7 @@
         $("output").scrollIntoView({block:"start"});
         picker.disabled=button.disabled=false;
       };
-      reader.onerror=stale;
+      reader.onerror=failed;
       reader.readAsDataURL(blob);
       if(navigator.canShare && window.File){
         const files=[new File([blob],download.download,{type:blob.type})];
@@ -422,7 +472,7 @@
           };
         }
       }
-    }catch{stale();}
+    }catch{failed();}
   };
   addEventListener("pageshow",e=>{if(e.persisted)location.reload();});
 })();
