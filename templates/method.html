@@ -4,6 +4,9 @@
 {% if d.ingredients %}<h2>{% say "食材" "Ingredients" %}</h2>
 <ul class="ingredient-list">{% for item in d.ingredients %}<li class="ingredient"><span id="item-{{ forloop.counter }}">{% line p item.name %}</span><strong dir="auto">{% if item.amount or item.unit %}<span translate="no">{% if item.basis == 'estimated' %}{% say "约 " "≈ " %}{% endif %}{{ item.amount|default:gap }} {{ item.unit }}</span>{% if item.basis == 'estimated' %} <small class="estimate">{% say "AI 估算" "AI estimate" %}</small>{% endif %}{% if item|distinct_measure %}<small data-original>{% line p item.original %}</small>{% endif %}{% elif item.original %}<span data-original>{% line p item.original %}</span>{% else %}{{ gap }}{% endif %}</strong></li>{% endfor %}</ul>{% endif %}
 {% if measure_photos %}<div class="reel shared-reel">{% for item in measure_photos %}<a class="photo" href="{{ item.get_absolute_url }}">{% include 'keepsake.html' with compact_image=True %}</a>{% endfor %}</div>{% endif %}
+{% if d.yield_text %}<h3>{% say "产量" "Yield" %}</h3><p translate="no">{{ d.yield_text }}</p>{% endif %}
+{% if d.conditions %}<h3>{% say "工具与条件" "Tools and conditions" %}</h3><p>{% line p d.conditions %}</p>{% endif %}
+{% if d.substitutes %}<h3>{% say "替代材料" "Substitutions" %}</h3><p>{% line p d.substitutes %}</p>{% endif %}
 {% if d.steps %}
 <div class="method-heading" id="directions"><h2>{% say "做法" "Method" %}</h2>
 {% if public %}<button type="button" id="one-step" class="plain" aria-controls="steps" aria-pressed="false" hidden data-all="{% say '看全部步骤' 'Show all steps' %}">{% say "一步一步看" "One step at a time" %}</button>{% endif %}</div>
@@ -15,8 +18,5 @@
 {% if not blocked %}<a href="#write" id="after-steps" hidden>{% say "给家人捎句话" "Write to the family" %} →</a>{% endif %}</div>{% endif %}
 {% endif %}
 {% if d.cues %}<h3>{% say "怎么判断" "What to look for" %}</h3><p>{% line p d.cues %}</p>{% endif %}
-{% if d.conditions %}<h3>{% say "工具与条件" "Tools and conditions" %}</h3><p>{% line p d.conditions %}</p>{% endif %}
-{% if d.yield_text %}<h3>{% say "产量" "Yield" %}</h3><p translate="no">{{ d.yield_text }}</p>{% endif %}
-{% if d.substitutes %}<h3>{% say "替代材料" "Substitutions" %}</h3><p>{% line p d.substitutes %}</p>{% endif %}
 {% if d.storage %}<h3>{% say "保存" "Storage" %}</h3><p>{% line p d.storage %}</p>{% endif %}
 </section>

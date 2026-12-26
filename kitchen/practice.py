@@ -282,6 +282,14 @@ Limits: source, substitutions, effect and problems 1000 characters each, changes
 Follow this version. Do not promise identical results for variable amounts or infer permission for indefinite storage or repeated reheating from family habits. Preserve original household words. Distinguish measured from estimated (AI approximation). Do not scale estimates or gestures as exact values. Check yield and units before scaling. For local substitutions distinguish 'Family original' from 'AI suggestion' and ask me to choose. State uncertainties. Never invent the family's measurements. Give one step at a time with observable cues, then wait for confirmation. Keep clean, separate raw and cooked food, cook thoroughly, store safely and use safe water and ingredients. Pause for local official guidance if safety is unclear. Appearance alone cannot prove safety.
 Start only with preparation questions.""",
         )
+        if lesson.get("steps"):
+            intro += t(
+                "我想核对某一步原文时，给出 source 末尾加 #step-N 的纯文本地址。"
+                "N 是 steps 从 1 起的原序号，不能用教学轮次。AI 新增的步骤没有原文链接。不搜索或访问地址。",
+                " If I ask to check an original step, give the plain text source URL with #step-N "
+                "appended. N is the one-based position in steps, never the coaching turn. "
+                "No reference for AI additions. Do not search or open URLs.",
+            )
         if allow_notes:
             label = t("导入复现记录", "Import your cooking notes")
             handoff = t(
