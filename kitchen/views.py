@@ -571,6 +571,7 @@ def guest_review(r, doc, token, signup_form=None, login_form=None):
         dict(
             guest=True,
             doc=doc,
+            device_copy=intake.device_copy(doc),
             entries=memories.extract(doc.copy()),
             gaps=intake.missing(doc),
             token=token,

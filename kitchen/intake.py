@@ -230,6 +230,20 @@ def unpack(raw):
     return normalized
 
 
+def device_copy(doc):
+    """A fresh interview document, never a session token or a published export."""
+    recipe = {
+        key: value
+        for key, value in doc.items()
+        if key in protocol.intake["properties"]["recipe"]["properties"] and value
+    }
+    text = json.dumps(
+        {"format": "mama/1", "recipe": recipe}, ensure_ascii=False, separators=(",", ":")
+    )
+    # Normalization can expand a compact reply. Never offer an unusable file.
+    return text if len(text.encode()) <= MAX_BYTES else ""
+
+
 def missing(d):
     checks = [
         ("title", "菜名", "dish name"),

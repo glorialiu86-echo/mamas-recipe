@@ -119,6 +119,37 @@ class GuestPreview(TestCase):
         self.assertFalse(Page.objects.exists())
         self.assertFalse(Family.objects.exists())
 
+    def test_device_copy_is_only_a_reimportable_interview(self):
+        from . import intake, protocol
+
+        for name in ("chatgpt-draft", "gemini-draft", "chatgpt-measures-update"):
+            raw = (Path(__file__).parent / "fixtures" / (name + ".txt")).read_text()
+            original = intake.unpack(raw)
+            preview = self.client.post("/start/", dict(raw=raw))
+            file = preview.context["device_copy"]
+            packet = protocol.parse(file, interview=True)
+            self.assertNotIn("pride", packet["recipe"])
+            self.assertNotIn(preview.context["token"], file)
+            self.assertEqual(intake.unpack(file), original)
+            self.assertLessEqual(len(file.encode()), intake.MAX_BYTES)
+            with patch("django.core.signing.time.time", return_value=time.time() + 86400):
+                later = Client().post("/start/", dict(raw=file))
+            self.assertEqual(later.context["doc"], original)
+            self.assertNotEqual(later.context["token"], preview.context["token"])
+        self.assertFalse(Family.objects.exists())
+        self.assertFalse(Page.objects.exists())
+        self.assertFalse(Memory.objects.exists())
+
+    def test_compact_reply_can_still_be_kept_if_normalization_exceeds_limit(self):
+        from . import intake
+
+        raw = '{"recipe":{"ingredients":["TEST"]}}'
+        with patch.object(intake, "MAX_BYTES", len(raw)):
+            preview = self.client.post("/start/", dict(raw=raw))
+            self.assertContains(preview, "TEST")
+            self.assertNotContains(preview, 'id="device-copy"')
+            self.assertContains(preview, 'id="guest-access"')
+
     def test_private_until_confirmed(self):
         draft = json.loads(self.raw)
         draft["recipe"]["pride"] = "FORGED"
@@ -131,6 +162,8 @@ class GuestPreview(TestCase):
         entry = dict(self.entry, guest_token=preview.context["token"])
         retry = self.client.post("/start/keep/", {**entry, "password2": "oops"})
         self.assertContains(retry, "团圆汤")
+        self.assertEqual(retry.context["device_copy"], preview.context["device_copy"])
+        self.assertNotIn(self.entry["password1"], retry.context["device_copy"])
         review = self.client.post("/start/keep/", entry)
         self.assertContains(review, "id_pride")
         self.assertFalse(Page.objects.exists())
