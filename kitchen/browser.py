@@ -2589,6 +2589,88 @@ class MobileReading(StaticLiveServerTestCase):
         self.assertEqual(CoverTranslation.objects.count(), 2)
         self.assertFalse(CoverUsage.objects.exists())
 
+    def test_ready_caption_while_relationship_is_pending(self):
+        from concurrent.futures import ThreadPoolExecutor
+
+        from django.contrib.auth.models import User
+        from django.db import connections
+
+        from . import covers, translations
+        from .models import CoverTranslation, CoverUsage, Family
+
+        cache.clear()
+        family = Family.objects.create(name="TEST", manager=User.objects.create_user("partial"))
+        page = family.books.create(public=True).pages.create(
+            number=1,
+            approved=True,
+            doc=dict(
+                title="测试菜名",
+                pride="测试原话",
+                language="zh",
+                country="CN",
+                cook="TEST",
+                relation="街角的小姨",
+                ingredients=[],
+                steps=["TEST METHOD"],
+            ),
+        )
+
+        def deliver(locale, part):
+            try:
+                if part == "family":
+                    page.translations[locale] = ["F " + s for s in translations.lines(page.doc)]
+                    page.save(update_fields=["translations"])
+                else:
+                    key = (
+                        covers.identity(page, locale)
+                        if part == "caption"
+                        else covers.role_key(page, locale)
+                    )
+                    ready = (
+                        dict(title="TEST TITLE", pride="TEST QUOTE")
+                        if part == "caption"
+                        else dict(relation="TEST ROLE")
+                    )
+                    self.assertEqual(
+                        CoverTranslation.objects.filter(pk=key).update(ready=ready, due=None), 1
+                    )
+            finally:
+                connections.close_all()
+
+        with (
+            self.settings(COVER_QUEUE=True),
+            sync_playwright() as pw,
+            ThreadPoolExecutor(max_workers=1) as pool,
+        ):
+            for engine, locale in [(pw.chromium, "es"), (pw.webkit, "fr")]:
+                with self.subTest(locale=locale), engine.launch() as browser:
+                    p = browser.new_page(
+                        locale=locale,
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport=dict(width=320, height=780),
+                    )
+                    with p.expect_response("**/cards/translation/?*"):
+                        p.goto(self.live_server_url + "/")
+                    pool.submit(deliver, locale, "caption").result(timeout=4)
+                    expect(p.locator(".pride .reading")).to_have_text("TEST QUOTE")
+                    expect(p.locator(".card-title .reading")).to_have_text("TEST TITLE")
+                    expect(p.locator(".device-label")).to_have_count(1)
+                    expect(p.locator(".card-role")).to_have_text("街角的小姨")
+                    p.tap("#shelf-switch")
+                    pool.submit(deliver, locale, "family").result(timeout=4)
+                    expect(p.locator(".pride .reading")).to_have_text("F 测试原话")
+                    expect(p.locator(".pride .source")).to_be_visible()
+                    expect(p.locator(".device-label")).to_have_count(0)
+                    pool.submit(deliver, locale, "role").result(timeout=4)
+                    expect(p.locator(".card-role .reading")).to_have_text("TEST ROLE")
+                    expect(p.locator(".card-role .source")).to_be_visible()
+                    p.tap("#shelf-switch")
+                    expect(p.locator(".pride .reading")).to_be_visible()
+                    expect(p.locator(".card-title .reading")).to_have_text("F 测试菜名")
+                    expect(p.locator(".device-label")).to_have_count(1)
+        self.assertFalse(CoverUsage.objects.exists())
+
     def test_first_visit_recovers_without_duplicate_translation(self):
         from concurrent.futures import ThreadPoolExecutor
         from unittest.mock import patch
