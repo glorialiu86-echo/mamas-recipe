@@ -3039,12 +3039,12 @@ class AcrossTables(StaticLiveServerTestCase):
                     if (location.hash !== "#recipe") return;
                     requestAnimationFrame(()=>{
                       document.querySelector("#recipe").scrollIntoView();
-                      window.lateAnchor = true;
+                      document.querySelector("#recipe").dataset.lateAnchor = "applied";
                     });
                   }, {once:true});
                 })""")
                 p.reload()
-                p.wait_for_function("window.lateAnchor === true")
+                expect(p.locator("#recipe")).to_have_attribute("data-late-anchor", "applied")
                 expect(p.locator(".ingredient input").first).to_be_checked()
                 expect(p.locator("#steps li:visible")).to_have_text("第二步待确认")
                 expect(p.locator("#step-count")).to_have_text("2 / 2")
