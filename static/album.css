@@ -505,7 +505,9 @@ nav .login-link {white-space:nowrap;flex:none}
 .diff-change {padding:12px 0;border-top:1px solid #532f2430}
 .diff-change strong {display:block;color:var(--rust);margin-bottom:6px}
 .diff-change strong span {font-size:1.28em;line-height:1}
-.diff-change div {display:grid;grid-template-columns:minmax(3em,24%) 1fr;gap:8px;align-items:baseline}
+.diff-change div,.diff-yield div {display:grid;grid-template-columns:minmax(4em,32%) minmax(0,1fr);gap:8px;align-items:baseline}
+.diff-yield {margin-bottom:12px}
+.practice-diff .paired>.source {margin:0 0 .4em}
 .diff-change p {margin:.3em 0}
 #write .adjustment details {border:0;padding:0;margin:0;overflow-wrap:anywhere}
 #write select {min-height:44px}
