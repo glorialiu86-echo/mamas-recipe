@@ -109,6 +109,65 @@ def mine(r):
     return redirect(me(r) or "/")
 
 
+@transaction.atomic
+def remove_star(family, book_id, membership=None):
+    stars = Book.stars.through.objects.filter(book_id=book_id, family=family)
+    if membership is not None:
+        stars = stars.filter(pk=membership)
+    if stars.delete()[0]:
+        SupportOrigin.objects.filter(book_id=book_id, family=family).delete()
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+def collection(r, agreements=False):
+    family = me(r)
+    if not family:
+        raise Http404
+    relation = Book.agreements if agreements else Book.stars
+    own = relation.through.objects.filter(family=family).order_by("-pk")
+    if r.method == "POST":
+        key = r.POST.get("remove", "")
+        if not re.fullmatch(r"[1-9][0-9]{0,17}", key):
+            raise Http404
+        # Use the original membership, so a stale form cannot undo a new choice.
+        with transaction.atomic():
+            row = get(own.select_for_update(), pk=key)
+            if agreements:
+                row.delete()
+            else:
+                remove_star(family, row.book_id, row.pk)
+        return redirect(r.get_full_path())
+
+    entries = Paginator(own, 18).get_page(r.GET.get("page"))
+    # Page the viewer's own records first. A missing public card only allows removal.
+    visible_pages = Page.objects.filter(book_id__in=[row.book_id for row in entries]).exclude(
+        book__family_id__in=community.ignored(family)
+    )
+    latest = (
+        catalog.current_pages(visible_pages)
+        .select_related("book__family", "portrait")
+        .annotate(shared_cover=F("portrait__memory__public"))
+    )
+    lookup = {page.book_id: page for page in latest}
+    cards = list(lookup.values())
+    covers.prepare(cards, r)
+    for row in entries:
+        row.card = lookup.get(row.book_id)
+        if agreements and row.card:
+            row.choice = alignments.selected(row.card.book.alignment)["name"]
+    return render(
+        r,
+        "collection.html",
+        dict(
+            entries=entries,
+            cards=cards,
+            agreements=agreements,
+            has_agreements=not agreements and family.agreed_recipes.exists(),
+        ),
+    )
+
+
 def public_books(family):
     return family.books.filter(public=True, hidden=False, pages__approved=True).distinct()
 
@@ -1146,9 +1205,7 @@ def action(r, pk, v):
                 SupportOrigin.objects.create(book=b, family=f, country=f.home_country)
         return cheers.respond(r, p, f, created=created)
     elif a == "unstar":
-        with transaction.atomic():
-            b.stars.remove(f)
-            SupportOrigin.objects.filter(book=b, family=f).delete()
+        remove_star(f, b.pk)
         return cheers.respond(r, p, f)
     elif a == "propose" and b.family == f and b.parent_id:
         if community.blocked(f, b.parent.book.family):

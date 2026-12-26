@@ -1,0 +1,34 @@
+{% extends 'base.html' %}{% load words %}
+{% block title %}{% if agreements %}{% say "我赞同的判定" "My agreements" %}{% else %}{% say "我的收藏" "My favorites" %}{% endif %} · Mama’s Recipe{% endblock %}
+{% block main %}
+{% if agreements %}<a href="{% url 'favorites' %}">← {% say "我的收藏" "My favorites" %}</a>
+<h1>{% say "我赞同的判定" "My agreements" %}</h1>
+{% else %}<a href="/mine/">← {% say "相册" "Our album" %}</a>
+<h1>{% include "icon.html" with name="star" filled=True only %} {% say "我的收藏" "My favorites" %}</h1>
+{% if has_agreements %}<a href="{% url 'agreements' %}">{% say "我赞同的判定" "My agreements" %} ↗</a>{% endif %}
+{% endif %}
+{% if cards %}{% include "shelf_switch.html" %}{% endif %}
+{% if entries %}
+<div class="snapshots">
+{% for entry in entries %}
+<div class="saved-entry">
+<div id="saved-{{ entry.pk }}">
+{% if entry.card %}{% include 'pride.html' with p=entry.card %}
+{% else %}<small>{% say "暂不可见" "Currently unavailable" %} · #{{ entry.book_id }}</small>{% endif %}
+</div>
+<form method="post">{% csrf_token %}
+{% if entry.choice %}<strong>{{ entry.choice }}</strong>{% endif %}
+<button class="plain" name="remove" value="{{ entry.pk }}" aria-describedby="saved-{{ entry.pk }}">{% if agreements %}{% say "撤销赞同" "Undo agreement" %}{% else %}{% say "收回星星" "Remove my Star" %}{% endif %}</button>
+</form></div>
+{% endfor %}
+</div>
+{% if entries.has_other_pages %}<div class="row turnpage">
+{% if entries.has_previous %}<a href="?page={{ entries.previous_page_number }}">← {% say "上一页" "Previous" %}</a>{% endif %}
+{{ entries.number }} / {{ entries.paginator.num_pages }}
+{% if entries.has_next %}<a href="?page={{ entries.next_page_number }}">{% say "下一页" "Next" %} →</a>{% endif %}
+</div>{% endif %}
+{% else %}
+{% if not agreements %}<p>{% say "给喜欢的菜点颗星，就能在这里找到它。" "Star a dish to save it here." %}</p>{% endif %}
+<a class="btn" href="/search/">{% say "探索" "Explore" %} ↗</a>
+{% endif %}
+{% endblock %}

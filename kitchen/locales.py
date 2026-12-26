@@ -163,6 +163,10 @@ Letter deleted.|Carta eliminada.|Lettera eliminata.|Lettre supprimée.|便りを
 With photo|Con foto|Con foto|Avec photo|写真付き|Com foto|Mit Foto|사진 첨부
 Delete letter|Eliminar carta|Elimina lettera|Supprimer la lettre|便りを削除|Excluir carta|Brief löschen|편지 삭제
 This permanently deletes the letter and any attached photo.|La carta y la foto adjunta se eliminarán de forma permanente.|La lettera e l’eventuale foto allegata saranno eliminate definitivamente.|La lettre et son éventuelle photo seront supprimées définitivement.|便りと添付写真は削除され、元に戻せません。|A carta e a foto anexada serão excluídas permanentemente.|Der Brief und ein angehängtes Foto werden endgültig gelöscht.|편지와 첨부 사진은 삭제되며 복구할 수 없습니다.
+My favorites|Mis favoritos|I miei preferiti|Mes favoris|お気に入り|Meus favoritos|Meine Favoriten|내 즐겨찾기
+My agreements|Clasificaciones que apoyé|Classificazioni che ho approvato|Classements que j’ai approuvés|賛成した判定|Classificações que apoiei|Meine Zustimmungen|내가 동의한 판정
+Currently unavailable|No disponible por ahora|Al momento non disponibile|Indisponible pour le moment|現在表示できません|Indisponível no momento|Derzeit nicht verfügbar|지금은 볼 수 없어요
+Star a dish to save it here.|Dale una estrella a un plato para guardarlo aquí.|Dai una stella a un piatto per salvarlo qui.|Donnez une étoile à un plat pour le retrouver ici.|星をつけた料理がここに並びます。|Dê uma estrela a um prato para guardá-lo aqui.|Gib einem Gericht einen Stern, um es hier zu speichern.|요리에 별을 누르면 여기에 저장돼요.
 My cooking letters|Mis cartas de cocina|Le mie lettere dalla cucina|Mes lettres de cuisine|作って送ったお便り|Minhas cartas da cozinha|Meine Küchenbriefe|내가 보낸 요리 기록
 Start a family album|Crear un álbum familiar|Crea un album di famiglia|Créer un album de famille|家族のアルバムを作る|Criar um álbum de família|Familienalbum anlegen|가족 앨범 만들기
 Welcome home|Bienvenido a casa|Bentornati a casa|Bienvenue à la maison|おかえりなさい|Boas-vindas|Willkommen zu Hause|어서 오세요

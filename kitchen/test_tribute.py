@@ -160,6 +160,23 @@ class TributeTest(TestCase):
         info = self.anon.get(self.link + "?check=1").json()
         self.assertEqual((info["likes"], info["made"], info["places"]), (0, 1, []))
 
+    def test_removing_favorite_refreshes_poster_and_public_reach(self):
+        self.confirm(self.preview())
+        reader = self.other.family
+        reader.home_country = "FR"
+        reader.save()
+        self.guest.post(self.url + "action/", dict(action="star"))
+        check = self.link + "?check=1"
+        art = self.link + "?art=1&lang=zh"
+        self.assertEqual(self.anon.get(check).json()["likes"], 1)
+        self.assertTrue(self.anon.get(check).json()["places"])
+        self.assertEqual(self.anon.get(art).json()["content"]["awards"][0]["count"], 1)
+        star = Book.stars.through.objects.get(family=reader, book=self.p.book)
+        self.guest.post("/mine/stars/", {"remove": star.pk})
+        current = self.anon.get(check).json()
+        self.assertEqual((current["likes"], current["places"]), (0, []))
+        self.assertEqual(self.anon.get(art).json()["content"]["awards"], [])
+
     def test_withdrawal_is_independent(self):
         token = self.preview()
         self.confirm(token)

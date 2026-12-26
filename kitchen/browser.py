@@ -2907,6 +2907,47 @@ class ParallelAlbum(StaticLiveServerTestCase):
 
 
 class AcrossTables(StaticLiveServerTestCase):
+    def test_star_then_find_in_my_album(self):
+        from .tests import Journey
+
+        Journey.setUp(self)
+        Journey.save(self, image=sample_image(), permission="on")
+        Journey.publish(self)
+        self.p.book.memories.filter(kind="photo").update(public=True)
+        for engine, lang, script in [("chromium", "zh-CN", True), ("webkit", "de", False)]:
+            with self.subTest(engine=engine):
+                with sync_playwright() as pw, getattr(pw, engine).launch() as browser:
+                    page = browser.new_page(
+                        locale=lang,
+                        is_mobile=True,
+                        has_touch=True,
+                        java_script_enabled=script,
+                        viewport=dict(width=320, height=660),
+                    )
+                    page.context.add_cookies(
+                        [
+                            dict(
+                                name="sessionid",
+                                value=self.guest.cookies["sessionid"].value,
+                                url=self.live_server_url,
+                            )
+                        ]
+                    )
+                    page.set_default_timeout(4000)
+                    page.goto(self.live_server_url + self.url)
+                    page.tap("#star button")
+                    expect(page.locator("#star button")).to_have_attribute("aria-pressed", "true")
+                    page.goto(self.live_server_url + "/mine/")
+                    page.tap(".saved-link")
+                    expect(page.locator(".moment img")).to_be_visible()
+                    expect(page.locator(".pride")).to_contain_text(self.form["pride"])
+                    page.tap(".moment")
+                    expect(page.locator("#star button")).to_have_attribute("aria-pressed", "true")
+                    page.goto(self.live_server_url + "/mine/stars/")
+                    page.tap(".saved-entry button")
+                    expect(page.locator(".saved-entry")).to_have_count(0)
+                self.assertFalse(self.p.book.stars.exists())
+
     def test_remove_sent_letter_without_source(self):
         from django.contrib.auth.models import User
 
