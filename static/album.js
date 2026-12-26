@@ -294,6 +294,12 @@ function prepareReader(letter=null) {
     ...document.querySelectorAll("#story .pride,#recipe .ingredient>span,#recipe [data-original],#steps li,#recipe p:not([translate=no])")
   ];
   const rows = nodes.map(el => (el.querySelector(".source") || el).textContent);
+  // Original and actual values may be written in different languages. A
+  // detector for the author's prose cannot select a model for both.
+  const comparison = nodes.map(el => el.dataset.letterLine === "comparison");
+  if (comparison.includes(true)) {
+    context = "The original and actual amounts may use different languages. Translate each line from its own language. Preserve ingredient identities, household measures and uncertainty. ";
+  }
   const ref = Array.from(crypto.getRandomValues(new Uint32Array(2))).join("-");
   const subject = letter ? "public cooking letter" : "public family recipe from "+sourceLanguage;
   control("reader-prompt").value =
@@ -306,7 +312,12 @@ function prepareReader(letter=null) {
         lines.some((text,i) => typeof text !== "string" || !text.trim() ||
         text.length > 40000 || !sameNumbers(rows[i],text))) throw Error();
     nodes.forEach((el,i) => {
-      el.replaceChildren(pairedText(lines[i],targetLanguage,rows[i],info.source || sourceLanguage || "und"));
+      if (comparison[i] && lines[i] === rows[i]) {
+        el.textContent = rows[i];
+        return;
+      }
+      const lang = comparison[i] ? "und" : info.source || sourceLanguage || "und";
+      el.replaceChildren(pairedText(lines[i],targetLanguage,rows[i],lang));
     });
     activate(message);
   }
@@ -329,7 +340,7 @@ function prepareReader(letter=null) {
   return async function onDevice() {
     if (info.prepared === "yes" || !window.Translator) return;
     if (letter) {
-      sourceLanguage = await detectLetter(rows);
+      sourceLanguage = await detectLetter(rows.filter((_, i) => !comparison[i]));
       if (!sourceLanguage || sourceLanguage.split("-")[0] === targetLanguage || personal) return;
     }
     const opts = {sourceLanguage,targetLanguage};
@@ -339,9 +350,9 @@ function prepareReader(letter=null) {
       const engine = await Translator.create(opts);
       try {
         const lines = [];
-        for (const raw of rows) {
+        for (const [i, raw] of rows.entries()) {
           if (personal) return;
-          lines.push(await engine.translate(raw));
+          lines.push(comparison[i] ? raw : await engine.translate(raw));
         }
         if (!personal && lines.some((s,i)=>s!==rows[i])) render(lines,info.device);
       } finally { engine.destroy(); }

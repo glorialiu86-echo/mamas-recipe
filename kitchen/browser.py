@@ -2219,7 +2219,8 @@ class MobileReading(StaticLiveServerTestCase):
                         language="en",
                         country="US",
                         region="Wisconsin",
-                        ingredients=["NO_MATERIAL"],
+                        yield_text="2 servings",
+                        ingredients=["NO_MATERIAL", {"name": "Milk", "amount": "½", "unit": "l"}],
                         steps=["Test 1"],
                         cues="Unknown",
                         conditions="Unknown",
@@ -2238,6 +2239,13 @@ class MobileReading(StaticLiveServerTestCase):
             city="NO_CITY",
             result="La familia se reunió.\n¡Gracias!",
             changes="Prueba 12°C",
+            practice=dict(
+                actual_yield="4 personas",
+                items=[
+                    dict(action="swap", ref=2, name="Leche de avena", amount="1",
+                         unit="l", reason="Es local")
+                ],
+            ),
         )
         second = Note.objects.create(page=page, family=other, kind="attempt", result="OTHER_LETTER")
         self.client.force_login(manager)
@@ -2306,9 +2314,18 @@ class MobileReading(StaticLiveServerTestCase):
                 for forbidden in ("NO_", "PRIVATE_LABEL", "OTHER_LETTER"):
                     self.assertNotIn(forbidden, prompt)
                 payload = json.loads(prompt.splitlines()[-1])
-                self.assertEqual(payload["lines"], [note.result, note.changes])
-                answer = dict(ref=payload["ref"], lines=["模拟译文", "标记 12°C"])
-                for bad in (dict(answer, ref="wrong"), dict(answer, lines=["模拟", "标记 12°F"])):
+                originals = [
+                    note.result, note.changes, "2 servings", "4 personas",
+                    "Milk ½ l", "Leche de avena 1 l", "Es local",
+                ]
+                self.assertEqual(payload["lines"], originals)
+                lines = ["模拟译文", "标记 12°C", "2 份", "4 人", "牛奶 ½ l", "燕麦奶 1 l", "本地有售"]
+                answer = dict(ref=payload["ref"], lines=lines)
+                for bad in (
+                    dict(answer, ref="wrong"),
+                    dict(answer, lines=[lines[0], "标记 12°F", *lines[2:]]),
+                    dict(answer, lines=[*lines[:4], "牛奶 ½ ml", *lines[5:]]),
+                ):
                     p.fill(f"#reader-answer{note.pk}", json.dumps(bad))
                     p.click(f"#reader-apply{note.pk}")
                     expect(scope.locator("[role=alert]")).not_to_be_empty()
@@ -2316,6 +2333,8 @@ class MobileReading(StaticLiveServerTestCase):
                 p.fill(f"#reader-answer{note.pk}", json.dumps(answer))
                 p.click(f"#reader-apply{note.pk}")
                 expect(scope.locator(".reading").first).to_have_text("模拟译文")
+                expect(scope.locator(".diff-change .reading")).to_have_text(lines[4:])
+                expect(scope.locator(".diff-change .source")).to_have_text(originals[4:])
                 p.click("#original")
                 expect(scope.locator(".reading").first).to_be_visible()
                 p.click(f"#original{note.pk}")
@@ -2325,6 +2344,8 @@ class MobileReading(StaticLiveServerTestCase):
                 p.goto(link)
                 expect(p.locator(".reading-tools details").first).to_be_visible()
                 self.assertNotIn("模拟译文", p.locator("body").inner_text())
+                standalone = json.loads(p.input_value(f"#reader-prompt{note.pk}").splitlines()[-1])
+                self.assertEqual(standalone["lines"], originals)
                 self.assertEqual(posted, [])
                 p = browser.new_page(locale="zh-CN")
                 p.add_init_script("""Object.defineProperty(window,'LanguageDetector',{value:{
@@ -2336,6 +2357,7 @@ class MobileReading(StaticLiveServerTestCase):
                     letter.scroll_into_view_if_needed()
                     expect(letter.locator(".reading").first).to_contain_text("es > zh La familia")
                     expect(letter.locator(".source").first).to_have_text(note.result)
+                    expect(letter.locator(".diff-change bdi .reading")).to_have_count(0)
                     expect(p.locator(f'[data-letter="{second.pk}"] .reading')).to_have_count(0)
                 p = browser.new_page(locale="zh-CN")
                 p.add_init_script("""Object.defineProperty(window,'Translator',{value:{availability:()=>new Promise(()=>{})}});
