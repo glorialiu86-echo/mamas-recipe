@@ -31,3 +31,8 @@
   .scan-card .fan-kit :is(button,.poster-lang,.send-options) {display:none}
   .scan-card .fan-kit:not(:has(.family-side)) {display:none}
 }
+
+/* Keep scroll position during a short check. Leave an unfinished report accessible. */
+main.checking-share > :not(footer,#refresh-share) {visibility:hidden}
+main.share-unavailable > :not(footer,#refresh-share) {display:none!important}
+#refresh-share {display:block;padding:20px 8px;text-align:center;text-decoration:underline}
