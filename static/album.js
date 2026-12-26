@@ -884,12 +884,20 @@ if (kitchen) {
       if (saved.atStep) window.addEventListener("pageshow", event=>{
         if (event.persisted || !single) return;
         if (linkedStep()<0 && !["","#recipe","#directions"].includes(location.hash)) return;
-        requestAnimationFrame(()=>{
+        // Let the first paint apply the browser's fragment scroll. Never
+        // pull the cook back if they already started interacting.
+        const hash=location.hash, inputs=["pointerdown","keydown","wheel","touchstart"];
+        let touched=false;
+        const cancel=()=>{touched=true;};
+        for (const type of inputs) window.addEventListener(type,cancel,{passive:true});
+        requestAnimationFrame(()=>requestAnimationFrame(()=>{
+          for (const type of inputs) window.removeEventListener(type,cancel);
+          if (touched || !single || location.hash!==hash) return;
           const bounds = steps[index].getBoundingClientRect();
           if (bounds.top >= innerHeight || bounds.bottom <= 0) {
             byId("directions").scrollIntoView({block:"start"});
           }
-        });
+        }));
       },{once:true});
     }
     // Some engines stop accepting history writes before pagehide.

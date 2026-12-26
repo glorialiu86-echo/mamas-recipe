@@ -3033,7 +3033,18 @@ class AcrossTables(StaticLiveServerTestCase):
                         atStep=True,
                     ),
                 )
+                # Reproduce a webview applying #recipe after the first restore callback.
+                p.add_init_script("""document.addEventListener("DOMContentLoaded", ()=>{
+                  window.addEventListener("pageshow", ()=>{
+                    if (location.hash !== "#recipe") return;
+                    requestAnimationFrame(()=>{
+                      document.querySelector("#recipe").scrollIntoView();
+                      window.lateAnchor = true;
+                    });
+                  }, {once:true});
+                })""")
                 p.reload()
+                p.wait_for_function("window.lateAnchor === true")
                 expect(p.locator(".ingredient input").first).to_be_checked()
                 expect(p.locator("#steps li:visible")).to_have_text("第二步待确认")
                 expect(p.locator("#step-count")).to_have_text("2 / 2")
