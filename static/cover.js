@@ -78,8 +78,11 @@
   const preview=panel.querySelector("img"),quote=panel.querySelector("blockquote");
   if(!original || !window.Worker || !window.WebAssembly) return;
   const tip=original.previousElementSibling;
+  const offer=document.getElementById("cover-on-demand");
+  const activate=document.getElementById("try-cover");
   let job,revision=0,removeLayer,prepared;
   const radios=panel.querySelectorAll("input");
+  const controls=activate ? [...radios,activate] : radios;
   function stop(){
     revision++;
     if(job){
@@ -95,6 +98,7 @@
     if(removeLayer) removeLayer();
     removeLayer=null;
     panel.hidden=true;
+    if(offer) offer.hidden=true;
     preview.removeAttribute("src");
     form.elements.cover.value="comic";
   }
@@ -111,11 +115,24 @@
   radios.forEach(r=>r.onchange=show);
   input.addEventListener("change",reset);
   form.addEventListener("reset",reset);
-  form.addEventListener("cover-freeze",()=>{stop();radios.forEach(r=>r.disabled=true);});
-  form.addEventListener("cover-release",()=>radios.forEach(r=>r.disabled=false));
-  function prepareCover(){
+  form.addEventListener("cover-freeze",()=>{stop();controls.forEach(r=>r.disabled=true);});
+  form.addEventListener("cover-release",()=>controls.forEach(r=>r.disabled=false));
+  // Read only the browser's data preference and broad connection class, per
+  // selection. Never download a test asset or send network details to the server.
+  function selected(){
+    const connection=navigator.connection;
+    const defer=offer?.hasAttribute("data-saver") || connection?.saveData ||
+      ["slow-2g","2g","3g"].includes(connection?.effectiveType);
+    prepareCover(defer);
+  }
+  if(activate) activate.onclick=()=>{
+    if(!offer.hidden) prepareCover(false);
+  };
+  function prepareCover(defer){
     const w=original.naturalWidth,h=original.naturalHeight;
     if(!input.files.length || input.disabled || w*h>Number(document.body.dataset.photoPixels) || Math.min(w,h)<192 || w/h<.54 || w/h>2.2) return;
+    if(offer) offer.hidden=!defer;
+    if(defer) return;
     const current=revision;
     try{
       const canvas=square(),ctx=canvas.getContext("2d");
@@ -157,8 +174,8 @@
       worker.postMessage(bytes,[bytes.buffer]);
     }catch{stop();}
   }
-  original.addEventListener("load",prepareCover);
+  original.addEventListener("load",selected);
   // album.js unhides the original only after its load event passes validation.
   // A slow deferred script can arrive after that event has already fired.
-  if(!original.hidden) prepareCover();
+  if(!original.hidden) selected();
 })();
