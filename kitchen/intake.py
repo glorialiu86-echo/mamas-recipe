@@ -9,7 +9,7 @@ from django.conf import settings
 from django.core import signing
 from jsonschema import ValidationError
 
-from . import measures, places, protocol
+from . import measures, places, protocol, translations
 from .forms import fields, initial
 from .locales import LANGUAGES, READING
 from .templatetags.words import language_name
@@ -387,30 +387,64 @@ def changes(before, after):
     ]
 
 
+# A follow-up is in the same kitchen, unlike a translation. Look for common
+# written units too, without converting or guessing any household measure.
+REVISION_NUMBER = re.compile(
+    translations.NUMBER_TOKEN
+    + r"(?:[ \t\u00a0\u202f\u3000]*(?:千克|公斤|毫克|克|毫升|升|分钟|小时|秒|天|汤匙|茶匙|"
+    r"(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?)(?![a-z])))?",
+    re.I,
+)
+
+
+def revision_numbers(text):
+    for match in REVISION_NUMBER.finditer(text):
+        yield "".join(match[0].split())
+
+
 def recheck(before, after, export):
     """Point back to the conversation, without embedding any values in the request."""
     from collections import Counter
 
     def details(doc):
-        # Multiple entries for one ingredient can belong to different steps.
-        return Counter(
-            (row["name"], key)
-            for row in doc.get("ingredients", [])
-            for key in measures.KEYS
-            if row.get(key)
-        )
+        # Repeated ingredients may belong to different steps. Count their
+        # facts, including which family description goes with each measure.
+        facts = Counter()
+        for row in doc.get("ingredients", []):
+            name = row["name"]
+            for key in measures.KEYS:
+                if row.get(key):
+                    facts[name, key, row[key]] += 1
+            if row.get("amount") and row.get("unit"):
+                reference = (name, row["amount"], row["unit"])
+                facts["reference", reference] += 1
+                for key in ("original", "basis"):
+                    if row.get(key):
+                        facts[reference, key, row[key]] += 1
+        return facts
+
+    def changed_numbers(old, new):
+        # Allow new observations anywhere without losing the sequence of
+        # numbers in the original. Do not infer equivalence or convert units.
+        if isinstance(old, list):
+            old, new = "\n".join(old), "\n".join(new)
+        remaining = revision_numbers(new)
+        return any(token not in remaining for token in revision_numbers(old))
 
     fields = interview_fields()
     check = [key for key in fields if before.get(key) and not after.get(key)]
     if after.get("ingredients") and details(before) - details(after):
         check.append("ingredients")
-    if after.get("steps") and len(after["steps"]) < len(before.get("steps", [])):
-        check.append("steps")
+    for key in ("steps", "cues", "conditions", "yield_text", "substitutes", "storage"):
+        old, new = before.get(key), after.get(key)
+        if old and new and old != new:
+            if (key == "steps" and len(new) < len(old)) or changed_numbers(old, new):
+                check.append(key)
     if not check:
         return {}
     prompt = t(
-        "新版中以下部分可能少了内容。请对照本次对话可见的旧记录和后续回答。尊重明确更正或删除，不自动恢复。检查食材、家人计量原话、实测与估算标记及步骤。若缺少旧记录，请先让我贴回，不要猜。核对后按下方协议重新输出整份文档。",
-        "Some details may be missing in the sections below. Compare the earlier notes visible in this chat with later answers. Respect explicit corrections and deletions. Do not restore anything automatically. Check ingredients, original family measurements, measured versus estimated references and steps. If earlier notes are unavailable, ask me to paste them first. Never guess. Then export the full document using the following protocol.",
+        "请核对新版中以下部分的改动或遗漏。请对照本次对话可见的旧记录和后续回答。尊重明确更正或删除，不自动恢复。检查食材、家人计量原话、实测与估算标记、步骤中的数字和单位。若缺少旧记录，请先让我贴回，不要猜。核对后按下方协议重新输出整份文档。",
+        "Check the sections below for changes or omissions. Compare the earlier notes visible in this chat with later answers. Respect explicit corrections and deletions. Do not restore anything automatically. Check ingredients, original family measurements, measured versus estimated references, numbers and units in instructions. If earlier notes are unavailable, ask me to paste them first. Never guess. Then export the full document using the following protocol.",
     )
     paths = ", ".join("recipe." + key for key in check)
     return dict(
