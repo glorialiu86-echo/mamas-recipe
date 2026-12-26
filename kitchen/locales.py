@@ -614,7 +614,7 @@ Get prompts without previous notes|Instrucciones sin notas anteriores|Istruzioni
 This is a complete replacement. Missing details are not carried over.|Esta versión sustituye a la anterior. Lo que falte no se copiará.|La nuova versione sostituisce la precedente. I dati mancanti non verranno copiati.|Cette version remplace la précédente. Les éléments absents ne seront pas repris.|全文を更新します。今回記載のない項目は引き継がれません。|Esta versão substitui a anterior. Dados ausentes não serão copiados.|Die neue Version ersetzt die bisherige. Fehlende Angaben werden nicht übernommen.|새 내용으로 전체를 교체해요. 빠진 내용은 이어지지 않아요.
 Compare previous|Ver versión anterior|Vedi versione precedente|Voir la version précédente|前の版と比較|Ver versão anterior|Vorige Version ansehen|이전 버전과 비교
 What changed since last time?|¿Qué ha cambiado?|Cosa è cambiato?|Quoi de neuf ?|前回との違い|O que mudou?|Was hat sich geändert?|지난번과 달라진 점
-Something missing?|¿Falta algo?|Manca qualcosa?|Un oubli ?|抜けがあるかも|Faltou algo?|Fehlt etwas?|빠진 내용 확인
+Double-check|Revisa este cambio|Ricontrolla|À vérifier|要確認|Confira|Bitte prüfen|다시 확인
 Missing this time|Falta esta vez|Manca ora|Absent cette fois|今回は記載なし|Faltou desta vez|Fehlt diesmal|이번에 빠짐
 New|Nuevo|Nuovo|Ajout|追加|Novo|Neu|추가
 Changed|Modificado|Modificato|Modifié|変更|Alterado|Geändert|변경

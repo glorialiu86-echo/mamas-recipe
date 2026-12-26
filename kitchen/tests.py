@@ -924,6 +924,66 @@ class Journey(TestCase):
         self.assertEqual(Page.objects.count(), 1)
         self.assertEqual(page.doc["ingredients"], before["ingredients"])
 
+    def test_recheck_changed_measures_not_just_missing_fields(self):
+        from copy import deepcopy
+
+        from . import intake
+
+        corn = dict(
+            name="TEST CORN", amount="18", unit="g", original="TEST HANDFUL", basis="measured"
+        )
+        before = dict(
+            ingredients=[corn, {**corn, "original": "TEST SPOON", "amount": "12"}],
+            steps=["A ½ kg", "B 3 min"],
+            conditions="TEST 80 mL",
+            yield_text="2人",
+            unknown="CHECK 1",
+        )
+
+        def check(after, path):
+            result = intake.recheck(before, after, "EXPORT")
+            self.assertIn("recipe." + path, result["repair"])
+            self.assertNotIn("TEST CORN", result["repair"])
+            self.assertNotIn("TEST HANDFUL", result["repair"])
+            self.assertNotIn("80 mL", result["repair"])
+
+        for key, value in (
+            ("unit", "kg"),
+            ("amount", "180"),
+            ("basis", "estimated"),
+            ("original", "TEST OTHER"),
+        ):
+            with self.subTest(key=key):
+                changed = deepcopy(before)
+                changed["ingredients"][0][key] = value
+                check(changed, "ingredients")
+        swapped = deepcopy(before)
+        swapped["ingredients"][0]["amount"] = "12"
+        swapped["ingredients"][1]["amount"] = "18"
+        check(swapped, "ingredients")
+        for key, value in (
+            ("steps", ["A ½ g", "B 3 min"]),
+            ("steps", ["B 3 min", "A ½ kg"]),
+            ("conditions", "TEST 80 L"),
+            ("steps", ["A ½ kg", "B 3 hours"]),
+            ("yield_text", "20人"),
+        ):
+            check({**before, key: value}, key)
+        self.assertIn(
+            "recipe.steps",
+            intake.recheck({"steps": ["测试 5 分钟"]}, {"steps": ["测试 5 小时"]}, "EXPORT")["repair"],
+        )
+        additions = dict(
+            ingredients=[*reversed(before["ingredients"]), dict(name="NEW")],
+            steps=["NEW 1", "A ½kg", "B 3 min"],
+            conditions="TEST 80 mL AND 100 mL",
+            yield_text="2人",
+            unknown="CHECK",
+        )
+        self.assertEqual(intake.recheck(before, additions, "EXPORT"), {})
+        unmeasured = {"ingredients": [dict(name="TEST CORN", original="TEST HANDFUL")]}
+        self.assertEqual(intake.recheck(unmeasured, before, "EXPORT"), {})
+
     def test_interview_measurement_revisions(self):
         from pathlib import Path
 

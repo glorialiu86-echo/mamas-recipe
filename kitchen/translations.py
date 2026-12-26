@@ -56,16 +56,17 @@ def lines(doc):
     return list(dict.fromkeys(filter(None, texts)))
 
 
+# Keep this aligned with sameNumbers in album.js. This detects common
+# token changes, not the meaning of natural-language instructions.
+NUMBER_TOKEN = (
+    r"[+−-]?(?:\d+(?:[.,/:⁄／：．，]\d+)*|[¼½¾⅐-⅞])"
+    r"(?:[ \t\u00a0\u202f\u3000]*(?:°[ \t\u00a0\u202f\u3000]*[CF]|℃|℉|%|‰|"
+    r"(?:kg|mg|g|ml|l|tsp|tbsp|oz|lb)(?![a-z])))?"
+)
+
+
 def numbers(text):
-    # Keep this aligned with sameNumbers in album.js. This detects common
-    # token changes, not the meaning of natural-language instructions.
-    tokens = re.findall(
-        r"[+−-]?(?:\d+(?:[.,/:⁄／：．，]\d+)*|[¼½¾⅐-⅞])"
-        r"(?:[ \t\u00a0\u202f\u3000]*(?:°[ \t\u00a0\u202f\u3000]*[CF]|℃|℉|%|‰|"
-        r"(?:kg|mg|g|ml|l|tsp|tbsp|oz|lb)(?![a-z])))?",
-        text,
-        flags=re.I,
-    )
+    tokens = re.findall(NUMBER_TOKEN, text, flags=re.I)
     return [re.sub(r"[ \t\u00a0\u202f\u3000]", "", token) for token in tokens]
 
 
