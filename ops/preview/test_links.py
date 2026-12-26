@@ -55,9 +55,9 @@ class SharedEntry(TransactionTestCase):
                 cook="测试",
                 pride="测试宣言",
                 ingredients=[],
-                steps=["测试步骤"],
+                steps=["测试步骤", "第二步"],
             ),
-            translations={"es": ["PLATO", "TEST", "PASO"]},
+            translations={"es": ["PLATO", "TEST", "PASO", "PASO DOS"]},
         )
         self.recipe = page.get_absolute_url()
         Tribute.objects.create(page=page, relation="daughter", enabled=True)
@@ -151,6 +151,7 @@ class SharedEntry(TransactionTestCase):
             ("/start/#export-copy", "#export-copy", None),
             (self.recipe + "card/?lang=es", "#poster-lang", "es"),
             (self.recipe + "thanks/?lang=ja", "#poster-lang", "ja"),
+            (self.recipe + "#step-2", "#step-2", None),
             (self.recipe + "?write=practice#write", "#write h3", "导入复现记录"),
             (self.recipe + "?read=es", ".dish-title .reading", "PLATO"),
             (self.memory + "?read=es", ".memory", "RECUERDO"),
@@ -177,6 +178,9 @@ class SharedEntry(TransactionTestCase):
                     self.assertEqual(p.url, target)
                     if text is None:
                         expect(p.locator(selector)).to_be_in_viewport()
+                        if selector == "#step-2":
+                            p.tap("#one-step")
+                            expect(p.locator("#step-count")).to_have_text("2 / 2")
                     elif selector == "#poster-lang":
                         expect(p.locator(selector)).to_have_value(text)
                     else:
