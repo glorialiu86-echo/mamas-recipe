@@ -157,20 +157,24 @@ def updates(r):
         # An uncached caption already includes the role. Don't schedule a
         # separate role job while the caption is being translated.
         output = {}
+        waiting = False
         for key in (main, role):
             if not key:
                 continue
             row = cached.get(key)
-            if not row and settings.COVER_QUEUE:
-                queued.setdefault(key, CoverTranslation(pk=key, page=p, target=target, due=now))
-                output = None
-                break
             if row and usable(p, row.ready):
                 output.update(row.ready)
+            elif not row and settings.COVER_QUEUE and not waiting:
+                queued.setdefault(key, CoverTranslation(pk=key, page=p, target=target, due=now))
+                waiting = True
             elif row and row.due and row.due <= now + timedelta(minutes=2):
-                output = None
-                break
-        if output is None or output:
+                waiting = True
+        if waiting:
+            # Keep null as the retry signal for older clients.
+            result[main + role] = None
+            if output and shelf_target:
+                result["partial:" + main + role] = output
+        elif output:
             result[main + role] = output
     if queued:
         # Another reader or the worker can win between lookup and insert.
@@ -218,7 +222,7 @@ def public(row):
         and row.target in LANGS
         and (
             role_key(p, row.target) == row.pk
-            or (row.target not in p.translations and identity(p, row.target) == row.pk)
+            or (identity(p, row.target) == row.pk and not translations.family_lines(p, row.target))
         )
     ):
         return p

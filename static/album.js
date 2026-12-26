@@ -82,9 +82,10 @@ async function translatePride() {
           }
           // A custom relationship can still be waiting after the family has
           // supplied its own caption. Only read that separate key from now on.
-          const answer = data[family ? family.role : card.dataset.coverKey];
-          if (answer === null && Date.now() < pending.get(card)) continue;
-          pending.delete(card);
+          const key = family ? family.role : card.dataset.coverKey;
+          const waiting = data[key] === null;
+          const answer = waiting ? data["partial:" + key] : data[key];
+          if (!waiting || Date.now() >= pending.get(card)) pending.delete(card);
           if (!answer || !Object.keys(answer).length) continue;
           for (const [selector,key] of [[".pride","pride"],[".card-title","title"],[".card-role","relation"]]) {
             const node = card.querySelector(selector);

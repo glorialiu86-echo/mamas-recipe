@@ -118,7 +118,15 @@ class ShortCards(TestCase):
         self.assertEqual(CoverTranslation.objects.count(), 1)
         key = f"family:{self.p.pk}"
         expected = {"title": "ES 饺子", "pride": "ES 我妈最厉害！", "role": role}
-        self.assertEqual(poll(), {key: expected, main + role: None, role: None})
+        self.assertEqual(
+            poll(),
+            {
+                key: expected,
+                main + role: None,
+                role: None,
+                "partial:" + main + role: {"title": "MACHINE", "pride": "MACHINE!"},
+            },
+        )
         CoverTranslation.objects.filter(pk=role).update(ready={"relation": "TEST ROLE"}, due=None)
         result = poll()
         self.assertEqual(result[key], expected)
@@ -129,6 +137,83 @@ class ShortCards(TestCase):
         self.book.save()
         self.assertNotIn(key, poll())
         self.assertFalse(CoverUsage.objects.exists())
+
+    def test_shared_caption_does_not_wait_for_another_custom_role(self):
+        self.p.doc["relation"] = "大院的王师傅"
+        self.p.save()
+        other = Book.objects.create(public=True, family=self.book.family).pages.create(
+            number=1, approved=True, doc={**self.p.doc, "relation": "楼下的李师傅"}
+        )
+        main = covers.identity(other, "es")
+
+        def poll():
+            return self.client.get(
+                "/cards/translation/",
+                {"ids": f"{self.p.pk},{other.pk}", "target": "es"},
+                HTTP_ACCEPT_LANGUAGE="es",
+            ).json()
+
+        poll()
+        first = CoverTranslation.objects.get().page
+        second = other if first.pk == self.p.pk else self.p
+        key = main + covers.role_key(second, "es")
+        caption = json.loads(self.reply[0])
+        with patch(
+            "kitchen.short_provider.translate",
+            side_effect=[
+                (json.dumps({**caption, "relation": "Primero"}), 80, 40),
+                ('{"relation":"Segundo"}', 60, 20),
+            ],
+        ) as provider:
+            self.assertTrue(covers.run_one())
+            for _ in range(2):
+                data = poll()
+                self.assertIsNone(data[key])
+                self.assertEqual(data["partial:" + key], caption)
+                self.assertEqual(data[main + covers.role_key(first, "es")]["relation"], "Primero")
+            self.assertTrue(covers.run_one())
+            provider.assert_called_with(
+                dict(source="zh", target="es", relation=second.doc["relation"])
+            )
+            self.assertEqual(provider.call_count, 2)
+            self.assertEqual(poll()[key], {**caption, "relation": "Segundo"})
+            self.assertNotIn("partial:" + key, poll())
+            self.assertFalse(covers.run_one())
+
+    def test_ready_role_can_arrive_first_without_exposing_a_hidden_card(self):
+        self.p.doc["relation"] = "楼下的李师傅"
+        self.p.save()
+        role = covers.role_key(self.p, "es")
+        key = covers.identity(self.p, "es") + role
+        ready = {"relation": "TEST ROLE"}
+        CoverTranslation.objects.create(pk=role, target="es", page=self.p, ready=ready)
+
+        def poll():
+            return self.client.get(
+                "/cards/translation/", {"ids": self.p.pk, "target": "es"}, HTTP_ACCEPT_LANGUAGE="es"
+            ).json()
+
+        self.assertEqual(self.ask(), {key: None})
+        self.assertEqual(poll(), {key: None, "partial:" + key: ready})
+        self.book.hidden = True
+        self.book.save()
+        self.assertEqual(poll(), {})
+        self.assertFalse(covers.run_one())
+        self.assertFalse(CoverUsage.objects.exists())
+
+    def test_unusable_old_family_measurement_does_not_stall_caption(self):
+        self.p.doc["steps"] = ["secret ½ kg"]
+        self.p.translations = {
+            "es": [s.replace("½ kg", "½ g") for s in translations.lines(self.p.doc)]
+        }
+        self.p.save()
+        key = covers.identity(self.p, "es")
+        self.assertEqual(self.ask(), {key: None})
+        with patch("kitchen.short_provider.translate", return_value=self.reply) as provider:
+            self.assertTrue(covers.run_one())
+            self.assertNotIn("secret", repr(provider.call_args))
+            self.assertEqual(self.ask()[key], json.loads(self.reply[0]))
+            self.assertFalse(covers.run_one())
 
     def test_limits(self):
         self.ask()
