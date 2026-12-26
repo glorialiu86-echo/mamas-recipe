@@ -808,6 +808,7 @@ const kitchen = document.querySelector("#recipe[data-kitchen]");
 if (kitchen) {
   const version = kitchen.dataset.kitchen;
   const steps = Array.from(kitchen.querySelectorAll("#steps li"));
+  const linkedStep = () => steps.findIndex(step=>location.hash==="#"+step.id);
   const checks = [];
   let saved;
   try {
@@ -817,12 +818,15 @@ if (kitchen) {
   let index = Number.isInteger(saved?.index) && steps[saved.index] ? saved.index : 0;
   let single = steps.length > 1 && saved?.single === true;
   let atStep = saved?.atStep;
-  function remember() {
+  function remember(syncLink=false) {
     const bounds = single && steps[index].getBoundingClientRect();
     atStep = single && bounds.top < innerHeight && bounds.bottom > 0;
     const checked = checks.flatMap((box,i)=>box.checked ? [i] : []);
     try {
-      history.replaceState({...history.state, cooking:{version, checked, index, single, atStep}}, "");
+      const state = {...history.state, cooking:{version, checked, index, single, atStep}};
+      if (syncLink === true && single && linkedStep()>=0) {
+        history.replaceState(state, "", "#"+steps[index].id);
+      } else history.replaceState(state, "");
     } catch {} // History can be unavailable or rate limited.
   }
   for (const item of kitchen.querySelectorAll(".ingredient")) {
@@ -863,14 +867,23 @@ if (kitchen) {
       }
       if (restore) return; // Leave scroll and focus to the browser.
       byId("directions").scrollIntoView({block:"start"});
-      remember();
+      remember(true);
     }
+    // The JSON-LD links can target a hidden step in this same tab.
+    window.addEventListener("hashchange", ()=>{
+      const target=linkedStep();
+      if (target<0) return;
+      index=target;
+      if (single) draw(true);
+    });
     toggle.hidden=false;
+    if (linkedStep()>=0) index=linkedStep();
     if (single) {
       draw(true,true);
       // WebKit may return to the ingredients anchor instead of the visible step.
       if (saved.atStep) window.addEventListener("pageshow", event=>{
-        if (event.persisted || !single || !["","#recipe","#directions"].includes(location.hash)) return;
+        if (event.persisted || !single) return;
+        if (linkedStep()<0 && !["","#recipe","#directions"].includes(location.hash)) return;
         requestAnimationFrame(()=>{
           const bounds = steps[index].getBoundingClientRect();
           if (bounds.top >= innerHeight || bounds.bottom <= 0) {

@@ -71,6 +71,7 @@ class PublicCooking(TestCase):
         guide = response.context["teaching_prompt"]
         for text in [
             "每次只教一步",
+            "#step-N",
             "AI 调整建议",
             "生熟分开",
             "未测量",

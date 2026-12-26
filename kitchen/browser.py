@@ -2907,6 +2907,73 @@ class ParallelAlbum(StaticLiveServerTestCase):
 
 
 class AcrossTables(StaticLiveServerTestCase):
+    def test_follow_original_step_while_cooking(self):
+        from django.contrib.auth.models import User
+
+        from .models import Family
+
+        owner = User.objects.create_user("reference")
+        home = Family.objects.create(manager=owner, name="TEST")
+        book = Book.objects.create(public=True, family=home)
+        recipe = book.pages.create(
+            number=1,
+            approved=True,
+            doc=dict(
+                title="TEST",
+                cook="TEST",
+                pride="TEST",
+                country="CN",
+                region="浙江",
+                language="zh",
+                ingredients=[dict(name="样本", amount="一碗", unit="")],
+                conditions="花碗",
+                yield_text="两人份",
+                substitutes="待确认",
+                steps=["测试步骤一", "测试步骤二", "测试步骤三"],
+            ),
+        )
+        url = self.live_server_url + recipe.get_absolute_url()
+        with sync_playwright() as pw:
+            for engine in (pw.chromium, pw.webkit):
+                with self.subTest(engine=engine.name), engine.launch() as browser:
+                    context = browser.new_context(
+                        locale="zh-CN",
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport={"width": 320, "height": 640},
+                    )
+                    p = context.new_page()
+                    p.set_default_timeout(4000)
+                    p.goto(url)
+                    links = p.evaluate("""JSON.parse(document.querySelector(
+                        'script[type="application/ld+json"]').textContent).recipeInstructions.map(s=>s.url)""")
+                    self.assertEqual(links, [url + f"#step-{n}" for n in (1, 2, 3)])
+                    p.tap(".ingredient strong")
+                    p.tap("#one-step")
+                    p.goto(links[2])
+                    expect(p.locator("#step-3")).to_be_in_viewport(timeout=1500)
+                    expect(p.locator("#step-count")).to_have_text("3 / 3")
+                    expect(p.locator(".ingredient input")).to_be_checked()
+                    p.tap("#back-step")
+                    p.reload()
+                    expect(p.locator("#step-2")).to_be_in_viewport()
+                    expect(p.locator(".ingredient input")).to_be_checked()
+                    p.goto(links[0])
+                    expect(p.locator("#step-1")).to_be_in_viewport()
+                    p.go_back()
+                    expect(p.locator("#step-2")).to_be_in_viewport()
+                    fresh = p.context.new_page()
+                    fresh.goto(links[2])
+                    expect(fresh.locator("#step-3")).to_be_in_viewport()
+                    expect(fresh.locator("#steps li:visible")).to_have_count(3)
+                    expect(fresh.locator(".ingredient input")).not_to_be_checked()
+                    fresh.tap("#one-step")
+                    expect(fresh.locator("#step-count")).to_have_text("3 / 3")
+                    fresh.tap("#one-step")
+                    text = fresh.locator("#recipe").inner_text()
+                    for label in ("花碗", "两人份", "待确认"):
+                        self.assertLess(text.index(label), text.index("测试步骤一"))
+
     def test_cook_and_return(self):
         from django.contrib.auth.models import User
 
