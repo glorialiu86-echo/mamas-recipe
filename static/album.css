@@ -673,3 +673,6 @@ nav noscript button {padding:5px 13px;white-space:nowrap}
   nav:has(noscript button) .logo {flex:1;max-width:228px}
   nav form[action="/language/"]:has(noscript button) {order:1;flex-basis:100%}
 }
+.saved-link {display:inline-flex;align-items:center;gap:7px;min-height:44px}
+.saved-entry form {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px}
+.saved-entry button.plain {font-size:14px;min-height:44px;margin-left:auto}
