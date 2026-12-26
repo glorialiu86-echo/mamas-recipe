@@ -137,6 +137,8 @@ class SharedEntry(TransactionTestCase):
                     sync_playwright() as pw,
                 ):
                     for engine in (pw.webkit, pw.chromium):
+                        # Each engine represents an independent group of invited visitors.
+                        cache.clear()
                         with engine.launch() as browser:
                             self.visit(browser, base, gate.CODE)
             finally:
@@ -145,6 +147,8 @@ class SharedEntry(TransactionTestCase):
 
     def visit(self, browser, base, code):
         for path, selector, text in [
+            ("/start/#raw", "#raw", None),
+            ("/start/#export-copy", "#export-copy", None),
             (self.recipe + "card/?lang=es", "#poster-lang", "es"),
             (self.recipe + "thanks/?lang=ja", "#poster-lang", "ja"),
             (self.recipe + "?write=practice#write", "#write h3", "导入复现记录"),
@@ -163,14 +167,17 @@ class SharedEntry(TransactionTestCase):
                     p.set_default_timeout(5000)
                     target = base + path
                     link, fragment, anchor = target.partition("#")
-                    entry = p.goto(link + "&utm_source=test" + fragment + anchor)
+                    joiner = "&" if "?" in link else "?"
+                    entry = p.goto(link + joiner + "utm_source=test" + fragment + anchor)
                     self.assertEqual(entry.status, 403)
                     p.fill("[name=invite]", code)
                     with p.expect_navigation() as result:
                         p.tap("button")
                     self.assertEqual(result.value.status, 200)
                     self.assertEqual(p.url, target)
-                    if selector == "#poster-lang":
+                    if text is None:
+                        expect(p.locator(selector)).to_be_in_viewport()
+                    elif selector == "#poster-lang":
                         expect(p.locator(selector)).to_have_value(text)
                     else:
                         expect(p.locator(selector)).to_have_text(text)

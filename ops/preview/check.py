@@ -61,6 +61,57 @@ def check_regions(page):
             assert labels["CN-SN"] == "陝西省" and labels["CN-SX"] == "山西省"
 
 
+def enter(page, code, expected):
+    # Never fill the invite on a redirect or an unrelated form.
+    assert page.url == expected
+    assert page.locator("form").get_attribute("action") in (None, "", "/")
+    try:
+        page.fill("[name=invite]", code)
+    except Exception:
+        raise RuntimeError("Could not fill preview invite") from None
+    page.tap("button")
+    expect(page.locator("nav")).to_be_visible(timeout=20000)
+
+
+def check_chat_return(page, code, fixtures):
+    """Simulate opening the chat's return address in a different cookie jar."""
+    assert page.goto(URL + "/spring/").status == 200
+    page.tap(".draw")
+    opener = page.locator(".question blockquote:visible").inner_text()
+    page.tap(".holiday .btn")
+    expect(page.locator(".interview-intro p")).to_have_text(opener)
+    prompt = page.input_value("#interview-text")
+    assert opener in prompt and code not in prompt
+    target = prompt.splitlines()[-1]
+    assert target == URL + "/start/#export-copy"
+    receiver = page.context.browser.new_page(
+        locale="zh-CN", is_mobile=True, has_touch=True, viewport={"width": 320, "height": 740}
+    )
+    try:
+        receiver.set_default_timeout(20000)
+        assert receiver.goto(target).status == 403
+        enter(receiver, code, target)
+        expect(receiver).to_have_url(target)
+        expect(receiver.locator("#export-copy")).to_be_in_viewport()
+        draft = (fixtures / "gemini-draft.txt").read_text()
+        receiver.fill("#raw", draft[:-4])
+        receiver.tap("[name=import]")
+        expect(receiver.locator("#repair-text")).to_have_count(1)
+        correction = receiver.input_value("#repair-text")
+        assert "厨房记忆" not in correction and code not in correction
+        assert "mama/1" in correction and "没有称重" in correction
+        expect(receiver.locator("#raw")).to_have_value("")
+        receiver.tap("#raw")
+        receiver.keyboard.insert_text(draft)
+        expect(receiver.locator("#raw")).to_have_value(draft)
+        receiver.tap("[name=import]")
+        expect(receiver.locator("h1")).to_have_text("厨房记忆")
+        expect(receiver.locator("#guest-access")).to_be_visible()
+        assert receiver.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    finally:
+        receiver.context.close()
+
+
 def run():
     root = Path(__file__).resolve().parents[2]
     code = getpass("Preview invite: ")
@@ -80,14 +131,7 @@ def run():
                 expect(page.locator("#id_family")).to_have_count(0)
                 assert page.goto(URL + "/").status == 200
                 assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
-                assert page.url == URL + "/"
-                assert page.locator("form").get_attribute("action") in (None, "", "/")
-                try:
-                    page.fill("[name=invite]", code)
-                except Exception:
-                    raise RuntimeError("Could not fill preview invite") from None
-                page.tap("button")
-                expect(page.locator("nav")).to_be_visible(timeout=20000)
+                enter(page, code, URL + "/")
                 for asset in (
                     "static/album.js",
                     "static/photos.js",
@@ -140,6 +184,7 @@ def run():
                 assert page.goto(URL + "/admin/").status == 404
                 check_regions(page)
                 check_invitation(page)
+                check_chat_return(page, code, fixtures)
                 assert page.goto(URL + "/start/").status == 200
                 page.select_option(".locale", "ja")
                 expect(page.locator("#export-copy")).to_contain_text("レシピをまとめる")

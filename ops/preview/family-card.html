@@ -1,0 +1,48 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="referrer" content="no-referrer"><title>回家采访家人 · Mama’s Recipe</title>
+<style>
+*{box-sizing:border-box}body{background:#fffbf6;color:#40241a;font:16px/1.55 system-ui;margin:0 auto;max-width:520px;padding:24px 18px}
+header{display:flex;align-items:center;justify-content:space-between}img{width:53%}i{width:31%;aspect-ratio:1;background:url(data:image/png;base64,${CREW}) no-repeat 50% 0/300% 200%}
+h1{margin:0;font-size:clamp(24px,6vw,32px);line-height:1.25}p{margin:6px 0 14px}small{color:#735042}details{padding:10px 0;border-bottom:1px solid #dfcdbd}summary{font-weight:750;cursor:pointer}button,a{font:bold 18px/1.45 system-ui;color:#fff9ee;background:#a5351d;border:2px solid #40241a;box-shadow:1px 3px #40241a;border-radius:14px;text-align:center;display:block;padding:12px;width:100%;cursor:pointer;text-decoration:none}a{color:#40241a;background:#ffe0b4}textarea{width:100%;height:140px;font:16px/1.4 system-ui}section{margin:22px 0}output{color:#923019;font-weight:bold}strong{color:#a5351d}
+summary{min-height:36px;line-height:36px}output{display:block}textarea{border:1px solid #735042;border-radius:8px;padding:8px}
+</style><noscript><style>button{display:none}</style></noscript>
+<header><img alt="Mama’s Recipe" src="data:image/svg+xml;base64,${LOGO}"><i></i></header>
+<h1>妈，我没玩手机，<br>我在采访您！</h1>
+<p>先问家人能记录什么、能给 AI 看什么。<br>挑一道菜，陪大厨聊几句就好。</p>
+<details><summary>今天采访哪一道？</summary>
+<p><strong>大饺子</strong>　请妈妈包一个给你看。想测得肉率时，分别称同一只饺子的净肉和整只饺子。馅里还有别的东西吗？分不清就留空。</p>
+<p><strong>博士面</strong>　请爸爸演示书怎么压。书是工具，泡面看包装，家里的玩笑留给故事。</p>
+<p><strong>剩菜递归炒饭</strong>　就问今天锅里有什么，哪样是后来加的。往事留在回忆里，别把反复储存加热写成建议。</p>
+<p><strong>路边烤鸡</strong>　问爸爸当时怎么分着吃。店里怎么烤的，不知道就不猜。</p>
+<p><strong>小粽子、油渣炒胡萝卜丝</strong>　哪一下最见功夫？能不能慢一点，让我拍给别人看？</p>
+<small>这张小抄只给你看，不随指令复制。</small></details>
+<section><button>①　复制采访指令</button><output role="status"></output><p>新开一个普通 AI 对话，粘贴后跟着聊。</p><details><summary>①　查看采访指令</summary><textarea aria-label="①　复制采访指令" readonly>${INTERVIEW}</textarea></details></section><section><button>②　复制整理指令</button><output role="status"></output><p>贴回原对话，聊到一半也能存草稿。</p><details><summary>②　查看整理指令</summary><textarea aria-label="②　复制整理指令" readonly>${EXPORT}</textarea></details></section>
+<section><a href="https://mamasrecipe.fans/start/#raw">③　导入测试回复</a>
+<p>内测只用虚构资料。真实回复先自己保存，等开放后再导入，亲手写一句夸奖。</p></section>
+<small>本地采访卡　不会自动发送任何资料。</small>
+<script>
+let current;
+for (const section of document.querySelectorAll('section')) {
+  const button=section.querySelector('button');
+  if(!button) continue;
+  const text=section.querySelector('textarea'),out=section.querySelector('output');
+  button.onclick=async()=>{
+    const attempt=current={};
+    for(const output of document.querySelectorAll('output')) output.textContent='';
+    let timer;
+    try {
+      await Promise.race([
+        navigator.clipboard.writeText(text.value),
+        new Promise((_,reject)=>{timer=setTimeout(reject,2500)})
+      ]);
+      if(current===attempt)out.textContent='已复制，去粘贴吧！';
+    } catch {
+      if(current!==attempt)return;
+      section.querySelector('details').open=true;
+      text.focus();
+      text.select();
+      out.textContent='请长按复制下方指令。';
+    } finally {clearTimeout(timer)}
+  };
+}
+document.addEventListener('visibilitychange',()=>{current=null});
+</script></html>
