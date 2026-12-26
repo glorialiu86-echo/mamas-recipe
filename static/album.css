@@ -527,7 +527,7 @@ nav .login-link {white-space:nowrap;flex:none}
 #write select {min-height:44px}
 #save select {height:46px}
 #write .adjustment details:not([open]) summary {color:var(--ink)}
-#write .practice-preview {white-space:pre-line;overflow-wrap:anywhere}
+#write .adjustment summary,#write .practice-preview {white-space:pre-line;overflow-wrap:anywhere}
 
 .pridefield {margin-block:22px;line-height:1.4}
 .pridefield label {

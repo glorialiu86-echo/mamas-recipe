@@ -37,7 +37,7 @@
 <p>{{ reply.kind.errors }}{{ reply.kind.label_tag }}{{ reply.kind }}</p>
 <p>{{ reply.result.errors }}{{ reply.result.label_tag }}{{ reply.result }}</p>
 {% if not owner %}<details class="practice" {% if reply.preview or reply.is_bound %}open{% endif %}><summary>{% say "实践细节 · 可选" "Kitchen notes · optional" %}</summary>
-{% if reply.preview %}{% for label,value in reply.preview_fields %}<p class="practice-preview"><strong>{{ label }}</strong> · <bdi>{{ value }}</bdi></p>{% endfor %}
+{% if reply.preview %}{% for field in reply.preview_fields %}<p class="practice-preview" data-field="{{ field.id_for_label }}"{% if not field.value %} hidden{% endif %}><strong>{{ field.label }}</strong> · <bdi>{{ field.value|default_if_none:"" }}</bdi></p>{% endfor %}
 <details id="practice-text"><summary>{% say "修改或补充" "Edit or add details" %}</summary>{% endif %}
 <p>{{ reply.source.errors }}{{ reply.source.label_tag }}{{ reply.source }}</p>
 <p>{{ reply.substitutions.errors }}{{ reply.substitutions.label_tag }}{{ reply.substitutions }}</p>

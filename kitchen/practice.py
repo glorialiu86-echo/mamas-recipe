@@ -11,6 +11,7 @@ from django.utils.translation import get_language
 from jsonschema import Draft202012Validator
 
 from . import intake, measures, protocol
+from .forms import NoteText
 from .locales import LANGUAGES
 from .templatetags.words import say as t
 
@@ -190,10 +191,10 @@ def check_item(item, ingredients):
 class Adjustment(forms.Form):
     action = forms.ChoiceField(required=False)
     ref = forms.TypedChoiceField(coerce=int, empty_value=None, required=False)
-    name = forms.CharField(max_length=120, required=False)
-    amount = forms.CharField(max_length=120, required=False)
-    unit = forms.CharField(max_length=120, required=False)
-    reason = forms.CharField(max_length=400, required=False)
+    name = NoteText(120)
+    amount = NoteText(120)
+    unit = NoteText(120)
+    reason = NoteText(400, rows=2)
     confirm = forms.BooleanField(required=False)
 
     def __init__(self, *args, ingredients, **kwargs):
