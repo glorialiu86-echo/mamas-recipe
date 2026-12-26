@@ -1861,6 +1861,67 @@ class MobileTribute(StaticLiveServerTestCase):
 
 
 class GuestInterview(StaticLiveServerTestCase):
+    def test_private_draft_on_another_phone(self):
+        from pathlib import Path
+
+        from . import intake
+
+        raw = (Path(__file__).parent / "fixtures/chatgpt-draft.txt").read_text()
+        draft = json.loads(raw)
+        draft["recipe"].update(pride="UNTRUSTED", story="TEST </textarea> & 🥟")
+        reply = json.dumps(draft, ensure_ascii=False)
+        start = self.live_server_url + "/start/"
+        with sync_playwright() as pw:
+            for engine in (pw.chromium, pw.webkit):
+                with self.subTest(engine=engine.name), engine.launch() as browser:
+                    phone = browser.new_page(
+                        locale="zh-CN",
+                        is_mobile=True,
+                        has_touch=True,
+                        viewport=dict(width=320, height=720),
+                    )
+                    phone.set_default_timeout(5000)
+                    phone.goto(start)
+                    phone.fill("#raw", reply)
+                    with phone.expect_navigation():
+                        phone.tap("button[name=import]")
+                    expect(phone.locator("#device-copy")).to_be_visible()
+                    phone.context.set_offline(True)
+                    phone.tap("#device-copy summary")
+                    with phone.expect_download() as download:
+                        phone.tap("#draft-download")
+                    item = download.value
+                    self.assertEqual(item.suggested_filename, "mama-draft.txt")
+                    file = item.path().read_text()
+                    self.assertEqual(intake.unpack(file), intake.unpack(reply))
+                    self.assertNotIn("UNTRUSTED", file)
+                    phone.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
+                    phone.tap("#draft-copy")
+                    expect(phone.locator("#draft-text")).to_have_value(file)
+                    self.assertTrue(
+                        phone.eval_on_selector(
+                            "#draft-text", "e=>e.selectionEnd===e.value.length && !e.selectionStart"
+                        )
+                    )
+                    self.assertTrue(
+                        phone.evaluate("document.documentElement.scrollWidth<=innerWidth")
+                    )
+                    other = browser.new_page(locale="en", java_script_enabled=False)
+                    other.goto(start)
+                    other.set_input_files(
+                        "input[name=document]",
+                        dict(
+                            name=item.suggested_filename,
+                            mimeType="text/plain",
+                            buffer=file.encode(),
+                        ),
+                    )
+                    other.click("button[name=import]")
+                    expect(other.locator("h1")).to_have_text("团圆汤")
+                    expect(other.locator("#draft-text")).to_have_value(file)
+                    expect(other.locator("#id_pride")).to_have_count(0)
+        self.assertFalse(Page.objects.exists())
+
     def test_empty_home_opener_follows_the_guest_into_the_interview(self):
         with sync_playwright() as pw:
             for engine in (pw.webkit, pw.chromium):

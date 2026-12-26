@@ -21,4 +21,13 @@
 {{ existing_album.as_p }}
 <button name="enter" value="login">{% say "登录，继续核对" "Sign in and continue" %}</button>
 </form></details>
+{% if device_copy %}<details id="device-copy">
+<summary>{% say "下次再继续" "Continue later" %}</summary>
+<p>{% say "文件未加密，会带上已填写的私人记忆。只存到自己的设备，下次在「导入发布」里打开。" "This unencrypted file may contain private memories. Save it on your own device and open it under Import & publish next time." %}</p>
+<div class="row">
+<a id="draft-download" class="btn" download="mama-draft.txt" hidden>{% say "下载私人草稿" "Download private draft" %} ↓</a>
+<button id="draft-copy" class="plain" type="button" data-copy-prompt="draft-text" data-success="{% say '已复制' 'Copied' %}" hidden>{% say "复制草稿" "Copy draft" %}</button>
+</div>
+<textarea id="draft-text" aria-label="{% say '长按复制' 'Press and hold to copy' %}" translate="no" autocomplete="off" readonly rows="4">{{ device_copy }}</textarea>
+</details>{% endif %}
 </div></section>

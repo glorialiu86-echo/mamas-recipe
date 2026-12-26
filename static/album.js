@@ -613,6 +613,22 @@ guestImport?.addEventListener("submit", () => {
   if (token) guestImport.elements.csrfmiddlewaretoken.value = token;
 });
 
+const draftCopy = byId("device-copy");
+if (draftCopy) {
+  // This document stays in the current preview until a deliberate copy or download.
+  const text = byId("draft-text"), link = byId("draft-download");
+  text.hidden = true;
+  byId("draft-copy").hidden = false;
+  if ("download" in link && window.URL?.createObjectURL && window.Blob) {
+    draftCopy.addEventListener("toggle", () => {
+      if (draftCopy.open && !link.href) {
+        link.href = URL.createObjectURL(new Blob([text.value], {type:"text/plain;charset=utf-8"}));
+        link.hidden = false;
+      }
+    });
+  }
+}
+
 // A guest already looking at a preview can sign in elsewhere. Never replay
 // a password or transfer the document until they choose the named album.
 const keepGuest = byId("guest-continue");
