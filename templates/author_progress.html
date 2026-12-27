@@ -1,0 +1,6 @@
+{% load words %}
+<ol class="author-progress">
+<li{% if phase == 'interview' %} aria-current="step"{% endif %}>{% say "采访" "Interview prompts" %}</li>
+<li{% if phase == 'import' %} aria-current="step"{% endif %}>{% say "导入" "Interview import" %}</li>
+<li{% if phase == 'review' %} aria-current="step"{% endif %}>{% say "预览" "Preview" %}</li>
+</ol>

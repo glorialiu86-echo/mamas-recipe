@@ -365,7 +365,7 @@ class Journey(TestCase):
             self.assertContains(response, 'placeholder="' + example + '"></textarea>')
             self.assertContains(response, "大胆炫耀你的家人！")
             self.assertContains(response, "别谦虚，这里是你家的后援会。")
-            self.assertContains(response, "请适当放弃谦虚！！！")
+            self.assertNotContains(response, "请适当放弃谦虚！！！")
         self.assertContains(publish, 'aria-describedby="pride-help" required')
         self.assertNotContains(manual, 'aria-describedby="pride-help" required')
         self.assertNotContains(draft, 'aria-describedby="pride-help" required')

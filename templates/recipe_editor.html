@@ -1,9 +1,12 @@
 {% load words static %}
 {{ doc|json_script:"initial-recipe" }}
 <form id="recipe-editor" hidden autocomplete="off" method="post">
-<small>03 / 03　{% say "核对后再保存" "Review before saving" %}</small>
+<div class="author-heading" role="heading" aria-level="1">{% say "一起核对，直接修改" "Edit or add details" %}</div>
+<p class="author-hint">{% say "请家人看看食材、用量和步骤有没有记错。" "Look for misidentified bottles, guessed quantities or actions the cook never mentioned." %}</p>
+<div class="author-identity">
 <label class="dish-name">{% say "菜名" "Dish" %}<input dir="auto" maxlength="120" id="{% if not guest %}id_{% endif %}missing_title" data-doc="title" value="{{ doc.title }}"></label>
 <label>{{ labels.cook }}<input dir="auto" maxlength="80" id="{% if not guest %}id_{% endif %}missing_cook" data-doc="cook" value="{{ doc.cook }}"></label>
+</div>
 <details id="{% if not doc.title or not doc.cook or not doc.language %}complete-identity{% else %}complete-origin{% endif %}" class="optional-place">
 <summary>{{ labels.country }} · {{ labels.language }}</summary>
 <label>{{ labels.language }}<select data-doc="language" id="{% if not guest %}id_{% endif %}missing_language">{% for value,text in languages %}<option value="{{ value }}" {% if value == doc.language %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
@@ -14,6 +17,8 @@
 </details>
 {% if guest %}<label>{{ labels.relation }}<input maxlength="50" data-doc="relation" value="{{ doc.relation }}"></label>
 <label>{{ labels.festivals }}<input id="edit-tags" maxlength="420" value="{{ doc.festivals|join:', ' }}"></label>{% endif %}
+<div class="author-method">
+<section>
 <h2>{% say "食材" "Ingredients" %}</h2>
 <div id="ingredient-rows"></div>
 <template id="ingredient-row"><div class="edit-row">
@@ -27,6 +32,8 @@
 <button class="plain erase" type="button" aria-label="{% say '删除食材' 'Remove ingredient' %}">×</button>
 </div></template>
 <button class="plain" type="button" id="new-ingredient">＋ {% say "食材" "Ingredients" %}</button>
+</section>
+<section>
 <h2>{{ labels.steps }}</h2>
 <div id="step-rows"></div>
 <template id="step-row"><div class="edit-row">
@@ -36,9 +43,19 @@
 <button type="button" class="plain erase" aria-label="{% say '删除步骤' 'Remove step' %}">×</button>
 </div></template>
 <button type="button" class="plain" id="new-step">＋ {% say "步骤" "Steps" %}</button>
+</section>
+</div>
+<div class="author-notes">
 {% for key,label,limit,value in notes %}
-<details {% if value %}open{% endif %}><summary>{{ label }}</summary><textarea aria-label="{{ label }}" data-doc="{{ key }}" maxlength="{{ limit }}" dir="auto" rows="2">{{ value }}</textarea></details>
+<label>{{ label }}<textarea data-doc="{{ key }}" maxlength="{{ limit }}" dir="auto" rows="2">{{ value }}</textarea></label>
 {% endfor %}
+</div>
+{% if extra_notes %}<details class="more-notes"><summary>{% say "补充做菜细节" "Add cooking details" %}</summary>
+<div class="author-notes">
+{% for key,label,limit,value in extra_notes %}
+<label>{{ label }}<textarea data-doc="{{ key }}" maxlength="{{ limit }}" dir="auto" rows="2"></textarea></label>
+{% endfor %}
+</div></details>{% endif %}
 <details id="edit-memories" {% if doc.story or doc.memories %}open{% endif %}><summary>{% say "家庭记忆" "Family memories" %} · {% say "私藏" "Private" %}</summary>
 {% if doc.story %}<label>{% say "我家的故事" "A family story" %}<textarea data-doc="story" maxlength="2000">{{ doc.story }}</textarea></label>{% endif %}
 <div id="memory-rows"></div>

@@ -60,7 +60,10 @@
     error.textContent=error.dataset[why];
     error.hidden=false;
     for(let node=field.parentElement;node;node=node.parentElement) if(node.tagName==="DETAILS") node.open=true;
-    field.before(error);
+    const group=field.closest(".edit-row") || field.closest("label");
+    group.prepend(error);
+    field.setAttribute("aria-invalid","true");
+    field.setAttribute("aria-describedby",error.id);
     field.focus();
     error.scrollIntoView({block:"center"});
     throw error;
@@ -117,7 +120,12 @@
   }
   editor.onsubmit=e=>e.preventDefault();
   editor.addEventListener("input",e=>{
-    error.hidden=true;
+    if(!error.hidden){
+      error.hidden=true;
+      const invalid=editor.querySelector('[aria-describedby="editor-error"]');
+      invalid?.removeAttribute("aria-invalid");
+      invalid?.removeAttribute("aria-describedby");
+    }
     if(e.target.hasAttribute("data-highlight")){
       const approve=e.target.closest("label").querySelector("[data-approve]");
       if(approve) approve.checked=false;

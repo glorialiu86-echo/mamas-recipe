@@ -178,11 +178,13 @@ def recipe_editor(doc, guest):
     if doc["language"] and doc["language"] not in dict(languages):
         languages.append((doc["language"], language_name(doc["language"])))
     labels = intake.interview_fields()
+    keys = ("conditions", "yield_text", "cues", "substitutes", "storage", "unknown")
+    notes = [(key, labels[key], forms.fields[key][2], doc.get(key, "")) for key in keys]
     return dict(
         doc=doc, guest=guest, countries=forms.places(), languages=languages,
         kinds=memories.labels().items(), labels=labels,
-        notes=[(key, labels[key], forms.fields[key][2], doc.get(key, "")) for key in
-               ("conditions", "yield_text", "cues", "substitutes", "storage", "unknown")],
+        notes=[row for row in notes if row[-1]],
+        extra_notes=[row for row in notes if not row[-1]],
     )
 
 

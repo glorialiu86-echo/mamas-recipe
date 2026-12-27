@@ -3,7 +3,8 @@
 {% else %}<a class="login-link" href="#save">{% say "去私藏" "Keep privately" %} ↓</a>{% endif %}
 {% endblock %}
 {% block main %}
-<article class="narrow">
+<article class="narrow author-review">
+{% include "author_progress.html" with phase="review" only %}
 <small>{% say "只有你能看到 · 还没有保存" "Private preview · not saved yet" %}</small>
 {% if parent or branch %}{% include "adapted.html" %}{% endif %}
 {% if branch %}<p>{% say "核对两家做法。保留自家署名和来处，只存私稿。" "Compare both methods. Keep your family credit and origin. Save privately." %}</p>{% endif %}
@@ -26,7 +27,7 @@
 <div class="paper"><h2>{% say "请家人听听，记对了吗？" "Read it back to the cook" %}</h2>
 <p>{% say "特别核对 AI 有没有认错瓶子、猜测用量，或加上家人没说过的步骤。" "Look for misidentified bottles, guessed quantities or actions the cook never mentioned." %}</p>
 {% include 'method.html' with d=doc %}</div></div>
-{% if not recheck_labels %}<a href="{% if resume %}/record/{% else %}{{ request.path }}{% endif %}?import=1">← {% say "让 AI 修正后重新导入" "Import a corrected reply" %}</a>{% endif %}
+{% if not recheck_labels %}<a class="author-reimport" href="{% if resume %}/record/{% else %}{{ request.path }}{% endif %}?import=1">← {% say "让 AI 修正后重新导入" "Import a corrected reply" %}</a>{% endif %}
 {% if branch %} · <a href="?manual=1">{% say "手动编辑" "Edit by hand" %}</a>{% endif %}
 {% if guest %}{% include "guest_access.html" %}{% else %}
 {% if resume %}<p class="notice" id="keep"><strong dir="auto">{{ user.family.name }}</strong>　{% say "已经打开相册。再核对一次，点下方按钮才会保存。" "Your album is open. Check the page and save it below." %}</p>{% endif %}
