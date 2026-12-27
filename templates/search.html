@@ -4,14 +4,20 @@
 <section class="explore">
 {% if topic %}<h1>{{ topic }}</h1>{% else %}<h1 class="sr-only">{% say "探索" "Explore" %}</h1>{% endif %}
 {% include "parent_special.html" %}
+{% if problem %}<p class="notice" role="alert">{{ problem }}</p>{% endif %}
 <form action="/search/" method="get" role="search" id="explore">
 {% if topic %}<input type="hidden" name="parent" value="{{ request.GET.parent }}"><input type="hidden" name="alignment" value="{{ request.GET.alignment }}">{% endif %}
 <div class="find-bar">
 <label><span class="sr-only">{% say "搜索" "Search" %}</span><input name="q" type="search" maxlength="100" value="{{ filters.q }}" placeholder="{% say '菜名、食材、家庭…' 'Dish, ingredient, family…' %}" dir="auto" enterkeyhint="search"></label>
 <button aria-label="{% say '搜索' 'Search' %}" title="{% say '搜索' 'Search' %}">{% include "icon.html" with name="search" only %}</button>
 </div>
-<details class="refine" {% if advanced %}open{% endif %}>
-<summary>{% include "icon.html" with name="filter" only %} {% say "筛选" "Filters" %}</summary>
+<details class="refine"{% if problem and advanced %} open{% endif %}>
+<summary>{% include "icon.html" with name="filter" only %} {% say "筛选" "Filters" %}
+{% if advanced %}<span class="active-filters">
+{% for key,value in filters.items %}{% if key != 'q' and value %}
+<bdi>{% if key == 'country' %}{% location value as origin %}{{ origin|default:value }}{% else %}{{ value }}{% endif %}</bdi>
+{% endif %}{% endfor %}
+</span>{% endif %}</summary>
 <div class="filters">
 <label>{% say "菜名" "Dish" %}<input name="title" maxlength="100" value="{{ filters.title }}" dir="auto"></label>
 <label>{% say "食材" "Ingredients" %}<input name="ingredient" maxlength="100" value="{{ filters.ingredient }}" dir="auto"></label>
@@ -31,16 +37,18 @@
 {% if filters.country or filters.region %}<p>{% say "来自这些地方的家庭菜谱" "Recipes from families in these places" %} · <a href="/about/#roots">{% say "关于传承地" "About family roots" %}</a></p>{% endif %}
 {% if fuzzy %}<small role="status">{% say "找到了相近的写法" "Showing close matches" %}</small>{% endif %}
 </section>
+{% if not problem %}
 {% include "shelf_switch.html" %}
 <div class="snapshots">
 {% for p in cards %}{% include "pride.html" %}
 {% empty %}<div class="empty"><span class="youjiang read" aria-hidden="true"></span>
 <h2>{% say "没找到，换个词试试？" "No matches. Try another word?" %}</h2>
-{% if query %}<a href="/search/?random=1">{% say "随机发现" "Surprise me" %} →</a>{% else %}<a href="/start/">{% say "开始采访" "Start interviewing" %} →</a>{% endif %}</div>{% endfor %}
+{% if not query %}<a href="/start/">{% say "开始采访" "Start interviewing" %} →</a>{% endif %}</div>{% endfor %}
 </div>
 {% if cards.has_other_pages %}<div class="row turnpage">
 {% if cards.has_previous %}<a href="?{{ query }}&amp;page={{ cards.previous_page_number }}">← {% say "上一页" "Previous" %}</a>{% endif %}
 {{ cards.number }} / {{ cards.paginator.num_pages }}
 {% if cards.has_next %}<a href="?{{ query }}&amp;page={{ cards.next_page_number }}">{% say "下一页" "Next" %} →</a>{% endif %}
 </div>{% endif %}
+{% endif %}
 {% endblock %}

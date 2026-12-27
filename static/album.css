@@ -225,14 +225,14 @@ nav form[action="/language/"]:before {content:"";position:absolute;inset:0;point
 .where svg {flex:none;stroke-width:2.7;color:var(--ink)}
 .caption,.album-head {display:flex;align-items:center;justify-content:space-between;gap:12px}
 .caption {padding:14px 1% 0;font-size:14px;line-height:1.4}
-.caption>div a {color:var(--ink);font-size:16px;font-weight:800}
-.caption>a {text-align:right;max-width:44%;color:var(--faint)}
-.season {grid-column:1/-1;display:flex;align-items:center;gap:8px;justify-self:center;min-height:44px;font-weight:850}
+.caption>div a {color:var(--ink);font-size:.92rem;font-weight:600}
+.caption>a {text-align:right;max-width:55%;font-size:1rem;color:var(--rust);font-weight:800}
+.season {margin:1.5rem auto;width:fit-content;display:flex;align-items:center;gap:8px;justify-self:center;min-height:44px;font-weight:850}
 .season .icon {transform:rotate(18deg)}
 .trail {font-size:14px;gap:12px;margin:5px 0 14px}
 .family-story h1 {font-size:18px;margin:18px 0 5px;letter-spacing:0}
 .story-actions,.story-actions>*:not(form) {display:flex;align-items:center;gap:6px;min-height:44px;flex-wrap:wrap}
-.story-actions {margin-top:17px;gap:10px 18px}
+.story-actions {margin:10px 0 12px;gap:10px 18px}
 .story-actions>*,#star button {color:var(--ink);font-size:15px;font-weight:800}
 .story-actions .quick-share {margin-left:auto;justify-content:center;min-width:36px}
 #star button {min-width:44px}
@@ -322,7 +322,6 @@ nav .record:hover {background:var(--flare)}
 .honor:has(.trophy) {margin-top:72px}
 .honor-photo {max-height:65vh;object-fit:contain;border-radius:var(--control)}
 .story-actions a,.story-actions>span {justify-content:center}
-.story-actions .method-link {order:1}
 .story-actions a[href^="/fork/"] {order:2}
 .story-actions .quick-share {order:3}
 .story-actions a[href*="login"],#star button,.story-actions>span {font-weight:950;position:relative;min-width:48px;font-size:18px}
@@ -330,7 +329,6 @@ nav .record:hover {background:var(--flare)}
 #star [aria-pressed=true]:after,.notice.success:after {content:"";position:absolute;left:-11px;top:-7px;width:21px;height:20px;background:url(kickers.svg) center/contain no-repeat}
 .notice.success {background:none;position:relative;width:fit-content;margin:auto}
 .notice.success:after {left:auto;right:-20px;transform:scaleX(-1)}
-.season {margin-top:-20px}
 .season .youjiang {width:80px;transform:rotate(-7deg)}
 .question {border:var(--frame);box-shadow:var(--lift)}
 .family-story,.trail {max-width:740px;margin-inline:auto}
@@ -431,14 +429,14 @@ nav .login-link {white-space:nowrap;flex:none}
 
 /* Explore */
 .explore {max-width:700px;margin:18px auto 12px}
-#explore {display:grid;grid-template-columns:1fr auto auto;gap:12px;align-items:start}
+#explore {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:start}
 .find-bar {grid-column:1/-1;display:flex;background:var(--paper);border:var(--frame);border-radius:18px;box-shadow:var(--lift);overflow:hidden;align-items:center;padding:4px}
 .find-bar label {flex:1;min-width:0}
 #explore .find-bar input[type=search] {appearance:none;border:0;margin:0;background:transparent;border-radius:12px;font-size:18px}
 .find-bar button {min-width:52px;padding:10px;box-shadow:none}
 .refine {grid-column:1/-1;grid-row:2;min-width:0;border:0;padding:0}
 .refine summary,.dice,.reset-search {min-height:44px;display:inline-flex;gap:7px;align-items:center}
-.refine summary {width:fit-content}
+.refine summary {width:fit-content;max-width:100%;flex-wrap:wrap;padding-right:0}
 .refine summary::-webkit-details-marker {display:none}
 .refine[open] summary,.tag-links a {color:var(--rust);text-decoration:underline;text-underline-offset:4px}
 .filters {margin:12px 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
@@ -519,7 +517,6 @@ nav .login-link {white-space:nowrap;flex:none}
 .diff-change {padding:12px 0;border-top:1px solid #532f2430}
 .diff-change strong {display:block;color:var(--rust);margin-bottom:6px}
 .diff-change strong span {font-size:1.28em;line-height:1}
-.diff-change div,.diff-yield div {display:grid;grid-template-columns:minmax(4em,32%) minmax(0,1fr);gap:8px;align-items:baseline}
 .diff-yield {margin-bottom:12px}
 .practice-diff .paired>.source {margin:0 0 .4em}
 .diff-change p {margin:.3em 0}
@@ -561,7 +558,6 @@ nav .login-link {white-space:nowrap;flex:none}
   -webkit-text-stroke:1.4px var(--ink);transition:transform .15s ease;
 }
 #pride-mark:hover,#pride-mark:focus-visible {transform:rotate(16deg) scale(1.4,1.09)}
-.pridefield>small {display:block;text-align:right;color:var(--rust);margin:9px 0 0;font:750 14px/1.4 var(--display)}
 @media (prefers-reduced-motion:reduce) {#pride-mark {transition:none}}
 
 #star-thanks {
@@ -581,7 +577,7 @@ nav .login-link {white-space:nowrap;flex:none}
   .story-actions a[href^="/fork/"] {min-width:40px}
   .story-actions a[href^="/fork/"]:not(:lang(zh)) span {display:none}
 }
-.album-place {max-width:32em;margin:.5em auto;padding:0;border:0;text-align:center}
+.album-place {max-width:100%;margin:0;padding:0;border:0;text-align:start}
 .album-place form {text-align:left}
 @media(prefers-reduced-motion:no-preference) {
   #star-thanks.arrived .crew {animation:cheer .44s ease-out}
@@ -717,3 +713,62 @@ nav noscript button {padding:5px 13px;white-space:nowrap}
 .step-shot img {width:min(100%,420px);border-radius:16px;margin:12px 0}
 .step-release {border:0;min-inline-size:0;margin-block:14px;padding:0}
 .step-release label {display:flex;align-items:center;gap:12px;margin:10px 0}
+
+/* Keep search results in view after submitting a filter. */
+.refine:not([open]) {grid-column:1}
+.refine[open] summary {max-width:calc(100% - 9rem)}
+.refine[open] .active-filters {display:none}
+.active-filters {display:flex;flex-wrap:wrap;gap:.2rem .5rem;font-size:.9rem;color:var(--ink)}
+.active-filters bdi {min-width:0;border-bottom:2px solid var(--flare)}
+@media(max-width:600px) {
+  #explore {gap:6px}
+  #explore .dice span {display:none}
+  .refine[open] summary {max-width:calc(100% - 7rem)}
+}
+.album-tools {display:flex;align-items:baseline;gap:0 1.25rem;flex-wrap:wrap;font-size:.94rem}
+.album-tools summary,.alignment-stats summary {padding:10px 0}
+.album-tools details[open] {flex-basis:100%}
+.album-tools form {max-width:32rem;padding:0 0 1rem}
+.album-tools button {margin-top:.6rem}
+main>.support-reach {display:flex;align-items:baseline;gap:0 .6rem;flex-wrap:wrap;margin:.5rem 0 1rem;text-align:start}
+main>.support-reach p {font-size:.9rem;color:var(--faint)}
+main>.support-reach strong {font-size:1.22rem}
+main>.alignment-stats {padding:0;margin:0;font-size:.88rem;border:0}
+.alignment-stats summary {color:var(--faint);width:fit-content}
+
+/* Reading a family recipe */
+.trail [aria-current] {color:var(--ink);text-decoration:underline;text-underline-offset:4px}
+.family-story h1 {font-size:clamp(1.3rem,3vw,2rem);line-height:1.25;text-wrap:balance}
+.family-story h1>span+span {font-size:.8em}
+.story-actions .method-link {order:0;color:var(--white);padding:.45rem .8rem;margin-right:.25rem}
+.story-meta small,.story-meta .classification {font-size:.85rem}
+.directions .tag-links {margin:.6rem 0}
+.story-meta .classification {margin-top:0}
+.directions #reader {margin:0 0 1rem}
+.directions #reader>details {padding:5px 0;border:0}
+#manual-copy {font-size:.82rem;color:var(--faint);width:fit-content}
+.directions #reader .coach-row {gap:0 1rem}
+#coach {font-size:.95rem}
+.directions .notice {font-size:.9rem}
+#recipe {scroll-margin-top:1rem}
+#recipe h2:first-child {margin-top:0}
+.recreation>.source-dish {display:block;margin-bottom:1.4rem}
+.recreation h1 {margin:.4em 0;text-wrap:balance}
+.recreation>b {color:var(--rust)}
+.recreation [data-letter]>p:first-child {font-size:1.28rem;font-weight:700;line-height:1.5}
+[data-letter] h3,.practice-field strong {font-size:.94rem;color:var(--faint);margin-bottom:0}
+[data-letter] h3+p,.practice-field p {margin-top:.15rem}
+.letter-detail {border:0}
+.practice-diff h3 {margin-bottom:.65rem;color:var(--rust)}
+.diff-yield,.diff-change {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.6rem}
+.diff-change strong,.diff-change p,.diff-change div:only-of-type,.diff-yield div:only-child {grid-column:1/-1}
+.practice-diff small {display:block;color:var(--faint)}
+.diff-change div+div,.diff-yield div+div {font-weight:750}
+.paper .policy-links {margin-block:1rem;gap:.5rem 1.2rem;font-size:.94rem}
+@media(min-width:960px) {
+  main:has(.with-cover)>.trail,.family-story.with-cover {max-width:1020px}
+  .family-story.with-cover {display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);align-items:center;gap:3vw}
+  .family-story.with-cover h1 {margin-top:0}
+}
+.holiday-guide summary {font-size:1.16rem}
+form:has(select[name=relation] option:checked:not([value=custom])) .custom-relation {display:none}

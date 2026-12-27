@@ -1,5 +1,5 @@
 {% load words %}
-{% for label,value in fields %}<h3>{{ label }}</h3><p dir="auto" data-letter-line>{{ value }}</p>{% endfor %}
+{% for label,value in fields %}<div class="practice-field"><strong>{{ label }}</strong><p dir="auto" data-letter-line>{{ value }}</p></div>{% endfor %}
 {% if after or rows %}
 <section class="practice-diff">
 <h3>{% say "对照原版" "Compare with original" %}</h3>

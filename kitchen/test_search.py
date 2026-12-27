@@ -295,9 +295,12 @@ class Search(TestCase):
         self.assertEqual(
             self.client.get("/search/", {"random": 1, "q": "noresults"}).status_code, 200
         )
-        self.assertEqual(
-            self.client.get("/search/", {"q": " ".join(str(i) for i in range(14))}).status_code, 400
-        )
+        query = " ".join(str(i) for i in range(14))
+        retry = self.client.get("/search/", {"q": query, "ingredient": "milk"})
+        self.assertContains(retry, 'role="alert"', status_code=400)
+        self.assertContains(retry, f'value="{query}"', status_code=400)
+        self.assertContains(retry, 'class="refine" open', status_code=400)
+        self.assertContains(retry, 'value="milk"', status_code=400)
         for q in ['* " : ()', '" OR title:* --', "<script>"]:
             self.assertEqual(self.found(q=q), set())
 

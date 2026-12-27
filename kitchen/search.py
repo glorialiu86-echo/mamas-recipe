@@ -7,7 +7,6 @@ from functools import lru_cache
 from django.core.paginator import Paginator
 from django.db.models import F, Q
 from django.db.models.expressions import RawSQL
-from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_safe
 
@@ -207,11 +206,27 @@ def explore(r):
     from .views import me
 
     values = {k: r.GET.get(k, "").strip() for k in FIELDS}
+    advanced = any(values[k] for k in FIELDS if k != "q")
+
+    def retry(message):
+        return render(
+            r,
+            "search.html",
+            dict(
+                filters=values,
+                advanced=advanced,
+                query=True,
+                countries=places.choices(),
+                problem=message,
+            ),
+            status=400,
+        )
+
     if any(len(v) > 100 for v in values.values()) or sum(map(len, values.values())) > 280:
-        return HttpResponse(t("关键词太长了。", "Shorten your search."), status=400)
+        return retry(t("关键词太长了，请缩短后再搜。", "Shorten your search."))
     terms = list(dict.fromkeys(filter_terms(values)))
     if len(terms) > MAX_TERMS:
-        return HttpResponse(t("请减少关键词。", "Try fewer keywords."), status=400)
+        return retry(t("关键词太多了，请减少几个再搜。", "Try fewer keywords."))
     pages = catalog.current_pages(Page.objects.all()).exclude(
         book__family_id__in=community.ignored(me(r))
     )
@@ -219,7 +234,7 @@ def explore(r):
     side = r.GET.get("alignment", "")
     if role or side:
         if role not in alignments.PARENTS or side not in Book.Alignment.values:
-            return HttpResponse(status=400)
+            return retry(t("这个专题暂不可用，试试搜菜名。", "This topic is unavailable. Try a dish name."))
         pages = pages.filter(
             book__alignment=side,
             search_tags__kind="relation",
@@ -264,7 +279,7 @@ def explore(r):
             topic=alignments.topic(role, side) if role else "",
             countries=places.choices(),
             filters=values,
-            advanced=any(values[k] for k in FIELDS if k != "q"),
+            advanced=advanced,
             query=query.urlencode(),
             fuzzy=fuzzy and bool(cards),
         ),

@@ -5,9 +5,11 @@
 {% if album %}
   <div class="album-head">{% if cards %}<span class="crew map" aria-hidden="true"></span>{% endif %}<h1>{{ album }}</h1>
   {% if has_public %}<a href="{{ album.get_absolute_url }}honors/">{% say "荣誉" "Open family honors" %} ↗</a>{% endif %}</div>
-  {% if owner %}<details class="album-place" {% if location_form.errors %}open{% endif %}><summary>{% if album.home_country %}{% location album.home_country album.home_region %}{% else %}{% say "补充家庭所在地" "Add family location" %}{% endif %}</summary>
-  <form method="post" action="/mine/location/">{% csrf_token %}{{ location_form.as_p }}<p><a href="/terms/#location">{% say "公开展示、距离与统计" "Public display, distances and totals" %}</a></p><button>{% say "保存" "Save" %}</button></form></details>
+  {% if owner %}<div class="album-tools">
   <a class="saved-link" href="{% url 'favorites' %}">{% include "icon.html" with name="star" filled=True only %}{% say "我的收藏" "My favorites" %}</a>
+  <details class="album-place" {% if location_form.errors %}open{% endif %}><summary>{% if album.home_country %}{% location album.home_country album.home_region %}{% else %}{% say "补充家庭所在地" "Add family location" %}{% endif %}</summary>
+  <form method="post" action="/mine/location/">{% csrf_token %}{{ location_form.as_p }}<p><a href="/terms/#location">{% say "公开展示、距离与统计" "Public display, distances and totals" %}</a></p><button>{% say "保存" "Save" %}</button></form></details>
+
   <details class="album-place" id="preferences"><summary>{% say "首页食材屏蔽" "Hide ingredients on home" %}</summary>
   <form method="post" action="/mine/preferences/">{% csrf_token %}
     <label>{% say "用逗号分隔，清空即取消" "Separate with commas. Clear to reset." %}
@@ -15,13 +17,14 @@
     <small>{% say "只影响你的首页，不能用于过敏防护。" "Only your home feed. Not an allergy safeguard." %}</small>
     <button>{% say "保存" "Save" %}</button>
   </form></details>
+  </div>
   {% elif album.home_country %}<small>{% location album.home_country album.home_region %}</small>{% endif %}
-  {% include "reach.html" %}
+
   {% if replies %}<details id="my-letters" {% if request.GET.sent %}open{% endif %}><summary>{% say "我寄出的信" "My cooking letters" %}</summary>
   {% for n in replies %}<div class="sent-letter">
   {% if n.sent_link %}<a href="{{ n.sent_link }}">{{ n.sent_title }} · {{ n.sent_family }} ↗</a>
   {% if n.thanked_at %}<small>{% say "收到了这家人的感谢" "The family sent their thanks" %}</small>{% endif %}{% endif %}
-  <small>#{{ n.pk }} · {{ n.created|date:"Y-m-d" }}{% if n.picture_id %} · {% say "附照片" "With photo" %}{% endif %}</small>
+  <small>{{ n.created|date:"Y-m-d" }}{% if n.picture_id %} · {% say "附照片" "With photo" %}{% endif %}</small>
   <p dir="auto">{{ n.result|truncatechars:100 }}</p>
   <details><summary>{% say "删除来信" "Delete letter" %}…</summary>
   <form method="post" action="{% url 'remove-sent-letter' n.pk %}">{% csrf_token %}<input type="hidden" name="sent" value="{{ replies.number }}">
@@ -30,16 +33,17 @@
   </div>{% endfor %}
   {% if replies.has_previous %}<a href="?sent={{ replies.previous_page_number }}#my-letters">← {% say "上一页" "Previous" %}</a>{% endif %}
   {% if replies.has_next %}<a href="?sent={{ replies.next_page_number }}#my-letters">{% say "下一页" "Next" %} →</a>{% endif %}</details>{% endif %}
+  {% include "reach.html" %}
   {% if cooks|length > 1 or request.GET.cook %}
     <div class="row cooks" id="cooks">
       <a {% if not request.GET.cook %}aria-current="page"{% endif %} href="{{ album.get_absolute_url }}#cooks">{% say "全部" "Everyone" %}</a>
       {% for cook in cooks %}<a {% if request.GET.cook == cook %}aria-current="page"{% endif %} href="?cook={{ cook|urlencode }}#cooks"><bdi translate="no">{{ cook }}</bdi></a>{% endfor %}
     </div>
   {% endif %}
-  {% if alignment_stats %}<section class="alignment-stats" aria-label="{% say '公开菜谱阵营' 'Public recipe alignments' %}">
+  {% if alignment_stats %}<details class="alignment-stats"><summary>{% say "公开菜谱阵营" "Public recipe alignments" %}</summary>
   <svg aria-hidden="true" viewBox="0 0 {{ alignment_stats.0.total|stringformat:'d' }} 1" preserveAspectRatio="none">{% for row in alignment_stats %}<rect class="side-{{ row.key }}" x="{{ row.offset|stringformat:'d' }}" width="{{ row.count|stringformat:'d' }}" height="1"/>{% endfor %}</svg>
   <div>{% for row in alignment_stats %}<span class="side-{{ row.key }}"><i></i>{{ row.name }} <b>{{ row.count }}</b> <small>{{ row.percent }}%</small></span>{% endfor %}</div>
-  </section>{% endif %}
+  </details>{% endif %}
 {% else %}
   <h1 class="sr-only">Mama’s Recipe</h1>
   {% include "parent_special.html" %}
@@ -49,9 +53,6 @@
 <div class="snapshots">
   {% for p in cards %}
     {% include 'pride.html' %}
-    {% if not album and cards.number == 1 and forloop.counter == 2 or not album and cards.number == 1 and forloop.last and forloop.first %}
-      <a class="season" href="/spring/"><span class="youjiang" aria-hidden="true"></span>{% say "春节回家，采访妈妈" "Interview Mum this Lunar New Year" %} →</a>
-    {% endif %}
   {% empty %}
       {% if cards.paginator.count and not album %}<div class="empty"><a href="/">{% say "这一页的分享已收回，换一页看看" "These entries are no longer public. See another album." %} →</a></div>{% else %}
       {% if album and request.GET.cook %}<div class="empty"><a href="{{ album.get_absolute_url }}">← {% say "全部" "Everyone" %}</a></div>
@@ -74,5 +75,5 @@
   {% if has_public %}<section class="honor narrow">{% include 'honors.html' with reach=None %}
   {% include 'card_controls.html' with kind='family' path=album.get_absolute_url %}</section>{% endif %}
   {% include "block.html" with other=album %}
-{% elif cards and cards.number == 1 %}{% include 'spring_benefits.html' %}{% endif %}
+{% elif cards and cards.number == 1 %}<a class="season" href="/spring/"><span class="youjiang" aria-hidden="true"></span>{% say "春节回家，采访妈妈" "Interview Mum this Lunar New Year" %} →</a>{% endif %}
 {% endblock %}
