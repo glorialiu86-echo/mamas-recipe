@@ -1,4 +1,5 @@
 {% extends 'base.html' %}{% load words %}
+{% block title %}{% say "家里的信箱" "Our family inbox" %} · Mama’s Recipe{% endblock %}
 {% block main %}
 <section class="narrow">
 <div class="post-office"><small>{{ user.family }}</small>
@@ -6,13 +7,13 @@
 <span class="crew letter" aria-hidden="true"></span></div>
 {% for thread in box %}
 <a class="envelope" href="{{ thread.get_absolute_url }}">
-<small>{{ thread.updated|date:"Y.m.d" }}　·　
+<small class="mail-meta"><span>{{ thread.updated|date:"Y.m.d" }}</span><span>
 {% if thread.state == "pending" and thread.received %}{% say "有人想和我家通信" "New request" %}
 {% elif thread.state == "pending" %}{% say "等待对方同意" "Request sent" %}
 {% elif thread.state == "closed" %}{% say "已结束" "Closed" %}
 {% else %}{% say "已同意通信" "Connected" %}{% endif %}
-{% if thread.unread %}　● {% say "有新信" "New mail" %}{% endif %}</small>
-<h3>{{ thread.other }}</h3>
+</span>{% if thread.unread %}<strong>● {% say "有新信" "New mail" %}</strong>{% endif %}</small>
+<h2>{{ thread.other }}</h2>
 {% if thread.source_visible %}{{ thread.page.doc.title }}　·　{% endif %}{{ thread.reason_text }}　→
 </a>
 {% empty %}

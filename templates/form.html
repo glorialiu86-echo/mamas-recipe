@@ -1,7 +1,18 @@
 {% extends 'base.html' %}{% load words static %}
+{% block title %}{% if heading %}{{ heading }}{% else %}{% say "登录" "Sign in" %}{% endif %} · Mama’s Recipe{% endblock %}
 {% block main %}<div class="paper narrow account"><span class="crew peek" aria-hidden="true"></span>
 <h1>{{ heading|default:"" }}{% if not heading %}{% say "欢迎回家" "Welcome home" %}{% endif %}</h1>
 <p>{% if heading %}{% say "你来替家人保管这本菜谱。会做菜的那个人，不用专门注册。" "You’ll look after these recipes. The cooks in your family don’t need an account." %}{% else %}{% say "打开相册，接着写上次没记完的那道菜。" "Open your album and pick up where you left off." %}{% endif %}</p>
-<form method="post">{% csrf_token %}{{ form.as_p }}
+<form method="post">{% csrf_token %}{% if heading %}
+{{ form.non_field_errors }}
+{% for field in form %}
+{% if field.name == "username" %}<h2>{% say "登录资料 · 不公开" "Private sign-in details" %}</h2>
+{% elif field.name == "family" %}<h2>{% say "公开的相册资料" "Public album details" %}</h2>{% endif %}
+<div class="account-field">
+{{ field.label_tag }}{{ field.errors }}{{ field }}
+{% if field.help_text %}<div class="helptext" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>{% endif %}
+</div>
+{% endfor %}
+{% else %}{{ form.as_p }}{% endif %}
 <button>{% if heading %}{% say "创建相册" "Create album" %}{% else %}{% say "登录" "Sign in" %}{% endif %}</button></form>
 {% if not heading %}<a href="/signup/{% if next %}?next={{ next|urlencode:'' }}{% endif %}">{% say "第一次来？建一本家庭相册" "First visit? Create a family album" %}</a>{% endif %}</div>{% endblock %}

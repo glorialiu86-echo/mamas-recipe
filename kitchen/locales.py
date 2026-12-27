@@ -776,3 +776,33 @@ READING.update(
 Couldn’t switch languages. Your entries are still here.|No se pudo cambiar el idioma. Tus datos siguen aquí.|Cambio di lingua non riuscito. Il testo è ancora qui.|Changement de langue impossible. Votre saisie reste ici.|言語を変更できませんでした。入力内容はそのままです。|Não foi possível mudar o idioma. Seu texto continua aqui.|Sprachwechsel fehlgeschlagen. Deine Eingaben bleiben hier.|언어를 바꾸지 못했어요. 작성한 내용은 그대로예요.
 """)
 )
+
+READING.update(
+    labels("""
+Shorten your search.|Acorta la búsqueda.|Abbrevia la ricerca.|Raccourcissez la recherche.|検索語を短くしてください。|Encurte a pesquisa.|Kürze den Suchtext.|검색어를 줄여 주세요.
+Try fewer keywords.|Usa menos palabras.|Usa meno parole.|Essayez moins de mots.|検索語を減らしてください。|Use menos palavras.|Verwende weniger Suchbegriffe.|검색어 수를 줄여 주세요.
+This topic is unavailable. Try a dish name.|Tema no disponible. Busca un plato.|Tema non disponibile. Cerca un piatto.|Thème indisponible. Cherchez un plat.|この特集は利用できません。料理名で検索してください。|Tema indisponível. Pesquise um prato.|Thema nicht verfügbar. Suche nach einem Gericht.|주제를 찾을 수 없어요. 요리 이름으로 검색해 보세요.
+Add cooking details|Añadir detalles de preparación|Aggiungi dettagli sulla preparazione|Préciser la préparation|調理の詳細を追加|Adicionar detalhes do preparo|Zubereitung ergänzen|조리 정보 추가
+Save|Guardar|Salva|Enregistrer|保存|Salvar|Speichern|저장
+Cooking details|Detalles de preparación|Dettagli della preparazione|Détails de la préparation|調理の記録|Detalhes do preparo|Details zur Zubereitung|조리 기록
+Private sign-in details|Acceso privado|Credenziali private|Identifiants privés|非公開のログイン情報|Dados privados de acesso|Private Anmeldedaten|비공개 로그인 정보
+Public album details|Datos públicos del álbum|Dati pubblici dell’album|Informations publiques de l’album|アルバムの公開情報|Dados públicos do álbum|Öffentliche Albumdaten|앨범 공개 정보
+Our submissions|Nuestras publicaciones|I nostri contributi|Nos contributions|わが家の投稿|Nossas publicações|Unsere Beiträge|우리 가족의 게시물
+Blocked families|Familias bloqueadas|Famiglie bloccate|Familles bloquées|ブロックした家族|Famílias bloqueadas|Blockierte Familien|차단한 가족
+Recipe|Receta|Ricetta|Recette|レシピ|Receita|Rezept|레시피
+Family memory|Recuerdo familiar|Ricordo di famiglia|Souvenir de famille|家族の思い出|Memória de família|Familienerinnerung|가족의 추억
+Cooking letter|Carta de cocina|Lettera dalla cucina|Lettre de cuisine|台所からの便り|Carta da cozinha|Küchenbrief|요리 편지
+Thank-you card|Tarjeta de agradecimiento|Biglietto di ringraziamento|Carte de remerciement|感謝のカード|Cartão de agradecimento|Dankeskarte|감사 카드
+Submission|Publicación|Contributo|Publication|投稿|Publicação|Beitrag|게시물
+Sharing paused|Publicación en pausa|Pubblicazione sospesa|Publication suspendue|公開保留中|Publicação suspensa|Veröffentlichung pausiert|공개 보류 중
+Appeal received|Apelación recibida|Ricorso ricevuto|Recours reçu|異議申し立て受付済み|Recurso recebido|Einspruch eingegangen|이의 신청 접수됨
+Priority review|Revisión prioritaria|Revisione prioritaria|Examen prioritaire|優先審査|Revisão prioritária|Vorrangige Prüfung|우선 검토
+Reported|Denunciado|Segnalato|Signalé|通報あり|Denunciado|Gemeldet|신고됨
+Changed or deleted|Modificado o eliminado|Modificato o eliminato|Modifié ou supprimé|変更または削除済み|Alterado ou excluído|Geändert oder gelöscht|변경 또는 삭제됨
+Review queue|Pendiente de revisión|Da esaminare|En attente d’examen|審査待ち|Aguardando revisão|Zur Prüfung|검토 대기
+Our family inbox|Buzón familiar|Posta di famiglia|Boîte familiale|家族の受信箱|Caixa de entrada da família|Familienpostfach|가족 우편함
+Family correspondence|Correspondencia familiar|Corrispondenza tra famiglie|Courrier entre familles|家族間のやりとり|Correspondência entre famílias|Familienbriefwechsel|가족 간 편지
+Request correspondence|Solicitar correspondencia privada|Chiedi di scriversi in privato|Demander à échanger en privé|手紙のやりとりを申し込む|Solicitar correspondência privada|Privaten Briefwechsel anfragen|비공개 편지 신청
+You can write privately once the family accepts. They see only your public family name, this dish and the selected reason. Keep contact details out of your family name.|Podrás escribir en privado cuando la familia acepte. Solo verá el nombre público de tu familia, este plato y el motivo elegido. No incluyas datos de contacto en el nombre.|Potrai scrivere in privato dopo il consenso della famiglia. Vedrà solo il nome pubblico della tua famiglia, il piatto e il motivo scelto. Non inserire recapiti nel nome.|Une fois la demande acceptée, vous pourrez écrire en privé. La famille ne verra que votre nom de famille public, ce plat et le motif choisi. Évitez les coordonnées dans le nom.|相手の同意後に手紙を書けます。申請では公開中の家族名、この料理、選んだ理由だけが相手に表示されます。家族名に連絡先を入れないでください。|Você poderá escrever em privado quando a família aceitar. Ela verá apenas o nome público da sua família, este prato e o motivo escolhido. Não inclua contatos no nome.|Nach Zustimmung könnt ihr euch privat schreiben. Die Familie sieht nur euren öffentlichen Familiennamen, das Gericht und den gewählten Grund. Lasst Kontaktdaten im Namen weg.|상대 가족이 동의하면 비공개 편지를 쓸 수 있어요. 신청 시 공개 가족 이름, 이 요리, 선택한 이유만 보여요. 가족 이름에 연락처를 넣지 마세요.
+""")
+)

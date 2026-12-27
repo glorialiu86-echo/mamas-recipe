@@ -1,0 +1,73 @@
+/* Interview, import and review share the same three landmarks. */
+.author-progress {
+  list-style:none;display:flex;gap:6px;padding:0;margin:0 0 14px;
+  color:var(--faint);font-size:14px;line-height:1.35;
+}
+.author-progress li {
+  flex:1;min-width:0;margin:0;padding:8px 0;
+  border-top:3px solid var(--line);
+}
+.author-progress [aria-current] {color:var(--rust);font-weight:800;border-color:currentColor}
+.author-start .interview-intro h1 {margin-top:8px}
+.author-start .prompt-card {margin-block:14px;padding:clamp(16px,3vw,24px)}
+.author-start .prompt-card p {color:var(--faint)}
+.author-start #export-part.waiting {opacity:1}
+.author-start #export-part.waiting button,
+.author-start .copied-step,
+.author-start #bring:not(.ready) {
+  background:var(--paper);color:var(--rust);border:1px solid;box-shadow:none;opacity:1;
+}
+.author-start #export-part.waiting button {color:var(--faint);border-color:var(--khaki);border-style:dashed}
+.author-start .route-choice {gap:12px 24px;margin:18px 0 12px}
+.author-start .under {margin-inline:0}
+.author-start .import-card {margin:0 0 8px}
+.author-start .import-card h1 {margin-top:0}
+.import-card .repair {box-shadow:none;border:0;border-bottom:1px dashed var(--khaki);padding:0 0 12px;border-radius:0}
+.import-card .repair details {font-size:14px;padding:6px 0 0;border:0}
+.import-card #raw, .import-card input[type=file], .author-review #save input[type=file] {background:var(--white)}
+.import-card #raw::placeholder {color:var(--faint)}
+.import-card #import-note, #recipe-editor #editor-error {
+  padding:10px 12px;border-left:3px solid var(--rust);background:var(--cream);color:var(--pressed);
+}
+#recipe-editor [aria-invalid] {outline:2px solid var(--rust)}
+.author-heading {font-weight:850;line-height:1.25;font-size:clamp(22px,4vw,30px);margin:0}
+.author-hint {margin:4px 0 16px;font-size:15px;color:var(--faint)}
+.author-identity, .author-method, .author-notes {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.author-method h2 {margin:12px 0 8px}
+#recipe-editor .edit-row {padding-block:10px}
+#recipe-editor .edit-row details {margin-top:2px;padding:0}
+#recipe-editor .edit-row details summary {padding-block:8px}
+#recipe-editor .erase {min-width:42px;right:-6px;color:var(--faint)}
+#recipe-editor .erase:hover, #recipe-editor .erase:focus-visible {background:var(--cream);color:var(--rust)}
+#recipe-editor .quantities {align-items:end}
+#recipe-editor .quantities label {hyphens:auto}
+#recipe-editor .quantities input {color:var(--ink)}
+#recipe-editor .step-picker {margin-top:6px}
+#recipe-editor .step-picker label {padding:8px 10px}
+.author-notes {margin-top:14px;gap:12px}
+.author-reimport {font-size:14px;color:var(--faint)}
+.author-review #save, .author-review #keep, #release {scroll-margin-top:16px}
+.author-review #save > button, #release button[value=publish] {margin-top:12px}
+#release > label {display:block;cursor:pointer}
+#release > label input {margin:0 8px 0 0}
+#release > a {display:inline-block;padding:6px 0 6px 26px}
+#release p:last-child {margin-block:6px 0}
+@media (max-width:560px) {
+  .author-start, .author-review {margin-top:14px}
+  .author-start .prompt-card details {margin-inline:6px}
+  .author-start .prompt-card button {padding-inline:12px}
+  .author-start .import-card button[name=import], .author-review #save > button,
+  #release button[value=publish] {width:100%}
+  .author-progress {font-size:13px}
+}
+@media (min-width:850px) {
+  .author-review:has(#recipe-editor:not([hidden])) {max-width:960px}
+  .author-identity {grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:32px;align-items:end}
+  .author-method {grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+  .author-review #save, .author-review #keep {max-width:740px;margin-inline:auto}
+}
+#recipe-editor .author-notes:empty {display:none}
+#recipe-editor .more-notes,#recipe-editor #edit-memories {margin:0;padding:10px 0}
+@media(min-width:650px) {
+  #recipe-editor .author-notes {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 32px}
+}

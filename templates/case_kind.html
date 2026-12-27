@@ -1,0 +1,1 @@
+{% load words %}{% if c.kind == "page" %}{% say "菜谱" "Recipe" %}{% elif c.kind == "memory" %}{% say "家庭记忆" "Family memory" %}{% elif c.kind == "tribute" %}{% say "致谢卡" "Thank-you card" %}{% elif c.kind == "note" %}{% say "来信" "Cooking letter" %}{% else %}{% say "投稿" "Submission" %}{% endif %}
