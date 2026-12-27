@@ -1820,7 +1820,7 @@ class MobileTribute(StaticLiveServerTestCase):
                     expect(p.locator("h1")).to_have_text("我女儿说：" + words)
                     expect(p.locator("#wechat")).to_be_visible()
                     expect(p.locator("#places,#by,.dish,.poster-picks")).to_have_count(0)
-                    expect(p.locator(".recipe")).to_have_text("快来看看我女儿给我建的全球后援会！")
+                    expect(p.locator(".recipe")).to_have_text("快来看看我的全球后援会！")
                     expect(p.locator("#likes strong")).to_have_text("1")
                     expect(p.locator("#made strong")).to_have_text("1")
                     expect(p.locator("body")).not_to_contain_text("not in the poster")

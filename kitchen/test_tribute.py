@@ -69,7 +69,7 @@ class TributeTest(TestCase):
         self.assertEqual(self.confirm(token).url, self.link)
         response = self.anon.get(self.link, HTTP_ACCEPT_LANGUAGE="zh-CN")
         self.assertContains(response, "我女儿说：" + self.words)
-        self.assertContains(response, "快来看看我女儿给我建的全球后援会！")
+        self.assertContains(response, "快来看看我的全球后援会！")
         self.assertNotContains(response, 'id="cook"')
         self.assertNotContains(response, 'id="likes"')
         self.assertNotContains(response, 'id="made"')
@@ -239,7 +239,8 @@ class TributeTest(TestCase):
                     for key in ("family", "location", "role", "title", "highlights", "credit"):
                         self.assertNotIn(key, data)
                     self.assertEqual(data["awards"], [])
-                    self.assertIn("apprentice", data["invite"])
+                    self.assertIn("apprentice", data["prefix"])
+                    self.assertEqual(data["invite"], "Come see my global fan club!")
                     self.assertEqual(data["qr_path"], self.home.get_absolute_url())
                 self.assertEqual(data["path"], path + "?lang=en")
                 self.assertEqual(data["quote"], self.words)

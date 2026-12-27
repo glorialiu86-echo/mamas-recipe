@@ -149,14 +149,14 @@
     // Each speaker has a different headline. Keep the cook’s attribution and
     // every word of the recorder’s quote at the same display size.
     const cook=info.kind==="cook";
-    const voiceSize=cook?88:62;
+    const voiceSize=cook?88:72;
     y=quoteTop+(photo?(cook?-27:-38):48);
     if(cook){
       text(info.prefix,voiceSize,token("hair"),890,95);
     }else{
       c.font=font(144);
       const width=c.measureText(info.title).width;
-      const size=Math.max(94,Math.min(144,Math.floor(144*888/Math.max(1,width))));
+      const size=Math.max(94,Math.min(122,Math.floor(144*888/Math.max(1,width))));
       text(info.title,size,token("hair"),890,95);
     }
     const stickerEnd=rows.length;
@@ -239,12 +239,8 @@
       }
       foot=y;
       y+=27;
-      const max=code?645:895;
-      if(info.lang==="zh" && info.invite.endsWith("给我建的全球后援会！")){
-        const tail="给我建的全球后援会！";
-        text(info.invite.slice(0,-tail.length),48,ink,max,89,850);
-        text(tail,48,ink,max,89,850);
-      }else{
+      const max=code?645:895, inviteStart=rows.length;
+      {
         // Balance short translated calls to action without shrinking the type.
         const start=rows.length, top=y;
         const wrap=w=>{rows.length=start;y=top;text(info.invite,46,ink,w,89,800);};
@@ -261,22 +257,26 @@
           for(let k=start;k<rows.length;k++) rows[k].width=max;
         }
       }
+      if(!code) for(let k=inviteStart;k<rows.length;k++){
+        rows[k].center=true;
+        rows[k].left=540;
+      }
       logoY=y+25;
       height=Math.max(logoY+90,foot+(code?265:0));
       qrY=foot+(height-foot)/2-112;
     }else{
       y=quoteEnd+40;
       for(const line of info.highlights){
-        bullets.push(y+26);
-        text(line,43,ink,848,132,600);
+        bullets.push(y+30);
+        text(line,51,ink,848,132,700);
         y+=15;
       }
       if(info.machine_highlights || (info.show_role && info.translated)) text(data.auto,29,rust,895,88,600);
       if(info.honors) {y+=8;text(info.honors,34,rust,895,88,650);}
       foot=y+4;qrY=foot+4;logoY=foot+43;
-      const signature=[info.family,info.location].filter(Boolean).join("  ·  ");
-      rows.push({line:signature,face:font(32,550),left:92,width:code?650:895,color:token("faint"),top:foot+172});
-      height=foot+251;
+      const signature=info.family;
+      rows.push({line:signature,face:font(32,550),left:92,width:code?650:895,color:token("faint"),top:foot+146});
+      height=foot+(code?251:192);
     }
     canvas.width=1080;
     canvas.height=cook?Math.ceil(height/3)*3:Math.ceil(height);
@@ -301,14 +301,14 @@
         box(44,scene-4,992,h-rise,40,ink,true);
       }
       box(88,foot,904,4,2,"#eab789");
-      c.drawImage(logo,86,logoY,184,44);
+      c.drawImage(logo,code?86:448,logoY,184,44);
     }else{
       box(0,0,1080,scene+66,0,token("hair"));
       c.fillStyle="rgba(65,35,28,.21)";
       for(let i=0;i<1080;i+=17)for(let j=0;j<scene+40;j+=17){
         c.beginPath();c.arc(i+(j%2)*8,j,2.6,0,Math.PI*2);c.fill();
       }
-      c.drawImage(logo,86,logoY,310,75);
+      c.drawImage(logo,86,logoY,208,50);
       box(44,scene-4,992,quoteEnd-scene+4,40,ink,true);
     }
     function stick(x,top,size,angle){

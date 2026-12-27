@@ -10,9 +10,8 @@
 <body>
 <main>{% if token %}<aside>{% say "预览 · 还没有分享" "Preview · not shared yet" %}</aside>{% endif %}
 <article>
-<div class="top"><img src="{% static 'bowl.svg' %}" width="34" height="34" alt=""> Mama’s Recipe</div>
-<h1 translate="no"><span>{{ prefix }}</span><bdi lang="{{ d.language }}">{{ d.pride }}</bdi></h1>
 {% if photo %}<figure><img id="cook" referrerpolicy="no-referrer" src="{{ photo.get_absolute_url }}image/?shared=1&amp;rev={{ photo.revision }}" alt="{% say '大厨本人' 'The cook' %}" fetchpriority="high"></figure>{% endif %}
+<h1 translate="no"><span>{{ prefix }}</span><bdi lang="{{ d.language }}">{{ d.pride }}</bdi></h1>
 {% if awards %}<section class="news" lang="{{ poster_info.lang|default:request.LANGUAGE_CODE }}">
 {% for item in awards %}<p id="{% if likes and forloop.first %}likes{% else %}made{% endif %}"><span><strong>{{ item.count }}</strong> {{ item.unit }}</span>{{ item.label }}</p>{% endfor %}
 </section>{% endif %}

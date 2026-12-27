@@ -2,10 +2,11 @@
 body{margin:0;background:var(--cream);color:var(--ink);font:20px/1.55 system-ui,"PingFang SC",sans-serif;text-align:center;overflow-wrap:anywhere}
 main{max-width:620px;margin:auto;padding:16px clamp(12px,4vw,24px) 44px}
 article{background:var(--paper);border-radius:var(--panel);padding:24px clamp(16px,5vw,32px);border:var(--frame);box-shadow:var(--lift)}
-.top{display:flex;align-items:center;justify-content:center;gap:8px;color:var(--faint);font-size:18px;font-weight:850}
-h1{font-family:var(--display);font-weight:950;text-shadow:1px 2px #e9844966;font-size:clamp(29px,7.8vw,43px);letter-spacing:-.02em;line-height:1.38;margin:24px 0;text-align:start;text-wrap:pretty}
-h1 span{display:block;color:var(--rust);font-size:1em;margin-bottom:6px}bdi{white-space:pre-wrap}
-figure{margin:0 -5px 24px}
+h1{font-family:var(--display);font-weight:950;text-shadow:1px 2px #e9844966;font-size:clamp(29px,7.8vw,43px);letter-spacing:-.02em;line-height:1.38;margin:12px 0 20px;text-align:start;text-wrap:balance}
+h1 span{display:block;color:var(--rust);font-size:.88em;margin-bottom:6px;transform:rotate(-2deg);transform-origin:left bottom}bdi{white-space:pre-wrap}
+figure{margin:-14px calc(10px - clamp(16px,5vw,32px)) 18px;position:relative}
+figure::before{content:"";position:absolute;top:-15px;left:-14px;width:44px;height:44px;transform:rotate(-14deg);background:url(spark.svg) center/contain no-repeat}
+.recipe{display:block;margin:16px auto 0;text-wrap:balance;font-weight:750;line-height:1.5}
 figure img{display:block;width:100%;max-height:65vh;object-fit:contain;border-radius:9px}
 .dish{margin:16px 0 4px}
 p,h2{margin:4px 0}

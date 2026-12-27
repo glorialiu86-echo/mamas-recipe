@@ -1,5 +1,6 @@
 {% load words %}
 {% if success or stars %}<span class="crew trophy" aria-hidden="true"></span>{% endif %}
+{% if family_heading %}<h1 dir="auto" translate="no">{{ family_heading }}</h1>{% endif %}
 {% if latest_success %}
 <h3>{% if latest_success.country and latest_success.share_origin %}<bdi>{{ latest_success.country|country }}</bdi> · {% say "快看，这里的家庭也做出了这道菜！" "Look! Another family made it too!" %}{% else %}{% say "又一张餐桌，端上了家里的味道。" "Your dish made it to another table." %}{% endif %}</h3>
 <p><a href="{{ latest_success.get_absolute_url }}">{{ latest_success.page.doc.cook }} · {{ latest_success.page.doc.title }}　{% say "读读这家人的来信" "Read their letter" %} →</a></p>

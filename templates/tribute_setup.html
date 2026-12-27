@@ -9,7 +9,7 @@
 <select name="relation" required><option value="">{% say "请选择" "Choose one" %}</option>
 {% for key,label in choices %}<option value="{{ key }}" {% if key == chosen %}selected{% endif %}>{{ label }}</option>{% endfor %}
 <option value="custom" {% if chosen == "custom" %}selected{% endif %}>{% say "自定义称呼" "Custom name" %}</option></select></label>
-<label>{% say "选了其他称呼？只写称呼，比如「外孙女」" "For a custom name, enter just the relationship" %}<input type="text" name="custom" value="{{ custom }}" maxlength="32"></label>
+<label class="custom-relation">{% say "选了其他称呼？只写称呼，比如「外孙女」" "For a custom name, enter just the relationship" %}<input type="text" name="custom" value="{{ custom }}" maxlength="32"></label>
 <details><summary>{% say "补充双向称呼译文 · 可选" "Translate custom names · optional" %}</summary>
 <small>{% say "常用称呼已有译文。自定义称呼只填需要的语言。译文会用于两张公开海报。" "Common labels are translated. Both posters may display these names publicly." %}</small>
 {% for lang,pair in label_rows %}<details {% if pair %}open{% endif %}><summary>{{ lang|language_name }}</summary>

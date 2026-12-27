@@ -68,30 +68,22 @@ def caption(card, code):
     return tag(card.relation, custom, code)
 
 
-# Strip only the known local speech suffix. The user's custom name stays intact.
+# The speaker is already named in the headline, including custom kinship terms.
 INVITES = {
-    "zh": ("说：", "快来看看{}给我建的全球后援会！"),
-    "en": (" says: ", "Come see the global fan club {} started for me!"),
-    "es": (" dice: ", "¡Mira el club mundial de fans que me creó {}!"),
-    "it": (" dice: ", "Guarda il fan club mondiale che mi ha creato {}!"),
-    "fr": (" dit : ", "Découvre le fan-club mondial que {} a créé pour moi !"),
-    "ja": ("が言うには、", "{}が作ってくれた世界のファンクラブを見に来てね！"),
-    "pt": (" diz: ", "Venha ver o fã-clube mundial que {} criou para mim!"),
-    "de": (" sagt: ", "Schau, {} hat mir einen weltweiten Fanclub gegründet!"),
-    "ko": (" 말했어요. ", "{} 만들어 준 제 글로벌 팬클럽을 구경해 보세요!"),
+    "zh": "快来看看我的全球后援会！",
+    "en": "Come see my global fan club!",
+    "es": "¡Ven a ver mi club mundial de fans!",
+    "it": "Vieni a vedere il mio fan club mondiale!",
+    "fr": "Viens voir mon fan-club mondial !",
+    "ja": "世界に広がる私の応援団を見に来てね！",
+    "pt": "Venha conhecer meu fã-clube mundial!",
+    "de": "Schau dir meinen weltweiten Fanclub an!",
+    "ko": "제 글로벌 팬클럽을 구경해 보세요!",
 }
 
 
-def invitation(card, code):
-    suffix, frame = INVITES.get(code, INVITES["en"])
-    name = caption(card, code).removesuffix(suffix)
-    if code == "ko" and card.relation == "custom":
-        name += (
-            "이" if 0xAC00 <= ord(name[-1]) <= 0xD7A3 and (ord(name[-1]) - 0xAC00) % 28 else "가"
-        )
-    if code in ("en", "es", "it", "fr", "pt", "de") and card.relation != "custom":
-        name = name[:1].lower() + name[1:]
-    return frame.format(name)
+def invitation(code):
+    return INVITES.get(code, INVITES["en"])
 
 
 # Count companions belong on the number baseline. A second phrase completes
@@ -144,7 +136,7 @@ def context(card, code=None):
         photo=card.shared_photo,
         prefix=prefix,
         headline=prefix + page.doc["pride"],
-        invite=invitation(card, code or relationships.language()),
+        invite=invitation(code or relationships.language()),
         awards=awards(stats, code or relationships.language()),
         likes=stats["stars"],
         made=stats["success"],

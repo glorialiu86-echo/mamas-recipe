@@ -42,7 +42,7 @@ def info(request, page, card=None):
             mask=photo + "&mask=1" if portrait and "mask" in portrait.sizes else "",
             prefix=tribute.caption(card, lang),
             quote=doc["pride"],
-            invite=tribute.invitation(card, lang),
+            invite=tribute.invitation(lang),
             reach=places.reach(stats["places"], lang),
             awards=tribute.awards(stats, lang),
         )
@@ -66,9 +66,6 @@ def info(request, page, card=None):
     if row:
         names.update(k for k, v in relationships.LOOKUP.items() if v == row)
         names.add({"爸爸": "爸", "妈妈": "妈"}.get(row[0], ""))
-    show_role = bool(
-        doc.get("relation") and not any(name and name in doc["pride"].casefold() for name in names)
-    )
     highlights = doc.get("highlights", [])
     translated = False
     fallback = False
@@ -90,6 +87,13 @@ def info(request, page, card=None):
                 translated = True
             else:
                 fallback = True
+    show_role = bool(
+        doc.get("relation")
+        and not any(
+            name and (name in doc["pride"].casefold() or name in title.casefold())
+            for name in names
+        )
+    )
     photo = ""
     portrait = None
     if public_cover(page):
