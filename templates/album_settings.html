@@ -36,12 +36,9 @@
     <input type="hidden" name="allow_ai_training" value="on">
     <label>
       <input type="checkbox" name="allow_ai_training" value="off" aria-describedby="ai-training-help"{% if not album.allow_ai_training %} checked{% endif %}>
-      {% say "请 AI 公司不要用我家公开的故事和菜谱训练模型" "Ask AI companies not to train their models on my family’s public stories and recipes" %}
+      {% say "不希望我家的公开内容被用于 AI 训练" "I don’t want my family’s public content used to train AI" %}
     </label>
-    <div id="ai-training-help">
-      <p>{% say "勾选并保存后，我们会替你向 AI 公司提出这个请求。有些 AI 可能因此找不到或无法引用你家的故事。" "If you check this box and save, we’ll make this request on your behalf. Some AI services may then be unable to find or cite your family’s stories." %}</p>
-      <small>{% say "公开内容仍可在网上阅读。我们无法保证所有爬虫都遵守，也无法撤销已经完成的训练。" "Public content stays online. We can’t guarantee that every crawler will comply or undo past training." %}</small>
-    </div>
+    <p id="ai-training-help">{% say "开启此选项后，我们会代你向 AI 公司明确表达这一意愿。如果你不想被任何 AI 或公开互联网搜索引擎检索，也可单独选择菜谱中的“保存私藏”。" "When you turn this on, we’ll make your wishes clear to AI companies on your behalf. To keep a recipe out of AI and public search results, choose “Save privately” in the recipe editor." %}</p>
     <button>{% say "保存" "Save" %}</button>
   </form>
   <form method="post" action="{% url 'family-archive' %}" id="archive">{% csrf_token %}
