@@ -32,14 +32,14 @@
     <button>{% say "保存" "Save" %}</button>
   </form>
   <form method="post" action="{% url 'ai-training' %}" id="ai-training">{% csrf_token %}
-    <p>{% say "你可能愿意把家里的故事和菜谱分享给全世界，却不希望它们被用来训练 AI。我们为此留了这个选项。" "You may want to share your family’s stories and recipes without having them used to train AI. That’s why we offer this choice." %}</p>
+    <p>{% say "我们知道，有些人愿意分享家庭故事，却不希望这些故事被用于 AI 训练。我们尊重这种选择，所以特意提供了这个设置。" "We know some people want to share their family stories without having them used to train AI. We respect that choice. That’s why we added this setting." %}</p>
     <input type="hidden" name="allow_ai_training" value="on">
     <label>
       <input type="checkbox" name="allow_ai_training" value="off" aria-describedby="ai-training-help"{% if not album.allow_ai_training %} checked{% endif %}>
       {% say "请 AI 公司不要用我家公开的故事和菜谱训练模型" "Ask AI companies not to train their models on my family’s public stories and recipes" %}
     </label>
     <div id="ai-training-help">
-      <p>{% say "有些 AI 可能因此找不到或无法引用你家的故事。即使如此，我们也尊重你的选择，会替你向 AI 公司提出这个请求。" "Some AI services may then be unable to find or cite your family’s stories. We respect your choice and will make this request on your behalf even if that happens." %}</p>
+      <p>{% say "勾选并保存后，我们会替你向 AI 公司提出这个请求。有些 AI 可能因此找不到或无法引用你家的故事。" "If you check this box and save, we’ll make this request on your behalf. Some AI services may then be unable to find or cite your family’s stories." %}</p>
       <small>{% say "公开内容仍可在网上阅读。我们无法保证所有爬虫都遵守，也无法撤销已经完成的训练。" "Public content stays online. We can’t guarantee that every crawler will comply or undo past training." %}</small>
     </div>
     <button>{% say "保存" "Save" %}</button>
