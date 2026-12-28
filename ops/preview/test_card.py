@@ -41,7 +41,9 @@ class OfflineCard(TestCase):
         )
         try:
             p.goto(url)
-            expect(p.locator("a")).to_have_attribute("href", "https://mamasrecipe.fans/start/#raw")
+            expect(p.locator("a")).to_have_attribute(
+                "href", "https://mamasrecipe.fans/start/?import=1"
+            )
             for i, action in enumerate(("interview", "export")):
                 expected = (ROOT / f"static/{action}-zh.txt").read_text(encoding="utf-8-sig")
                 box = p.locator("section").nth(i)

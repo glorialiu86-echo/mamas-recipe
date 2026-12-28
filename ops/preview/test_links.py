@@ -1,12 +1,10 @@
-"""Private invitation tests. Only loopback sockets and synthetic households."""
+"""Direct registration and shared links. Only loopback sockets and synthetic households."""
 
-import os
 import secrets
 import ssl
 import subprocess
 import tempfile
 import threading
-import time
 from pathlib import Path
 from socketserver import ThreadingMixIn
 from unittest.mock import patch
@@ -18,6 +16,7 @@ from django.core.cache import cache
 from django.test import TransactionTestCase
 from playwright.sync_api import expect, sync_playwright
 
+from kitchen.browser import fill_signup_code
 from kitchen.models import Book, Family, Memory, Page, Tribute
 
 
@@ -69,28 +68,13 @@ class SharedEntry(TransactionTestCase):
             translations={"es": ["RECUERDO"]},
         ).get_absolute_url()
 
-    def test_invited_visitors_reach_the_shared_view(self):
-        with patch.dict(
-            os.environ,
-            SECRET_KEY=secrets.token_hex(),
-            PREVIEW_CODE="TEST-ONLY-LOCAL",
-            PREVIEW_UNTIL=str(int(time.time()) + 120),
-        ):
-            from . import gate
-
-        card = self.recipe + "card/"
-        self.assertEqual(
-            gate.shared_target(card, "lang=original&from=group"), card + "?lang=original"
-        )
-        self.assertEqual(gate.shared_target(card, "lang=es&lang=ja"), card)
-        self.assertEqual(gate.shared_target(self.memory, "write=practice&lang=en"), self.memory)
-        self.assertEqual(
-            gate.shared_target(self.recipe, "write=1&read=fr"), self.recipe + "?read=fr&write=1"
-        )
+    def test_direct_signup_and_shared_views(self):
+        from . import entry
 
         def app(env, respond):
             env["HTTP_X_FORWARDED_PROTO"] = "https"
-            return gate.application(env, respond)
+            env["wsgi.url_scheme"] = "https"
+            return entry.application(env, respond)
 
         with (
             tempfile.TemporaryDirectory() as tmp,
@@ -132,25 +116,38 @@ class SharedEntry(TransactionTestCase):
             worker.start()
             try:
                 with (
-                    patch.object(gate, "HOST", host),
-                    patch.object(gate, "site", StaticFilesHandler(gate.site)),
+                    patch.object(entry, "HOST", host),
+                    patch.object(entry, "site", StaticFilesHandler(entry.site)),
                     sync_playwright() as pw,
                 ):
                     for engine in (pw.webkit, pw.chromium):
-                        # Each engine represents an independent group of invited visitors.
                         cache.clear()
                         with engine.launch() as browser:
-                            self.visit(browser, base, gate.CODE)
+                            self.visit(browser, base)
             finally:
                 server.shutdown()
                 worker.join()
 
-    def visit(self, browser, base, code):
+    def visit(self, browser, base):
+        with browser.new_page(ignore_https_errors=True, locale="zh-CN") as page:
+            for path in ("/admin", "/admin/", "/admin/login/"):
+                self.assertEqual(page.request.get(base + path).status, 404)
+            self.assertEqual(page.goto(base + "/signup/").status, 200)
+            expect(page.locator("#id_authority")).not_to_be_checked()
+            password = secrets.token_urlsafe(24)
+            page.fill("#id_username", f"visitor-{browser.browser_type.name}@example.com")
+            page.fill("#id_family", "测试家庭")
+            page.fill("#id_password1", password)
+            page.fill("#id_password2", password)
+            page.select_option("#id_country", "CN")
+            fill_signup_code(page)
+            page.check("#id_authority")
+            page.locator("form:has(#id_family) button:not([type=button])").click()
+            expect(page).to_have_url(base + "/record/")
+
         for path, selector, text in [
-            ("/start/#raw", "#raw", None),
-            ("/start/#export-copy", "#export-copy", None),
-            (self.recipe + "card/?lang=es", "#poster-lang", "es"),
-            (self.recipe + "thanks/?lang=ja", "#poster-lang", "ja"),
+            (self.recipe + "card/?lang=es", ".scan-card h1", "PLATO"),
+            (self.recipe + "thanks/?lang=ja", "article h1 span", "娘が言うには、"),
             (self.recipe + "#step-2", "#step-2", None),
             (self.recipe + "?write=practice#write", "#write h3", "导入复现记录"),
             (self.recipe + "?read=es", ".dish-title .reading", "PLATO"),
@@ -167,22 +164,13 @@ class SharedEntry(TransactionTestCase):
                 try:
                     p.set_default_timeout(5000)
                     target = base + path
-                    link, fragment, anchor = target.partition("#")
-                    joiner = "&" if "?" in link else "?"
-                    entry = p.goto(link + joiner + "utm_source=test" + fragment + anchor)
-                    self.assertEqual(entry.status, 403)
-                    p.fill("[name=invite]", code)
-                    with p.expect_navigation() as result:
-                        p.tap("button")
-                    self.assertEqual(result.value.status, 200)
+                    self.assertEqual(p.goto(target).status, 200)
                     self.assertEqual(p.url, target)
                     if text is None:
                         expect(p.locator(selector)).to_be_in_viewport()
                         if selector == "#step-2":
                             p.tap("#one-step")
                             expect(p.locator("#step-count")).to_have_text("2 / 2")
-                    elif selector == "#poster-lang":
-                        expect(p.locator(selector)).to_have_value(text)
                     else:
                         expect(p.locator(selector)).to_have_text(text)
                 finally:

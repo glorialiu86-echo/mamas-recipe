@@ -1,5 +1,5 @@
 [Unit]
-Description=Restricted Mama preview entry
+Description=Mama preview proxy socket
 [Socket]
 ListenStream=/run/mama-preview.sock
 SocketMode=0600
