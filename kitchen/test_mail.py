@@ -110,13 +110,12 @@ class MailTests(TestCase):
             self.assertContains(client.get(url), "second letter")
         self.assertEqual(PrivateLetter.objects.count(), 2)
 
-    def test_report_requires_disclosure_and_incoming_letter(self):
+    def test_report_only_incoming_letter(self):
         url = self.request_mail()
         self.owner.post(url, {"action": "accept"})
         self.guest.post(url, {"action": "write", "body": "a letter"})
         data = dict(action="report", letter=PrivateLetter.objects.get().pk)
-        self.assertEqual(self.owner.post(url, data).status_code, 404)
-        data["disclose"] = "yes"
+        self.assertNotContains(self.owner.get(url), 'name="disclose"')
         self.assertEqual(self.guest.post(url, data).status_code, 404)
         self.assertEqual(self.outsider.post(url, data).status_code, 404)
         self.assertFalse(LetterReport.objects.exists())

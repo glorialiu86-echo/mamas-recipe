@@ -1,0 +1,13 @@
+[Unit]
+Description=Mama registration mail socket
+
+[Socket]
+ListenStream=/run/mama-mail.sock
+SocketUser=mama-stage
+SocketMode=0600
+RemoveOnStop=yes
+Accept=yes
+MaxConnections=4
+
+[Install]
+WantedBy=sockets.target

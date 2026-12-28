@@ -96,7 +96,22 @@ def invite(request, pk, v):
 
 @login_required
 def inbox(request):
+    from .models import Note
+
     family = household(request)
+    received = Note.objects.filter(
+        page__book__family=family,
+        page__book__public=True,
+        page__book__hidden=False,
+        page__approved=True,
+        hidden=False,
+    ).exclude(family=family).exclude(family_id__in=community.ignored(family))
+    if request.GET.get("public") == "1":
+        notes = received.select_related("family", "page").only(
+            "family__name", "page__book_id", "page__number", "page__doc", "created", "result"
+        )
+        public = Paginator(notes.order_by("-pk"), 20).get_page(request.GET.get("page"))
+        return render(request, "inbox.html", {"public": public, "total": public.paginator.count})
     box = Paginator(threads(family).order_by("-updated", "-pk"), 20).get_page(
         request.GET.get("page")
     )
@@ -108,7 +123,7 @@ def inbox(request):
     for thread in box:
         decorate(thread, family)
         thread.unread = thread.pk in unread
-    return render(request, "inbox.html", {"box": box})
+    return render(request, "inbox.html", {"box": box, "total": received.count()})
 
 
 @login_required
@@ -153,7 +168,7 @@ def correspondence(request, pk):
                 ).update(updated=now)
                 if changed:
                     PrivateLetter.objects.create(thread=thread, sender=family, body=body)
-        elif action == "report" and request.POST.get("disclose") == "yes":
+        elif action == "report":
             letter_id = request.POST.get("letter", "")
             if not letter_id.isdecimal() or len(letter_id) > 18:
                 raise Http404
