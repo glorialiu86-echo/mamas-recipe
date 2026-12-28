@@ -50,6 +50,11 @@
           "maxLength": 60,
           "minLength": 0
         },
+        "notes": {
+          "type": "string",
+          "maxLength": 10000,
+          "minLength": 0
+        },
         "ingredients": {
           "type": "array",
           "maxItems": 200,
@@ -104,6 +109,11 @@
         "cues": {
           "type": "string",
           "maxLength": 3000,
+          "minLength": 0
+        },
+        "tools": {
+          "type": "string",
+          "maxLength": 2000,
           "minLength": 0
         },
         "conditions": {
@@ -175,6 +185,7 @@
         "ingredients",
         "steps",
         "cues",
+        "tools",
         "conditions",
         "yield_text",
         "substitutes",
