@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Mama’s Recipe interview v2",
+  "type": "object",
+  "minProperties": 1,
+  "additionalProperties": false,
+  "properties": {
+    "title": { "type": "string" },
+    "cook": { "type": "string" },
+    "relation": { "type": "string" },
+    "origin": { "type": "string" },
+    "ingredients": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name"],
+        "properties": {
+          "name": { "type": "string" },
+          "amount": { "type": "string" }
+        }
+      }
+    },
+    "steps": { "type": "array", "items": { "type": "string" } },
+    "notes": { "type": "string" },
+    "memories": { "type": "string" }
+  }
+}
