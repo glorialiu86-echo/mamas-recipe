@@ -81,6 +81,7 @@ urlpatterns = [
     path("mine/account/", k.account, name="account"),
     path("mine/recorder/", k.save_recorder, name="save-recorder"),
     path("mine/settings/", k.album_settings, name="album-settings"),
+    path("mine/settings/ai-training/", k.ai_training, name="ai-training"),
     path("inbox/sent/", k.sent_letters, name="sent-letters"),
     path("mine/archive/", archive.download, name="family-archive"),
     path("mine/stars/", k.collection, name="favorites"),

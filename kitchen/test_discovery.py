@@ -234,3 +234,79 @@ class PublicIndex(TestCase):
         self.assert_sitemap()
         for obj in (self.book, self.current, self.old, self.story):
             self.assertEqual(self.client.get(obj.get_absolute_url()).status_code, 404)
+
+    def test_training_preference_only_affects_training_rules(self):
+        owner = Client()
+        owner.force_login(self.owner)
+        settings = "/mine/settings/"
+        action = settings + "ai-training/"
+        other = Family.objects.create(manager=User.objects.create_user("other"), name="Other")
+        book = other.books.create(public=True)
+        page = book.pages.create(number=1, approved=True, doc=BASE)
+        self.assertTrue(self.family.allow_ai_training)
+        self.assertContains(owner.get(settings), 'aria-describedby="ai-training-help" checked')
+        self.assertEqual(self.client.post(action).status_code, 302)
+        self.assertEqual(owner.get(action).status_code, 405)
+        self.assertEqual(self.client.get("/robots.txt").content, owner.get("/robots.txt").content)
+        before = self.client.get("/sitemap.xml").content
+        self.assertRedirects(owner.post(action, {"family": other.pk}), settings + "#ai-training")
+        self.family.refresh_from_db()
+        other.refresh_from_db()
+        self.assertFalse(self.family.allow_ai_training)
+        self.assertTrue(other.allow_ai_training)
+        self.assertNotContains(owner.get(settings), 'aria-describedby="ai-training-help" checked')
+        self.assertEqual(self.client.get("/sitemap.xml").content, before)
+        self.assertEqual(
+            self.client.get(self.current.get_absolute_url())["X-Robots-Tag"], "index, follow"
+        )
+        self.assertContains(self.client.get(self.current.get_absolute_url()), self.story.text)
+        later = self.family.books.create(public=True)
+        later.pages.create(number=1, approved=True, doc=BASE)
+        training, search = self.client.get("/robots.txt").content.decode().split("User-agent: *")
+        for agent in ("GPTBot", "Google-Extended", "ClaudeBot"):
+            self.assertIn(f"User-agent: {agent}\n", training)
+        self.assertNotIn("Disallow:", search)
+        self.assertNotIn("OAI-SearchBot", training)
+        self.assertNotIn("PerplexityBot", training)
+        self.assertNotIn("Disallow: /\n", training)
+        for path in (
+            "/$",
+            "/?",
+            "/search/",
+            "/cards/translation/",
+            self.family.get_absolute_url(),
+            self.book.get_absolute_url(),
+            self.story.get_absolute_url(),
+            later.get_absolute_url(),
+        ):
+            self.assertIn(f"Disallow: {path}\n", training)
+        self.assertNotIn(book.get_absolute_url(), training)
+        self.assertNotIn(other.get_absolute_url(), training)
+        note = page.notes.create(family=self.family, kind="attempt", result="Test note")
+        rules = self.client.get("/robots.txt")
+        self.assertNotContains(rules, book.get_absolute_url())
+        self.assertNotContains(rules, note.get_absolute_url())
+        self.assertEqual(self.client.get(page.get_absolute_url())["X-Robots-Tag"], "index, follow")
+        owner.post(action, {"allow_ai_training": "on"})
+        self.assertNotContains(self.client.get("/robots.txt"), "Disallow:")
+        self.assertContains(owner.get(settings), 'aria-describedby="ai-training-help" checked')
+
+    def test_training_rules_never_list_private_ids(self):
+        self.family.allow_ai_training = False
+        self.family.save(update_fields=["allow_ai_training"])
+        hidden = self.family.books.create(public=True, hidden=True)
+        hidden.pages.create(number=1, approved=True, doc=BASE)
+        private = self.family.books.create(public=False)
+        private.pages.create(number=1, doc=BASE)
+        attached = self.book.memories.create(public=True, kind="photo", step_page=self.draft)
+        owner = Client()
+        owner.force_login(self.owner)
+        rules = owner.get("/robots.txt")
+        for obj in (self.secret, attached, hidden, private):
+            self.assertNotContains(rules, obj.get_absolute_url())
+        self.assertEqual(rules.content, self.client.get("/robots.txt").content)
+        self.story.public = False
+        self.story.save(update_fields=["public"])
+        self.assertNotContains(owner.get("/robots.txt"), self.story.get_absolute_url())
+        owner.post(self.current.get_absolute_url() + "action/", {"action": "withdraw"})
+        self.assertNotContains(self.client.get("/robots.txt"), "Disallow:")

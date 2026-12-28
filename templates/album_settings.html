@@ -31,6 +31,14 @@
     <small>{% say "只影响你的首页，不能用于过敏防护。" "Only your home feed. Not an allergy safeguard." %}</small>
     <button>{% say "保存" "Save" %}</button>
   </form>
+  <form method="post" action="{% url 'ai-training' %}" id="ai-training">{% csrf_token %}
+    <label>
+      <input type="checkbox" name="allow_ai_training" aria-describedby="ai-training-help"{% if album.allow_ai_training %} checked{% endif %}>
+      {% say "允许用本相册的公开内容训练 AI" "Allow AI training on this album’s public content" %}
+    </label>
+    <small id="ai-training-help">{% say "关闭后，我们会要求 AI 服务不用你家公开的菜谱和故事训练模型。AI 搜索仍可引用，Gemini 的引用可能减少。部分爬虫可能不遵守，已经完成的训练也无法撤销。" "If you turn this off, we ask AI services not to train on your public recipes and stories. AI search can still cite them, though Gemini may cite them less often. Some crawlers may ignore this request. Past training can’t be undone." %}</small>
+    <button>{% say "保存" "Save" %}</button>
+  </form>
   <form method="post" action="{% url 'family-archive' %}" id="archive">{% csrf_token %}
     <p>{% say "档案含私藏内容和双方私信，请妥善保管。" "This archive includes private material and letters from both sides. Keep it safe." %} <a href="/terms/#archive">{% say "档案说明" "Archive details" %}</a></p>
     <button>{% say "下载家庭档案" "Download family archive" %}</button>

@@ -18,6 +18,7 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404 as get
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.crypto import salted_hmac
 from django.views.decorators.debug import sensitive_post_parameters
@@ -385,6 +386,18 @@ def home_location(r):
     family.home_region = form.cleaned_data["region"]
     family.save(update_fields=["home_country", "home_region"])
     return redirect("album-settings")
+
+
+@login_required
+@require_POST
+def ai_training(r):
+    family = me(r)
+    if not family:
+        raise Http404
+    family.allow_ai_training = r.POST.get("allow_ai_training") == "on"
+    family.save(update_fields=["allow_ai_training"])
+    messages.success(r, t("AI 训练设置已保存。", "AI training preference saved."))
+    return redirect(reverse("album-settings", fragment="ai-training"))
 
 
 @login_required

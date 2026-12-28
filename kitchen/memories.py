@@ -158,12 +158,16 @@ def apply_editor_changes(request, changes, *, published):
             release(request, item)
 
 
-def visible(request):
-    allowed = (
+def public_items():
+    return (
         Q(public=True, book__public=True, book__hidden=False)
         & (Q(step_page=None) | Q(step_page__approved=True))
         & (Q(ingredient_page=None) | Q(ingredient_page__approved=True))
     )
+
+
+def visible(request):
+    allowed = public_items()
     if request.user.is_authenticated:
         allowed |= Q(book__family__manager=request.user)
     return Memory.objects.filter(allowed)
