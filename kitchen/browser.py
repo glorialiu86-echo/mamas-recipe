@@ -5,11 +5,64 @@ import secrets
 
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.core.cache import cache
+from django.test import override_settings
 from PIL import Image
 from playwright.sync_api import expect, sync_playwright
 
 from .models import Book, Note, Page
+from .test_guest import signup_code_from_mail
 from .tests import sample_image
+
+PRIVATE_SAVE = "#save button[name=publish_recipe][value=private]"
+PUBLISH_RECIPE = "#save button[name=publish_recipe][value=on]"
+
+
+def poster_image(page, selector="#poster"):
+    import base64
+    import io
+
+    image = page.locator(selector)
+    expect(image).to_be_visible(timeout=10000)
+    src = image.get_attribute("src")
+    prefix = "data:image/png;base64,"
+    assert src.startswith(prefix)
+    return Image.open(io.BytesIO(base64.b64decode(src[len(prefix):], validate=True)))
+
+
+def numbered_translation(code, texts):
+    return "\n".join(f"[{code}:{i}] {text}" for i, text in enumerate(texts, 1))
+
+
+def add_test_english(page):
+    """Simulate an English reply for tests focused on other publication features."""
+    page.click(PUBLISH_RECIPE)
+    expect(page.locator("#translation-page")).to_be_visible()
+    if not page.locator("[data-copy-language=en]").is_visible():
+        return
+    page.click("[data-copy-language=en]")
+    field = page.locator("[data-copy-language=en]").get_attribute("data-copy-prompt")
+    request = page.input_value("#" + field)
+    page.fill("[data-reply-language=en]", request[request.index("\n[en:1] ") + 1 :])
+
+
+def open_pride(page):
+    page.click('.edit-pages a[href="#memories"]')
+    page.locator("#id_pride").wait_for(state="visible")
+
+
+def sample_cover(page):
+    page.click('.edit-pages a[href="#recipe"]')
+    page.set_input_files(
+        "#id_image", {"name": "dish.jpg", "mimeType": "image/jpeg", "buffer": sample_image().read()}
+    )
+    expect(page.locator(".upload-preview")).to_be_visible()
+
+
+def fill_signup_code(page):
+    email = page.input_value("#id_username")
+    page.click("#send-code")
+    expect(page.locator("#send-code")).to_have_attribute("data-sent", "yes")
+    page.fill("#id_code", signup_code_from_mail(email))
 
 
 def household(browser, base, errors, login, lang, width):
@@ -19,12 +72,16 @@ def household(browser, base, errors, login, lang, width):
     p.goto(base + "/signup/")
     password = secrets.token_urlsafe(20)
     for name, value in dict(
-        username=login, family="TEST " + login, password1=password, password2=password
+        username=f"{login}@example.com",
+        family="TEST " + login,
+        password1=password,
+        password2=password,
     ).items():
         p.fill("#id_" + name, value)
     p.select_option("#id_country", "CN")
+    fill_signup_code(p)
     p.check("#id_authority")
-    p.locator("form:has(#id_family) button").click()
+    p.locator("form:has(#id_family) button:not([type=button])").click()
     expect(p).to_have_url(base + "/record/")
     return p
 
@@ -40,9 +97,9 @@ class TwoKitchens(StaticLiveServerTestCase):
                 browser.close()
         self.assertEqual(Note.objects.count(), 1)
         self.assertEqual(Book.objects.get().stars.count(), 1)
-        self.assertEqual(Page.objects.get().doc["pride"], pride)
+        self.assertEqual(Page.objects.get(number=2).doc["pride"], pride)
         self.assertEqual(
-            Page.objects.get().doc["ingredients"][1],
+            Page.objects.get(number=2).doc["ingredients"][1],
             {"name": "第二种", "amount": "少许", "unit": ""},
         )
 
@@ -53,10 +110,8 @@ class TwoKitchens(StaticLiveServerTestCase):
         a = household(browser, base, errors, "recorder", "zh-CN", 390)
         b = household(browser, base, errors, "guest", "en", 1200)
         a.goto(base + "/spring/")
-        question = a.locator(".question blockquote:visible")
-        first = question.inner_text()
-        a.click(".draw")
-        expect(question).not_to_have_text(first)
+        expect(a.locator(".question blockquote")).to_have_count(1)
+        expect(a.locator(".question button")).to_have_count(0)
         a.click(".make-card")
         with a.expect_download() as download:
             a.click(".card-output a")
@@ -96,30 +151,31 @@ class TwoKitchens(StaticLiveServerTestCase):
         a.click("#bring")
         a.fill("#raw", json.dumps(fake))
         a.click("button[name=import]")
+        a.fill("#id_relation", "妈妈")
+        open_pride(a)
         expect(a.locator("#id_pride")).to_have_value("")
         pride = "这句话是我自己写下来的。"
         expect(a.locator("#id_pride")).not_to_have_attribute("required", "")
         a.fill("#id_pride", pride)
-        a.select_option("#cook-role", "custom")
-        a.fill("#id_relation", "隔壁的阿婆")
-        a.select_option("#cook-role", "妈妈")
-        expect(a.locator("#id_relation")).to_be_hidden()
-        expect(a.locator("#id_ingredients")).to_have_count(0)
-        expect(a.locator("body")).to_contain_text("第二种")
+        a.click('.edit-pages a[href="#recipe"]')
+        expect(a.locator("[data-key=name]").nth(1)).to_have_value("第二种")
         a.set_input_files(
             "#id_image",
             {"name": "photo.jpg", "mimeType": "image/jpeg", "buffer": sample_image().read()},
         )
-        a.check("#id_permission")
-        a.locator(
-            "form:has(#id_pride) button[type=submit], form:has(#id_pride) button:not([type])"
-        ).last.click()
-        expect(a.locator("button[value=publish]")).to_be_visible()
+        a.click('.edit-pages a[href="#notes"]')
+        a.click(PRIVATE_SAVE)
+        expect(a.locator("#release")).to_be_visible()
         expect(a.locator(".postcard")).to_have_count(0)
         url = a.url
         self.assertEqual(b.request.get(url).status, 404)
-        a.check("input[name=consent]")
-        a.click("button[value=publish]")
+        a.click("#release")
+        expect(a.locator("[name=use_private_cover]")).to_have_count(0)
+        a.click('.edit-pages a[href="#notes"]')
+        add_test_english(a)
+        a.click(PUBLISH_RECIPE)
+        url = a.locator(".party-close").evaluate("a=>a.href")
+        expect(a.locator(".party-quote")).to_have_text(pride)
         expect(a.locator(".party h1")).to_have_text("恭喜！你为妈妈创立了一个全球后援会！")
         lines = a.locator(".cheer-line")
         expect(lines).to_have_text(["你为妈妈创立了", "一个全球后援会！"])
@@ -130,17 +186,42 @@ class TwoKitchens(StaticLiveServerTestCase):
                     """lines=>lines.every(el=>el.offsetHeight<=Math.ceil(parseFloat(getComputedStyle(el).lineHeight)))"""
                 )
             )
-        expect(a.locator(".party .postcard")).to_have_attribute("data-path", url.removeprefix(base))
+        expect(a.locator(".party .publication-links a").first).to_have_attribute(
+            "href", url.removeprefix(base) + "card/#share"
+        )
+        self.assertTrue(
+            a.evaluate("""() => {
+                const size = s => parseFloat(getComputedStyle(document.querySelector(s)).fontSize);
+                return size(".party h1") > size(".party-quote");
+            }""")
+        )
+        card = browser.new_page(
+            storage_state=a.context.storage_state(),
+            locale="zh-CN",
+            viewport={"width": 390, "height": 850},
+        )
+        card.goto(a.locator("#party-options a").first.evaluate("link => link.href"))
+        expect(card.locator("dialog#share-view[open]")).to_be_visible()
+        with poster_image(card) as poster:
+            self.assertEqual(poster.width, 1080)
+            poster.verify()
+        expect(card.locator("#download,#send-image,#copy-link,#wechat")).to_have_count(0)
+        card.click("#share-close")
+        expect(card.locator("#share-view")).to_be_hidden()
+        expect(card.locator(".make-card")).to_be_enabled()
+        card.close()
         a.click(".party-close")
         expect(a.locator("button[value=withdraw]")).to_be_visible()
         self.assertEqual(b.goto(url).status, 200)
-        expect(b.locator(".full-photo")).to_have_count(0)
-        a.click('a[href$="/memories/"]')
-        a.click("button[value=preview]")
-        expect(a.locator(".keepsake img")).to_be_visible()
-        a.check("input[name=consent]")
-        a.click("button[value=publish]")
-        a.locator("details summary").first.click()
+        expect(b.locator(".full-photo")).to_be_visible()
+        a.goto(url.split("/v/")[0] + "/memories/")
+        expect(a.locator(".reel article img")).to_have_count(2)
+        current_cover = a.locator(".reel article").filter(has_text="本版封面")
+        current_cover.locator("button[value=hide]").click()
+        self.assertEqual(b.request.get(url + "picture/").status, 404)
+        current_cover.locator("button[value=publish]").click()
+        expect(a.locator(".reel article button[value=hide]")).to_be_visible()
+        a.locator(".write-memory > summary").click()
         a.fill('textarea[name="text"]', "PRIVATE TABLE TALK")
         batch = [
             {"name": name, "mimeType": "image/jpeg", "buffer": sample_image().read()}
@@ -148,19 +229,18 @@ class TwoKitchens(StaticLiveServerTestCase):
         ]
         a.set_input_files('input[name="photos"]', batch)
         expect(a.locator(".picks img")).to_have_count(2)
-        a.check("input[name=permission]")
         a.click(".clear-selection")
         expect(a.locator(".picks img")).to_have_count(0)
         expect(a.locator("textarea[name=text]")).to_have_value("PRIVATE TABLE TALK")
         a.set_input_files('input[name="photos"]', batch)
-        expect(a.locator("input[name=permission]")).not_to_be_checked()
-        a.check("input[name=permission]")
+        expect(a.locator("input[name=permission]")).to_have_count(0)
+        a.uncheck("form:has([name=photos]) [name=publish_memories]")
         a.locator('form:has(input[name="photos"]) > button').click()
-        expect(a.locator(".reel article")).to_have_count(4)
-        # All three images, including both private ones, must survive parallel
+        expect(a.locator(".reel article")).to_have_count(5)
+        # The public copy and its private original must both survive parallel
         # fetches. Check again after navigating away with the same session.
         images = a.locator(".reel article img")
-        expect(images).to_have_count(3)
+        expect(images).to_have_count(4)
         images.evaluate_all("images => Promise.all(images.map(i=>i.decode()))")
         a.goto(url)
         expect(a.locator("button[value=withdraw]")).to_be_visible()
@@ -181,7 +261,8 @@ class TwoKitchens(StaticLiveServerTestCase):
         expect(b.locator(".card-quote")).to_have_text(pride)
         expect(b.locator(".card-stats")).to_contain_text("1 Star")
         b.click(".make-card")
-        expect(b.locator(".card-output img")).to_be_visible()
+        expect(b.locator("#poster")).to_be_visible(timeout=10000)
+        b.click("#share-close")
         album_path = a.locator('a[href^="/family/"]').first.get_attribute("href")
         guest = browser.new_page(
             is_mobile=True,
@@ -209,7 +290,8 @@ class TwoKitchens(StaticLiveServerTestCase):
                         "1 颗星" if page == a else "1 Star"
                     )
                 if path in ("/", album_path, url):
-                    expect(page.locator("blockquote.pride")).to_have_text(pride)
+                    # Only the active reading is visible when both languages are in the DOM.
+                    expect(page.locator("blockquote.pride")).to_have_text(pride, use_inner_text=True)
                 self.assertTrue(
                     page.evaluate("document.documentElement.scrollWidth<=innerWidth"),
                     (page.url, page.viewport_size),
@@ -251,20 +333,18 @@ class TwoKitchens(StaticLiveServerTestCase):
         a.goto(url + "languages/")
         rows = json.loads(a.locator("#lines").text_content())
         expect(a.locator("#key, #endpoint, #model, #organize")).to_have_count(0)
-        english = a.locator(".target-picker input[value=en]")
-        expect(english).to_be_checked()
-        expect(english).to_be_disabled()
-        self.assertIn("into en.", a.input_value("#notes"))
+        a.click("[data-copy-language=en]")
+        self.assertIn("(en)", a.input_value("#notes"))
         self.assertIn("浙江", a.input_value("#notes"))
         self.assertIn("CN", a.input_value("#notes"))
-        a.check(".target-picker input[value=it]")
-        self.assertIn("into en, it.", a.input_value("#notes"))
-        reply = json.dumps({k: [k.upper() + " " + s for s in rows] for k in ("it", "en")})
+        a.click("[data-copy-language=it]")
+        self.assertIn("(it)", a.input_value("#notes"))
+        self.assertTrue(a.input_value("#notes").endswith("\n" + numbered_translation("it", rows)))
+        reply = numbered_translation("it", ["IT " + s for s in rows])
         a.set_input_files(
-            "#reply-file", {"name": "reply.txt", "mimeType": "text/plain", "buffer": reply.encode()}
+            "[data-file-language=it]", {"name": "reply.txt", "mimeType": "text/plain", "buffer": reply.encode()}
         )
         expect(a.locator("#review")).to_contain_text("IT " + pride)
-        a.check("input[name=reviewed]")
         a.locator("form:has(#raw) button").click()
         expect(a).to_have_url(url)
         visitor = browser.new_page(locale="it-IT", viewport={"width": 390, "height": 820})
@@ -273,31 +353,36 @@ class TwoKitchens(StaticLiveServerTestCase):
         expect(visitor.locator(".pride .reading")).to_have_text("IT " + pride)
         manual = browser.new_page(locale="it-IT", java_script_enabled=False)
         manual.goto(url)
-        manual.click("#family-reading-link a")
         expect(manual.locator(".pride .reading")).to_have_text("IT " + pride)
+        expect(manual.locator(".pride .reading")).to_be_visible()
         manual.click("#family-reading-link a")
         expect(manual.locator(".pride .reading")).to_be_hidden()
+        expect(manual.locator(".pride .source")).to_be_visible()
+        manual.click("#family-reading-link a")
+        expect(manual.locator(".pride .reading")).to_be_visible()
         manual.close()
         visitor.goto(url)
         expect(visitor.locator("#family-reading-link")).to_be_hidden()
-        expect(visitor.locator(".pride .reading")).to_be_hidden()
-        visitor.click("#original")
         expect(visitor.locator(".pride .reading")).to_be_visible()
         visitor.click("#original")
         expect(visitor.locator(".pride .reading")).to_be_hidden()
         expect(visitor.locator(".pride .source")).to_have_text(pride)
+        visitor.click("#original")
+        expect(visitor.locator(".pride .reading")).to_be_visible()
         visitor.select_option("select.locale", "zh-hans")
         expect(visitor.locator("html")).to_have_attribute("lang", "zh-hans")
         expect(visitor.locator(".pride")).to_have_text(pride)
         a.goto(url)
+        expect(a.locator("button[value=withdraw]")).to_contain_text("家庭记忆转为私藏")
         a.click("button[value=withdraw]")
-        expect(a.locator("button[value=publish]")).to_be_visible()
+        expect(a.locator("#release")).to_be_visible()
         self.assertEqual(b.request.get(url + "picture/").status, 404)
         self.assertFalse(errors, errors)
         return pride
 
 
 class ChatImport(StaticLiveServerTestCase):
+    @override_settings(LEGACY_GUEST_PREVIEW=True)
     def test_corrected_reply_pastes_without_the_failed_draft(self):
         from pathlib import Path
 
@@ -332,6 +417,7 @@ class ChatImport(StaticLiveServerTestCase):
                     self.assertNotIn(b"PRIVATE_UNFINISHED", sent.value.post_data_buffer)
                     expect(p.locator("h1")).to_have_text("厨房记忆")
 
+    @override_settings(LEGACY_GUEST_PREVIEW=True)
     def test_preview_input_stays_local_until_ready(self):
         from pathlib import Path
         from unittest.mock import patch
@@ -421,21 +507,28 @@ class ChatImport(StaticLiveServerTestCase):
                             region="浙江",
                             language="zh",
                             ingredients=rows,
+                            steps=["测试步骤"],
+                            relation="妈妈",
                         )
                     )
                 ),
             )
             a.click("button[name=import]")
+            open_pride(a)
             expect(a.locator("#id_pride")).to_have_value("")
             a.fill("#id_pride", "测试用手写宣言")
-            a.locator("form:has(#id_pride) button").last.click()
-            a.check("input[name=consent]")
-            url = a.url
-            a.click("button[value=publish]")
-            a.goto(url)
+            sample_cover(a)
+            a.click('.edit-pages a[href="#notes"]')
+            add_test_english(a)
+            a.click(PUBLISH_RECIPE)
+            a.click(".party-close")
+            expect(a.locator("[value=withdraw]")).to_be_visible()
             cells = a.locator(".ingredient strong")
             expect(cells.first.locator("small")).to_have_text(rows[0]["original"])
-            expect(cells.first.locator("small")).to_have_css("font-size", "11px")
+            self.assertGreaterEqual(
+                cells.first.locator("small").evaluate("el=>parseFloat(getComputedStyle(el).fontSize)"),
+                15,
+            )
             expect(cells.nth(1)).to_have_text(rows[1]["original"])
             expect(cells.nth(1).locator("small")).to_have_count(0)
             expect(cells.last).to_contain_text("约 10 g")
@@ -451,8 +544,13 @@ class ChatImport(StaticLiveServerTestCase):
                         "cells=>cells.every(el=>el.scrollWidth<=el.clientWidth+1 && el.getBoundingClientRect().right<=innerWidth)"
                     )
                 )
-            a.locator('a[href$="/edit/"]').first.click()
-            a.click('a[href="?manual=1"]')
+            a.locator('a[href$="/edit/?revise=1"]').click()
+            a.click('.edit-pages a[href="#recipe"]')
+            expect(a.locator("[data-doc=title]")).to_have_value("TEST")
+            open_pride(a)
+            expect(a.locator("#id_pride")).to_have_value("测试用手写宣言")
+            # The previous non-script editor remains available too.
+            a.goto(a.url.split("?")[0] + "?manual=1")
             expect(a.locator(".ingredients select").last).to_have_value("estimated")
             from .measures import parse_row
 
@@ -463,8 +561,8 @@ class ChatImport(StaticLiveServerTestCase):
                 ],
                 rows,
             )
-            a.locator("form:has(#id_ingredients) > button").last.click()
-            expect(a.locator("button[value=publish]")).to_be_visible()
+            a.click("form:has(#id_ingredients) button[name=publish_recipe][value=private]")
+            expect(a.locator("#release")).to_be_visible()
             self.assertEqual(a.request.get(a.url + "export/").json()["recipe"]["ingredients"], rows)
             self.assertEqual(errors, [])
             browser.close()
@@ -506,14 +604,14 @@ class ChatImport(StaticLiveServerTestCase):
             a = household(browser, self.live_server_url, errors, "owner", "zh-CN", 390)
             b = household(browser, self.live_server_url, errors, "reader", "zh-CN", 375)
             a.context.grant_permissions(["clipboard-read", "clipboard-write"])
-            a.goto(self.live_server_url + "/start/")
+            a.goto(self.live_server_url + "/start/?interview=1")
             a.click("#interview-copy")
             self.assertIn("不强求量化", a.evaluate("navigator.clipboard.readText()"))
             a.click("#export-copy")
             prompt = a.evaluate("navigator.clipboard.readText()")
-            self.assertIn("称量工具和日常物件", prompt)
-            self.assertIn("不从数值反推工具", prompt)
-            self.assertIn("不因没称重", prompt)
+            self.assertIn("日常物件、称量工具", prompt)
+            self.assertIn("不再询问是否收录", prompt)
+            self.assertIn("未称重不等于用量未知", prompt)
             schema = json.loads(prompt.strip().splitlines()[-1])
             for index, case in enumerate(cases):
                 packet = dict(
@@ -532,15 +630,26 @@ class ChatImport(StaticLiveServerTestCase):
                 else:
                     a.fill("#raw", raw)
                 a.click("button[name=import]")
-                expect(a.locator("#steps li")).to_have_text(case["steps"])
+                a.fill("#id_relation", "妈妈")
+                a.click('.edit-pages a[href="#recipe"]')
+                self.assertEqual(a.locator("[data-key=step]").evaluate_all("els=>els.map(el=>el.value)"), case["steps"])
+                open_pride(a)
                 expect(a.locator("#id_pride")).to_have_value("")
                 a.fill("#id_pride", "测试用手写宣言")
-                a.locator("form:has(#id_pride) button").last.click()
-                expect(a.locator("button[value=publish]")).to_be_visible()
+                a.click('.edit-pages a[href="#notes"]')
+                a.click(PRIVATE_SAVE)
+                expect(a.locator("#release")).to_be_visible()
                 url = a.url
                 self.assertEqual(b.request.get(url).status, 404)
-                a.check("input[name=consent]")
-                a.click("button[value=publish]")
+                a.click("#release")
+                sample_cover(a)
+                a.click('.edit-pages a[href="#notes"]')
+                add_test_english(a)
+                a.click(PUBLISH_RECIPE)
+                if not index:
+                    a.click(".party-close")
+                expect(a.locator("[value=withdraw]")).to_be_visible()
+                url = a.url
                 self.assertEqual(b.goto(url).status, 200)
                 expect(b.locator("#steps li")).to_have_text(case["steps"])
                 expect(b.locator(".ingredient strong")).to_have_text(
@@ -575,7 +684,7 @@ class ChatImport(StaticLiveServerTestCase):
         self.assertEqual(Note.objects.count(), 2)
         self.assertEqual(Book.objects.filter(public=True).count(), 2)
 
-    def test_recheck_missing_family_measure(self):
+    def test_compare_missing_family_measure(self):
         from pathlib import Path
 
         fixtures = Path(__file__).parent / "fixtures"
@@ -594,49 +703,36 @@ class ChatImport(StaticLiveServerTestCase):
                     p.click("#bring")
                     p.fill("#raw", first)
                     p.click("button[name=import]")
+                    open_pride(p)
                     p.fill("#id_pride", "SECRET PRIDE")
-                    p.locator("form:has(#id_pride) button").last.click()
-                    p.locator('a[href$="/edit/"]').first.click()
+                    p.click('.edit-pages a[href="#notes"]')
+                    p.click(PRIVATE_SAVE)
+                    p.click('a[href$="/edit/?interview=1"]')
                     path = p.url
                     p.click("#bring")
                     p.fill("#raw", json.dumps(partial, ensure_ascii=False))
                     p.click("button[name=import]")
-                    opened = p.locator(".revision details[open]")
-                    expect(opened).to_have_count(1)
-                    expect(opened).to_contain_text("抓一小把")
-                    if engine.name == "chromium":
-                        p.context.grant_permissions(["clipboard-read", "clipboard-write"])
-                    else:
-                        p.evaluate("Object.defineProperty(navigator,'clipboard',{value:undefined})")
-                    p.click('[data-copy-prompt="repair-text"]')
-                    if engine.name == "chromium":
-                        expect(p.locator(".repair button")).to_contain_text("原对话")
-                        prompt = p.evaluate("navigator.clipboard.readText()")
-                    else:
-                        expect(p.locator("#repair-text")).to_be_visible()
-                        prompt = p.input_value("#repair-text")
-                    self.assertIn("recipe.ingredients", prompt)
-                    self.assertNotIn("SECRET PRIDE", prompt)
-                    self.assertNotIn("抓一小把", prompt)
+                    expect(p.locator(".revision")).to_contain_text("抓一小把")
+                    expect(p.locator("#repair-text")).to_have_count(0)
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
-                    p.click(".repair a")
-                    expect(p).to_have_url(path + "?import=1#raw")
+                    p.go_back()
+                    expect(p).to_have_url(path.split("?")[0] + "?import=1")
                     changed = json.loads(updated)
                     changed["recipe"]["ingredients"][1]["unit"] = "kg"
                     p.fill("#raw", json.dumps(changed, ensure_ascii=False))
                     p.click("button[name=import]")
-                    comparison = p.locator(".revision details[open]")
-                    expect(comparison).to_have_count(1)
+                    comparison = p.locator(".revision")
                     expect(comparison).to_contain_text("18 g")
                     expect(comparison).to_contain_text("18 kg")
-                    expect(p.locator(".repair button")).to_be_visible()
-                    self.assertNotIn("熟玉米粒", p.input_value("#repair-text"))
-                    p.click(".repair a")
+                    expect(p.locator("#repair-text")).to_have_count(0)
+                    p.go_back()
                     p.fill("#raw", updated)
                     p.click("button[name=import]")
                     expect(p.locator(".repair")).to_have_count(0)
+                    open_pride(p)
                     expect(p.locator("#id_pride")).to_have_value("")
-                    p.locator("form:has(#id_pride) button").last.click()
+                    p.click('.edit-pages a[href="#notes"]')
+                    p.click(PRIVATE_SAVE)
                     expect(p.locator("#recipe")).to_contain_text("抓一小把")
         self.assertEqual(errors, [])
         self.assertEqual(Page.objects.count(), 4)
@@ -660,17 +756,26 @@ class ChatImport(StaticLiveServerTestCase):
             ).new_page()
             p.set_default_timeout(4000)
             p.goto(self.live_server_url + "/start/")
+            p.click('a[href^="/signup/"]')
+            password = secrets.token_urlsafe(24)
+            for field, value in {
+                "username": "chat-recorder@example.com",
+                "family": "TEST",
+                "password1": password,
+                "password2": password,
+            }.items():
+                p.fill("#id_" + field, value)
+            p.select_option("#id_country", "CN")
+            fill_signup_code(p)
+            p.check("#id_authority")
+            p.locator("form:has(#id_family) button:not([type=button])").click()
             p.click("#interview-copy")
             interview = p.evaluate("navigator.clipboard.readText()")
-            self.assertTrue(
-                interview.startswith(
-                    (fixtures.parent.parent / "static/interview-zh.txt").read_text(
-                        encoding="utf-8-sig"
-                    )
-                )
+            link = self.live_server_url + "/start/#export-copy"
+            expected = (fixtures.parent.parent / "static/interview-zh.txt").read_text(
+                encoding="utf-8-sig"
             )
-            link = interview.splitlines()[-1]
-            self.assertEqual(link, self.live_server_url + "/start/#export-copy")
+            self.assertEqual(interview, expected)
             p.goto(self.live_server_url + "/")
             p.goto(link)
             expect(p.locator("#export-copy")).to_be_in_viewport()
@@ -680,20 +785,6 @@ class ChatImport(StaticLiveServerTestCase):
                 (fixtures.parent.parent / "static/export-zh.txt").read_text(encoding="utf-8-sig"),
             )
             expect(p.locator("#export-copy")).to_contain_text("原对话")
-            p.click("#bring")
-            p.click('a[href="/signup/"]')
-            password = secrets.token_urlsafe(24)
-            for field, value in {
-                "username": "chat-recorder",
-                "family": "TEST",
-                "password1": password,
-                "password2": password,
-            }.items():
-                p.fill("#id_" + field, value)
-            p.select_option("#id_country", "CN")
-            p.check("#id_authority")
-            p.locator("form:has(#id_family) button").click()
-            expect(p.locator("#id_ingredients")).to_have_count(0)
             p.click("#bring")
             p.fill("#raw", '{"recipe":{"title":"PRIVATE UNFINISHED"')
             p.click("button[name=import]")
@@ -706,10 +797,12 @@ class ChatImport(StaticLiveServerTestCase):
             expect(p.locator("h1")).to_have_text("厨房记忆")
             expect(p.locator("#recipe")).to_contain_text("没标签的瓶子里是什么")
             expect(p.locator("#id_pride")).to_have_value("")
+            open_pride(p)
             p.fill("#id_pride", "测试用手写宣言")
-            p.locator("form:has(#id_pride) button").last.click()
+            p.click('.edit-pages a[href="#notes"]')
+            p.click(PRIVATE_SAVE)
             expect(p.locator("button[value=publish]")).to_have_count(0)
-            p.locator('a[href$="/edit/"]').first.click()
+            p.click('a[href$="/edit/?interview=1"]')
             p.click(".follow-up summary:first-of-type >> nth=0")
             p.click('[data-copy-prompt="follow-text"]')
             follow = p.evaluate("navigator.clipboard.readText()")
@@ -718,12 +811,14 @@ class ChatImport(StaticLiveServerTestCase):
             p.click("#bring")
             p.set_input_files("input[name=document]", fixtures / "qwen-draft.txt")
             p.click("button[name=import]")
-            omissions = p.locator(".revision details[open]")
+            expect(p.locator(".revision details[open]")).to_have_count(0)
+            omissions = p.locator(".revision details").filter(has_text="新版没写")
             expect(omissions).to_have_count(2)
             expect(omissions.filter(has_text="原话语言")).to_be_visible()
             expect(omissions.filter(has_text="下次想问")).to_contain_text("没标签的瓶子里是什么")
             expect(p.locator("#id_pride")).to_have_value("")
-            p.locator("form:has(#id_pride) button").last.click()
+            p.click('.edit-pages a[href="#notes"]')
+            p.click(PRIVATE_SAVE)
             p.click('a[href$="/memories/"]')
             expect(p.locator(".memory")).to_contain_text("来一点儿")
             browser.close()
@@ -785,6 +880,7 @@ class MobileShare(StaticLiveServerTestCase):
                     expect(p.locator("#raw")).to_have_value(draft, timeout=2000)
                     p.tap("button[name=import]")
                     expect(p.locator("#recipe")).to_contain_text("没标签的瓶子里是什么")
+                    open_pride(p)
                     p.fill("#id_pride", "测试家庭的手写宣言")
                     p.set_input_files(
                         "#id_image",
@@ -795,8 +891,8 @@ class MobileShare(StaticLiveServerTestCase):
                         },
                     )
                     expect(p.locator(".upload-preview")).to_be_visible()
-                    p.check("#id_permission")
-                    p.locator("form:has(#id_pride) button").last.tap()
+                    p.click('.edit-pages a[href="#notes"]')
+                    p.tap(PRIVATE_SAVE)
                     expect(p.locator(".full-photo img")).to_be_visible()
                     expect(p.locator(".postcard")).to_have_count(0)
                 finally:
@@ -812,13 +908,15 @@ def check_recovered_covers():
     from django.conf import settings
     from django.contrib.sessions.models import Session
     from django.contrib.staticfiles.handlers import StaticFilesHandler
+    from django.core.management import call_command
     from django.test import Client
     from django.test.testcases import LiveServerThread
 
     assert not settings.PHOTO_BUCKET and not Session.objects.exists()
+    call_command("prepare_covers")
     guest = Client(HTTP_HOST="localhost")
     owner = Client(HTTP_HOST="localhost")
-    shared, hidden = Page.objects.order_by("pk")
+    shared, hidden = Page.objects.filter(approved=True).order_by("pk")
     owner.force_login(shared.book.family.manager)
     for p in (shared, hidden):
         url = p.get_absolute_url()
@@ -922,7 +1020,7 @@ class MobilePrivateAlbum(StaticLiveServerTestCase):
                     )
                     p.click("button[name=import]")
                     expect(p.locator("#import-note")).to_contain_text("二选一", timeout=1200)
-                    expect(p.locator("#import-choice")).to_contain_text("私藏")
+                    p.uncheck("form:has(#raw) [name=publish_memories]")
                     p.select_option("#import-source", "text")
                     with patch.object(intake, "read_input", wraps=intake.read_input) as received:
                         p.click("button[name=import]")
@@ -1007,9 +1105,9 @@ class MobilePrivateAlbum(StaticLiveServerTestCase):
         self.client.force_login(user)
         cases = []
         for lang, _ in LANGUAGES:
-            book = Book.objects.create(family=family)
+            book = Book.objects.create(family=family, public=True)
             photo = media.fallback(family, sample_image().read(), None)
-            book.pages.create(number=1, portrait=photo, doc={"title": "TEST"})
+            book.pages.create(number=1, portrait=photo, doc={"title": "TEST"}, approved=True)
             story = book.memories.create(kind="story", text="TEST PRIVATE")
             item = book.memories.create(kind="photo", portrait=photo, public=True)
             cases.append((lang, book, story, item))
@@ -1157,7 +1255,7 @@ class DirectStorage(StaticLiveServerTestCase):
                 "[name=photos]",
                 dict(name="personal.jpg", mimeType="image/jpeg", buffer=source.getvalue()),
             )
-            p.check("[name=permission]")
+            expect(p.locator("[name=publish_memories]")).to_have_count(0)
             with p.expect_navigation(timeout=6000):
                 p.locator("form:has([name=photos]) > button").click()
             browser.close()
@@ -1278,14 +1376,14 @@ class DirectStorage(StaticLiveServerTestCase):
                     }""")
                     field.set_input_files(files[:2])
                     p.wait_for_function("() => typeof finishPhoto==='function'")
-                    p.check("[name=permission]")
+                    expect(p.locator("[name=publish_memories]")).to_have_count(0)
                     save = p.locator("form:has([name=photos]) > button")
                     save.tap()
                     field.set_input_files(files[-1:])
                     p.evaluate("finishPhoto()")
                     expect(picks).to_have_count(1)
                     expect(picks.first).to_have_js_property("naturalWidth", 480)
-                    expect(p.locator("[name=permission]")).not_to_be_checked()
+                    expect(p.locator("[name=permission]")).to_have_count(0)
                     self.assertFalse(writes)
                     field.set_input_files(
                         [
@@ -1293,15 +1391,13 @@ class DirectStorage(StaticLiveServerTestCase):
                             dict(name="broken.jpg", mimeType="image/jpeg", buffer=b"invalid"),
                         ]
                     )
-                    p.check("[name=permission]")
                     save.tap()
                     expect(p.locator("form:has([name=photos]) p[role=status]")).to_contain_text(
                         "10/10"
                     )
                     self.assertFalse(writes)
                     p.locator(".picks .invalid button").tap()
-                    expect(p.locator("[name=permission]")).not_to_be_checked()
-                    p.check("[name=permission]")
+                    expect(p.locator("[name=permission]")).to_have_count(0)
                     with p.expect_navigation(timeout=15000):
                         save.tap()
                     browser.close()
@@ -1359,7 +1455,7 @@ class DirectStorage(StaticLiveServerTestCase):
                     picks = p.locator(".reel.picks")
                     expect(picks.locator(".invalid")).to_have_count(1, timeout=1500)
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
-                    p.check("[name=permission]")
+                    expect(p.locator("[name=publish_memories]")).to_have_count(0)
                     submit = p.locator("form:has([name=photos]) > button")
                     submit.tap()
                     expect(p.locator("form:has([name=photos]) p[role=status]")).to_contain_text(
@@ -1367,7 +1463,7 @@ class DirectStorage(StaticLiveServerTestCase):
                     )
                     picks.locator(".invalid button").tap()
                     expect(picks.locator("img")).to_have_count(3)
-                    expect(p.locator("[name=permission]")).not_to_be_checked()
+                    expect(p.locator("[name=permission]")).to_have_count(0)
                     puts = []
 
                     def transfer(route):
@@ -1378,14 +1474,12 @@ class DirectStorage(StaticLiveServerTestCase):
                         route.continue_()
 
                     p.route(endpoint + "/**", transfer)
-                    p.check("[name=permission]")
                     submit.tap()
                     expect(picks.locator(".failed")).to_have_count(1)
                     picks.locator(".failed button").tap()
                     expect(p.locator("textarea[name=text]")).to_have_value("TEST STORY")
                     expect(p.locator("[name=measure]")).to_be_checked()
-                    expect(p.locator("[name=permission]")).not_to_be_checked()
-                    p.check("[name=permission]")
+                    expect(p.locator("[name=permission]")).to_have_count(0)
                     with p.expect_navigation():
                         submit.tap()
                     self.assertEqual(len(puts), 5)
@@ -1401,7 +1495,6 @@ class DirectStorage(StaticLiveServerTestCase):
 
     def test_bucket_cover_and_disk_recovery(self):
         import hashlib
-        import io
         import os
         import subprocess
         import sys
@@ -1447,7 +1540,7 @@ class DirectStorage(StaticLiveServerTestCase):
                         ]
                     )
                     owner.route(
-                        "**/seg/worker.js",
+                        "**/seg/matting.js",
                         lambda route: route.fulfill(
                             content_type="application/javascript",
                             body="""onmessage=()=>{
@@ -1473,66 +1566,70 @@ class DirectStorage(StaticLiveServerTestCase):
                     owner.click("#bring")
                     owner.fill("#raw", (Path(__file__).parent / "fixtures/direct.txt").read_text())
                     owner.tap("[name=import]")
+                    owner.fill("#id_relation", "妈妈")
+                    open_pride(owner)
                     owner.fill("#id_pride", "TEST!")
-                    source = io.BytesIO()
-                    color = "orange" if engine.name == "chromium" else "green"
-                    Image.new("RGB", (960, 720), color).save(source, "JPEG")
-                    owner.set_input_files(
-                        "#id_image",
-                        dict(name="test.jpg", mimeType="image/jpeg", buffer=source.getvalue()),
-                    )
+                    owner.click('.edit-pages a[href="#recipe"]')
+                    owner.set_input_files("#id_image", Path(__file__).parent / "fixtures/family.jpg")
                     expect(owner.locator("#cover-preview.layered")).to_be_visible()
-                    owner.check("#id_permission")
                     if engine.name == "chromium":
                         # The last variant fails after the browser has already sent the others.
                         owner.route(
                             "**/incoming/**/warm.jpg?*", lambda route: route.abort(), times=1
                         )
-                        owner.tap("#save > button")
+                        owner.click('.edit-pages a[href="#notes"]')
+                        owner.tap(PRIVATE_SAVE)
                         expect(owner.locator("#save > [role=status]")).to_contain_text("重试")
+                        open_pride(owner)
                         expect(owner.locator("#id_pride")).to_have_value("TEST!")
+                        owner.click('.edit-pages a[href="#recipe"]')
                         expect(owner.locator("#cover-preview.layered")).to_be_visible()
-                    owner.tap("#save > button")
+                    owner.click('.edit-pages a[href="#notes"]')
+                    owner.tap(PRIVATE_SAVE)
                     expect(owner.locator("#release")).to_be_visible()
                     self.assertEqual(uploads, [True] * (8 if engine.name == "chromium" else 4))
                     self.assertTrue(forms and all(forms))
                     url = owner.url
                     visitor = browser.new_page(**options)
                     self.assertEqual(visitor.request.get(url + "picture/").status, 404)
-                    owner.check("#release [name=consent]")
-                    owner.check("#release [name=cover_release]")
-                    owner.tap("#release [value=publish]")
+                    owner.tap("#release")
+                    expect(owner.locator("[name=use_private_cover]")).to_have_count(0)
+                    owner.click('.edit-pages a[href="#notes"]')
+                    add_test_english(owner)
+                    owner.tap(PUBLISH_RECIPE)
                     if engine.name == "chromium":
                         owner.tap(".party-close")
                     expect(owner.locator("[value=withdraw]")).to_be_visible()
+                    url = owner.url
                     visitor.goto(url)
                     expect(visitor.locator(".full-photo.layered")).to_be_visible()
                     visitor.tap("#save")
                     expect(visitor.locator("#poster")).to_be_visible(timeout=8000)
+                    visitor.tap("#share-close")
                     store = media.s3()
                     with patch.object(store, "get_object", wraps=store.get_object) as read:
                         if engine.name == "chromium":
                             export(first)
                         else:
                             export(both, reuse=first)
-                        self.assertEqual(read.call_count, 4)
+                        self.assertEqual(read.call_count, 8)
                         downloads.append({c.kwargs["Key"] for c in read.call_args_list})
                     if engine.name == "webkit":
-                        owner.tap('a[href$="/memories/"]')
+                        owner.goto(url.split("/v/")[0] + "/memories/")
                         owner.tap("[value=hide]")
-                        expect(owner.locator("[value=preview]")).to_be_visible()
+                        expect(owner.locator("[value=preview]")).to_have_count(2)
                         self.assertEqual(visitor.request.get(url + "picture/?mask=1").status, 404)
                         visitor.tap("#save")
                         expect(visitor.locator("#poster")).not_to_be_visible()
                         expect(visitor.locator("#message")).to_contain_text("刷新")
 
-        self.assertEqual(Portrait.objects.count(), 2)
-        self.assertEqual(Page.objects.count(), 2)
+        self.assertEqual(Portrait.objects.count(), 4)
+        self.assertEqual(Page.objects.filter(approved=True).count(), 2)
         self.assertEqual(
             downloads,
             [
-                {media.path(page.portrait.key, part) for part in ("base", "warm", "thumb", "mask")}
-                for page in Page.objects.order_by("pk")
+                {media.path(page.portrait.key, part) for page in book.pages.all() for part in ("base", "warm", "thumb", "mask")}
+                for book in Book.objects.order_by("pk")
             ],
         )
         with TemporaryDirectory() as folder:
@@ -1558,7 +1655,7 @@ class DirectStorage(StaticLiveServerTestCase):
             for image in package.rglob("*.jpg"):
                 self.assertFalse(image.samefile(both / image.relative_to(package)))
             restore(package, recovered)
-            self.assertEqual(len(list(package.rglob("*.jpg"))), 8)
+            self.assertEqual(len(list(package.rglob("*.jpg"))), 16)
             self.assertFalse((package / "incoming").exists())
             # Reboot the copied DB separately, with no bucket configuration.
             env = dict(
@@ -1655,6 +1752,7 @@ class MobileCommunity(StaticLiveServerTestCase):
                 expect(guest.locator("main")).to_contain_text("已下架")
                 owner.goto(url)
                 expect(owner.locator("main")).not_to_contain_text("CONFIDENTIAL")
+                owner.locator("details:has(button[value=appeal]) > summary").tap()
                 owner.fill("textarea[name=text]", "复查请求")
                 with owner.expect_navigation():
                     owner.tap("button[value=appeal]")
@@ -1764,9 +1862,6 @@ class MobileTribute(StaticLiveServerTestCase):
                 expect(cook.locator("h1")).to_contain_text(BASE["pride"])
 
     def test_public_long_image(self):
-        import io
-        import re
-
         from django.contrib.auth.models import User
 
         from . import media
@@ -1811,14 +1906,14 @@ class MobileTribute(StaticLiveServerTestCase):
                     setup.check(f'input[name=photo][value="{photo.pk}"]')
                     with setup.expect_navigation():
                         setup.tap("button[value=preview]")
-                    setup.check("input[name=consent]")
                     with setup.expect_navigation():
                         setup.tap("button[value=publish]")
                     self.assertEqual(setup.url, url)
                     p = browser.new_page(**config)
                     p.goto(url + "?utm_source=test")
                     expect(p.locator("h1")).to_have_text("我女儿说：" + words)
-                    expect(p.locator("#wechat")).to_be_visible()
+                    expect(p.locator("#save.make-card")).to_have_text("分享")
+                    expect(p.locator("#wechat")).to_have_count(0)
                     expect(p.locator("#places,#by,.dish,.poster-picks")).to_have_count(0)
                     expect(p.locator(".recipe")).to_have_text("快来看看我的全球后援会！")
                     expect(p.locator("#likes strong")).to_have_text("1")
@@ -1827,22 +1922,23 @@ class MobileTribute(StaticLiveServerTestCase):
                     p.tap("#save")
                     expect(p.locator("#poster")).to_be_visible(timeout=10000)
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
-                    with p.expect_download() as dl:
-                        p.tap("#download")
-                    with Image.open(io.BytesIO(dl.value.path().read_bytes())) as result:
+                    with poster_image(p) as result:
                         result.load()
                         self.assertEqual(result.format, "PNG")
                         self.assertEqual(result.width, 1080)
-                        self.assertGreater(result.height, 1600)
-                    p.evaluate("""() => {
-                        Object.defineProperty(navigator, 'share', {value: async data=>{window.shared=data}});
-                    }""")
-                    p.evaluate(
-                        "Object.defineProperty(navigator,'clipboard',{configurable:true,value:undefined})"
-                    )
-                    p.tap("#copy-link")
+                        with Image.open(sample_image()) as original:
+                            photo_height = min(1120, 984 * original.height / original.width)
+                        self.assertGreater(result.height, photo_height + 650)
+                    p.evaluate("""Object.defineProperties(navigator,{
+                        share:{configurable:true,value:undefined},
+                        clipboard:{configurable:true,value:undefined}
+                    })""")
+                    p.tap("#send")
                     expect(p.locator("#message input")).to_have_value(url)
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    p.evaluate("""Object.defineProperty(navigator, 'share', {
+                        value:async data=>{window.shared=data}
+                    })""")
                     p.tap("#send")
                     self.assertEqual(list(p.evaluate("window.shared")), ["url"])
                     self.assertEqual(p.request.get(p.evaluate("window.shared.url")).status, 200)
@@ -1857,23 +1953,23 @@ class MobileTribute(StaticLiveServerTestCase):
                     expect(p.locator("#output")).to_be_hidden(timeout=1200)
                     p.evaluate("background(false)")
                     expect(p.locator("#poster")).to_be_visible()
+                    p.evaluate("Object.defineProperty(navigator, 'share', {value:undefined})")
                     p.evaluate("""Object.defineProperty(navigator,'clipboard',{
                         value:{writeText:()=>new Promise((resolve,reject)=>window.failLink=reject)}
                     })""")
-                    p.tap("#copy-link")
+                    p.tap("#send")
                     p.evaluate("background(true)")
                     setup.goto(url + "setup/")
                     with setup.expect_navigation():
                         setup.tap("button[value=withdraw]")
                     p.evaluate("background(false)")
-                    expect(p.locator("#message")).to_contain_text("刷新")
+                    expect(p.locator("#refresh-share")).to_contain_text("刷新")
+                    expect(p.locator("#share-view")).to_be_hidden()
                     p.evaluate("failLink(new Error())")
                     expect(p.locator("#message input")).to_have_count(0)
-                    expect(p.locator("#message")).to_contain_text("刷新")
-                    expect(p.locator("#download")).not_to_have_attribute("href", re.compile(".+"))
-                    expect(p.locator("#poster")).not_to_have_attribute("src", re.compile(".+"))
+                    expect(p.locator("#refresh-share")).to_contain_text("刷新")
+                    expect(p.locator("#poster[src], #poster-next[src]")).to_have_count(0)
                     expect(p.locator("#send")).to_be_disabled()
-                    expect(p.locator("#copy-link")).to_be_disabled()
                     self.assertEqual(p.request.get(p.evaluate("window.shared.url")).status, 404)
                     expect(p.locator("#save")).to_be_disabled()
                     expect(p.locator("#refresh-share")).to_be_visible()
@@ -1884,6 +1980,7 @@ class MobileTribute(StaticLiveServerTestCase):
 
 
 class GuestInterview(StaticLiveServerTestCase):
+    @override_settings(LEGACY_GUEST_PREVIEW=True)
     def test_private_draft_on_another_phone(self):
         from pathlib import Path
 
@@ -1947,38 +2044,51 @@ class GuestInterview(StaticLiveServerTestCase):
                     expect(other.locator("#id_pride")).to_have_count(0)
         self.assertFalse(Page.objects.exists())
 
-    def test_empty_home_opener_follows_the_guest_into_the_interview(self):
+    def test_home_invitation_stays_out_of_interview_and_export_works_in_new_tab(self):
         with sync_playwright() as pw:
             for engine in (pw.webkit, pw.chromium):
                 with self.subTest(engine=engine.name), engine.launch() as browser:
-                    page = browser.new_page(
+                    context = browser.new_context(
                         locale="zh-CN", is_mobile=True, has_touch=True, viewport=dict(width=320, height=720)
                     )
-                    page.set_default_timeout(4000)
-                    page.add_init_script("""Object.defineProperty(navigator, 'clipboard', {
+                    context.set_default_timeout(4000)
+                    context.add_init_script("""Object.defineProperty(navigator, 'clipboard', {
                         value:{writeText:async text=>window.copied=text}
                     })""")
+                    page = context.new_page()
                     page.goto(self.live_server_url)
                     expect(page.locator(".dinner")).to_have_count(0)
-                    current = page.locator(".welcome blockquote:visible")
-                    first = current.inner_text()
-                    page.tap(".welcome .draw")
-                    expect(current).not_to_have_text(first)
-                    chosen = current.inner_text()
+                    expect(page.locator(".welcome blockquote")).to_have_count(1)
+                    expect(page.locator(".welcome .question button")).to_have_count(0)
+                    dish = page.locator(".welcome strong").inner_text()
+                    self.assertIn(dish, ("红烧肉", "饺子", "番茄炒蛋"))
                     page.tap(".welcome .btn")
-                    expect(page.locator(".interview-intro p")).to_have_text(chosen)
+                    expect(page.locator("#id_username")).to_be_visible()
+                    expect(page.locator("#interview-copy")).to_have_count(0)
+                    page.click('a[href^="/signup/"]')
+                    password = secrets.token_urlsafe(20)
+                    page.fill("#id_username", f"first-{engine.name}@example.com")
+                    page.fill("#id_family", "花碗")
+                    page.fill("#id_password1", password)
+                    page.fill("#id_password2", password)
+                    page.select_option("#id_country", "CN")
+                    fill_signup_code(page)
+                    page.check("#id_authority")
+                    page.click("form:has(#id_family) button:not([type=button])")
+                    expect(page.locator(".interview-intro")).to_contain_text("拿手菜")
                     page.tap("#interview-copy")
                     prompt = page.evaluate("window.copied")
-                    self.assertIn(chosen, prompt)
-                    self.assertIn("先问我家人是否同意", prompt)
-                    self.assertTrue(prompt.endswith("/start/#export-copy"))
-                    page.tap(".guide summary")
-                    page.tap(".guide .draw")
-                    self.assertNotIn(chosen, page.input_value("#interview-text"))
-                    self.assertNotIn(chosen, page.input_value("#export-text"))
-                    page.goto(self.live_server_url + "/start/#question-9")
-                    self.assertNotIn(chosen, page.input_value("#interview-text"))
+                    self.assertNotIn(dish, prompt)
+                    self.assertIn("先问我今天想记录哪道菜", prompt)
+                    link = self.live_server_url + "/start/#export-copy"
+                    self.assertIn("复制第二步『整理菜谱』", prompt)
+                    other = context.new_page()
+                    other.goto(link)
+                    expect(other.locator("#export-copy")).to_be_enabled()
+                    other.click("#export-copy", timeout=4000)
+                    expect(other.locator("#bring")).to_contain_text("下一步")
 
+    @override_settings(LEGACY_GUEST_PREVIEW=True)
     def test_clipboard_stall_does_not_trap_interview_or_interrupt_paste(self):
         with sync_playwright() as pw:
             for engine in (pw.webkit, pw.chromium):
@@ -2010,6 +2120,7 @@ class GuestInterview(StaticLiveServerTestCase):
                     expect(p.locator("#raw")).to_be_focused()
                     expect(p.locator("#raw")).to_have_value("TEST unfinished")
 
+    @override_settings(LEGACY_GUEST_PREVIEW=True)
     def test_return_to_guest_tab_after_signing_in_elsewhere(self):
         from pathlib import Path
 
@@ -2035,7 +2146,8 @@ class GuestInterview(StaticLiveServerTestCase):
                     p.set_default_timeout(4000)
                     p.goto(self.live_server_url + "/spring/")
                     p.tap(".holiday .btn")
-                    link = p.input_value("#interview-text").splitlines()[-1]
+                    link = self.live_server_url + "/start/#export-copy"
+                    self.assertIn("复制第二步『整理菜谱』", p.input_value("#interview-text"))
                     p.goto(self.live_server_url + "/")
                     p.goto(link)
                     expect(p.locator("#export-copy")).to_be_in_viewport()
@@ -2049,17 +2161,19 @@ class GuestInterview(StaticLiveServerTestCase):
                     other.fill("[name=username]", "returning")
                     other.fill("[name=password]", password)
                     other.locator("form:has([name=password]) button").last.click()
-                    expect(other.locator('a[href="/mine/"]')).to_be_visible()
+                    expect(other.locator(".album-head h1")).to_have_text("TEST ALBUM")
                     p.bring_to_front()
                     p.tap("button[name=import]")
                     expect(p.locator("h1")).to_have_text("团圆汤", timeout=2000)
                     expect(p.locator("#keep")).to_contain_text("TEST ALBUM")
                     expect(p.locator("#id_pride")).to_have_value("")
-                    p.tap("#save > button")
+                    p.click('.edit-pages a[href="#notes"]')
+                    p.tap(PRIVATE_SAVE)
                     p.wait_for_url("**/r/**")
         self.assertEqual(family.books.count(), 2)
         self.assertFalse(family.books.filter(public=True).exists())
 
+    @override_settings(LEGACY_GUEST_PREVIEW=True)
     def test_login_elsewhere_after_guest_preview(self):
         from pathlib import Path
 
@@ -2107,7 +2221,7 @@ class GuestInterview(StaticLiveServerTestCase):
                     other.fill("[name=username]", user.username)
                     other.fill("[name=password]", password)
                     other.locator("form:has([name=password]) button").last.click()
-                    expect(other.locator('a[href="/mine/"]')).to_be_visible()
+                    expect(other.locator(".album-head h1")).to_have_text("TEST ALBUM")
                     p.bring_to_front()
                     p.tap('nav a[href="#keep"]')
                     if engine.name == "webkit":
@@ -2124,8 +2238,10 @@ class GuestInterview(StaticLiveServerTestCase):
                     self.assertNotIn("password", sending.value.post_data)
                     expect(p.locator("#keep")).to_contain_text("TEST ALBUM")
                     expect(p.locator("#id_pride")).to_have_value("")
+                    p.tap(".publish-later > summary")
                     p.fill("#id_pride", "我家的！")
-                    p.tap("#save > button")
+                    p.click('.edit-pages a[href="#notes"]')
+                    p.tap(PRIVATE_SAVE)
                     p.wait_for_url("**/r/**")
                     second.bring_to_front()
                     second.tap('nav a[href="#keep"]')
@@ -2133,7 +2249,8 @@ class GuestInterview(StaticLiveServerTestCase):
                     second.tap("#guest-continue button")
                     expect(second.locator("#id_pride")).to_have_value("")
                     expect(second.locator("h1")).to_have_text("厨房记忆")
-                    second.tap("#save > button")
+                    second.click('.edit-pages a[href="#notes"]')
+                    second.tap(PRIVATE_SAVE)
                     second.wait_for_url("**/r/**")
         self.assertEqual(home.books.count(), 4)
         for title in ("团圆汤", "厨房记忆"):
@@ -2145,6 +2262,7 @@ class GuestInterview(StaticLiveServerTestCase):
                 self.assertEqual(page.doc["pride"], "我家的！" if title == "团圆汤" else "")
         self.assertFalse(home.books.filter(public=True).exists())
 
+    @override_settings(LEGACY_GUEST_PREVIEW=True)
     def test_guest_chat(self):
         from pathlib import Path
 
@@ -2162,7 +2280,7 @@ class GuestInterview(StaticLiveServerTestCase):
                 )
                 p.set_default_timeout(5000)
                 if signup:
-                    for suffix, start in [("-zh", "请帮我给"), ("", "Help me")]:
+                    for suffix, start in [("-zh", "请陪我给"), ("", "Help me")]:
                         p.goto(self.live_server_url + "/static/interview" + suffix + ".txt")
                         self.assertTrue(p.locator("body").inner_text().startswith(start))
                 p.goto(self.live_server_url + "/start/")
@@ -2189,23 +2307,25 @@ class GuestInterview(StaticLiveServerTestCase):
                 p.click(f"details:has({button}) summary")
                 if signup:
                     for name, value in dict(
-                        username="guest-kitchen",
+                        username="guest-kitchen@example.com",
                         family="Kitchen",
                         password1=password,
                         password2=password,
                     ).items():
                         p.fill("#id_" + name, value)
                     p.select_option("#id_country", "CN")
+                    fill_signup_code(p)
                     p.check("#id_authority")
                 else:
-                    p.fill("#login_username", "guest-kitchen")
+                    p.fill("#login_username", "guest-kitchen@example.com")
                     p.fill("#login_password", password)
                 self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
                 p.click(button)
                 expect(p.locator("#id_pride")).to_have_value("")
                 expect(p.locator("h1")).to_have_text(title)
                 expect(p.locator("#keep")).to_contain_text("Kitchen")
-                p.click("form:has(#id_pride) > button")
+                p.click('.edit-pages a[href="#notes"]')
+                p.click(PRIVATE_SAVE)
                 p.wait_for_url("**/r/**")
                 browser.close()
         self.assertEqual(Page.objects.count(), 2)
@@ -2254,21 +2374,18 @@ class MobileReading(StaticLiveServerTestCase):
                     uploaded = '{"en":["FILE"]}'
                     payload = dict(name="test.txt", mimeType="text/plain", buffer=uploaded.encode())
                     raw.fill(pasted)
-                    reviewed.check()
                     file.set_input_files(payload)
                     expect(choice).to_be_visible()
-                    expect(reviewed).not_to_be_checked()
-                    expect(reviewed).to_be_disabled()
+                    expect(reviewed).to_have_count(0)
                     expect(save).to_be_disabled()
                     expect(raw).to_have_value(pasted)
                     choice.select_option("file")
                     expect(p.locator("#review")).to_contain_text("FILE")
                     raw.fill('{"en":["EDIT"]}')
-                    reviewed.check()
                     choice.select_option("text")
                     expect(raw).to_have_value(pasted)
                     expect(p.locator("#review")).to_contain_text("PASTED")
-                    expect(reviewed).not_to_be_checked()
+                    expect(reviewed).to_have_count(0)
                     choice.select_option("file")
                     expect(p.locator("#review")).to_contain_text("EDIT")
                     choice.select_option("text")
@@ -2294,7 +2411,6 @@ class MobileReading(StaticLiveServerTestCase):
                     expect(choice).to_be_hidden()
                     expect(p.locator("#file-error")).to_be_hidden()
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
-                    reviewed.check()
                     with p.expect_request(lambda r: r.method == "POST") as saved:
                         save.tap()
                     self.assertNotIn("FILE", saved.value.post_data)
@@ -2302,7 +2418,7 @@ class MobileReading(StaticLiveServerTestCase):
             story.refresh_from_db()
             self.assertEqual(story.translations, {"en": ["NEW PASTE"]})
 
-    def test_copy_original_in_embedded_browsers(self):
+    def test_no_raw_data_controls_on_recipe(self):
         from django.contrib.auth.models import User
 
         from .models import Family, Memory
@@ -2326,7 +2442,6 @@ class MobileReading(StaticLiveServerTestCase):
         )
         Memory.objects.create(book=book, kind="story", text="PRIVATE STORY")
         url = self.live_server_url + page.get_absolute_url()
-        expected = self.client.get(page.get_absolute_url() + "export/").json()["recipe"]
         with sync_playwright() as pw:
             for engine in (pw.chromium, pw.webkit):
                 with self.subTest(engine=engine.name), engine.launch() as browser:
@@ -2336,41 +2451,11 @@ class MobileReading(StaticLiveServerTestCase):
                         has_touch=True,
                         viewport={"width": 320, "height": 720},
                     )
-                    p.add_init_script("""Object.defineProperty(navigator, 'clipboard', {
-                        value:{writeText:text=>new Promise((resolve,reject)=>{
-                            window.written=text; window.finishCopy=resolve; window.denyCopy=reject
-                        })}
-                    })""")
                     p.goto(url)
-                    button = p.locator("#copy")
-                    field = p.locator("#original-text")
-                    button.tap()
-                    expect(field).to_be_visible(timeout=4500)
-                    expect(field).to_be_focused()
-                    self.assertTrue(
-                        field.evaluate("e=>!e.selectionStart && e.selectionEnd===e.value.length")
-                    )
-                    self.assertEqual(json.loads(field.input_value()), expected)
-                    self.assertNotIn("PRIVATE STORY", field.input_value())
-                    p.evaluate("finishCopy()")
-                    expect(button).to_have_text("Seleccionado · copia ahora")
+                    expect(p.locator("#dish")).to_contain_text("测试原文")
+                    expect(p.locator("#copy, #original-text, a[href$='/export/']")).to_have_count(0)
+                    self.assertNotIn("PRIVATE STORY", p.content())
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
-                    p.reload()
-                    button.tap()
-                    p.locator("#coach").focus()
-                    p.evaluate("denyCopy()")
-                    expect(p.locator("#coach")).to_be_focused()
-                    expect(field).to_be_hidden()
-                    button.tap()
-                    p.evaluate("finishCopy()")
-                    expect(button).to_have_text("Copiado")
-                    self.assertEqual(json.loads(p.evaluate("written")), expected)
-                    expect(field).to_be_hidden()
-                    p.reload()
-                    button.tap()
-                    p.evaluate("denyCopy()")
-                    expect(field).to_be_focused()
-                    expect(button).to_be_visible()
 
     def test_letter_translation_is_independent(self):
         from django.contrib.auth.models import User
@@ -2449,24 +2534,19 @@ class MobileReading(StaticLiveServerTestCase):
                     "Object.defineProperty(window, 'Translator', {value:undefined});Object.defineProperty(navigator,'clipboard',{value:undefined})"
                 )
                 p.goto(url + "languages/")
-                expect(p.locator(".target-picker input[value=en][data-original]")).to_be_checked()
-                p.check(".target-picker input[value=zh]")
-                p.click("#copy-prompt")
+                expect(p.locator("[data-copy-language=en]")).to_be_hidden()
+                p.click("[data-copy-language=zh]")
                 expect(p.locator("#notes")).to_be_visible()
-                self.assertIn("into zh.", p.input_value("#notes"))
+                self.assertIn("(zh)", p.input_value("#notes"))
                 self.assertNotIn("NO_STORY", p.input_value("#notes"))
-                p.uncheck(".target-picker input[value=zh]")
-                expect(p.locator("#copy-prompt")).to_be_disabled()
-                expect(p.locator("#copy-prompt")).to_contain_text("复制翻译指令")
-                expect(p.locator("#notes")).to_have_value("")
                 texts = json.loads(p.locator("#lines").text_content())
-                reply = json.dumps({"zh": ["中文 " + line for line in texts]})
-                p.fill("#raw", reply)
-                p.check("input[name=reviewed]")
-                p.fill("#raw", "Result\n" + reply)
-                expect(p.locator("input[name=reviewed]")).not_to_be_checked()
+                self.assertTrue(
+                    p.input_value("#notes").endswith("\n" + numbered_translation("zh", texts))
+                )
+                reply = numbered_translation("zh", ["中文 " + line for line in texts])
+                p.fill("[data-reply-language=zh]", reply)
+                expect(p.locator("input[name=reviewed]")).to_have_count(0)
                 expect(p.locator("#review")).to_contain_text("中文 NO_QUOTE")
-                p.check("input[name=reviewed]")
                 p.click("form:has(#raw) button")
                 expect(p).to_have_url(url)
                 p = browser.new_page(
@@ -2513,11 +2593,13 @@ class MobileReading(StaticLiveServerTestCase):
                 expect(scope.locator(".reading").first).to_have_text("模拟译文")
                 expect(scope.locator(".diff-change .reading")).to_have_text(lines[4:])
                 expect(scope.locator(".diff-change .source")).to_have_text(originals[4:])
+                expect(p.locator(".pride .reading")).to_be_visible()
                 p.click("#original")
                 expect(scope.locator(".reading").first).to_be_visible()
                 p.click(f"#original{note.pk}")
                 expect(scope.locator(".reading").first).to_be_hidden()
-                expect(p.locator(".pride .reading")).to_be_visible()
+                expect(p.locator(".pride .reading")).to_be_hidden()
+                expect(p.locator(".pride .source")).to_be_visible()
                 self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
                 p.goto(link)
                 expect(p.locator(".reading-tools details").first).to_be_visible()
@@ -2982,12 +3064,12 @@ class InterruptedSave(StaticLiveServerTestCase):
                 p.click("#bring")
                 p.fill("#raw", text)
                 p.click("button[name=import]")
+                open_pride(p)
                 p.fill("#id_pride", "我亲手写的")
                 p.set_input_files(
                     "#id_image",
                     dict(name="family.jpg", mimeType="image/jpeg", buffer=sample_image().read()),
                 )
-                p.check("#id_permission")
                 # Real HTTP requests reach Django. Lose the response independently
                 # at allocation, byte verification and the final database commit.
                 p.evaluate("""() => {
@@ -3007,7 +3089,7 @@ class InterruptedSave(StaticLiveServerTestCase):
                     return result;
                   };
                 }""")
-                save = p.locator("#save > button").last
+                save = p.locator(PRIVATE_SAVE)
                 for index in range(3):
                     save.click()
                     expect(p.locator("#save > [role=status]").last).to_contain_text(
@@ -3065,6 +3147,7 @@ class InterruptedSave(StaticLiveServerTestCase):
                 p.click("#bring")
                 p.fill("#raw", text)
                 p.click("button[name=import]")
+                open_pride(p)
                 p.fill("#id_pride", "手写留在这里")
                 if photo:
                     p.set_input_files(
@@ -3073,9 +3156,8 @@ class InterruptedSave(StaticLiveServerTestCase):
                             name="family.jpg", mimeType="image/jpeg", buffer=sample_image().read()
                         ),
                     )
-                    p.check("#id_permission")
                 p.context.clear_cookies()
-                save = p.locator("#save > button")
+                save = p.locator(PRIVATE_SAVE)
                 save.click()
                 expect(p.locator("#resume-login")).to_be_visible()
                 p.fill("#resume-login [name=username]", user.username)
@@ -3119,8 +3201,9 @@ class InterruptedSave(StaticLiveServerTestCase):
             p.click("#bring")
             p.fill("#raw", text)
             p.route(
-                "**/static/album.js",
+                "**/static/album.js*",
                 lambda route: route.fulfill(content_type="application/javascript", body=""),
+                times=1,
             )
             p.click("button[name=import]")
             p.set_input_files(
@@ -3174,7 +3257,7 @@ class AcrossTables(StaticLiveServerTestCase):
         from .tests import Journey
 
         Journey.setUp(self)
-        Journey.save(self, image=sample_image(), permission="on")
+        Journey.save(self, image=sample_image())
         Journey.publish(self)
         self.p.book.memories.filter(kind="photo").update(public=True)
         for engine, lang, script in [("chromium", "zh-CN", True), ("webkit", "de", False)]:
@@ -3201,7 +3284,8 @@ class AcrossTables(StaticLiveServerTestCase):
                     page.tap("#star button")
                     expect(page.locator("#star button")).to_have_attribute("aria-pressed", "true")
                     page.goto(self.live_server_url + "/mine/")
-                    page.tap(".saved-link")
+                    page.tap(".account-link")
+                    page.tap('.account-menu a[href="/mine/stars/"]')
                     expect(page.locator(".moment img")).to_be_visible()
                     expect(page.locator(".pride")).to_contain_text(self.form["pride"])
                     page.tap(".moment")
@@ -3244,7 +3328,9 @@ class AcrossTables(StaticLiveServerTestCase):
                     )
                     p.set_default_timeout(4000)
                     p.goto(self.live_server_url + "/mine/")
-                    p.tap("#my-letters > summary")
+                    p.tap(".account-link")
+                    p.tap('.account-menu a[href="/inbox/"]')
+                    p.tap('main a[href="/inbox/sent/"]')
                     area = p.locator(".sent-letter")
                     expect(area).to_contain_text("TEST")
                     expect(area.locator("a")).to_have_count(0)
@@ -3448,15 +3534,19 @@ class AcrossTables(StaticLiveServerTestCase):
                 p.click('.account a[href^="/signup/"]')
                 password = secrets.token_urlsafe(24)
                 for key, val in dict(
-                    username=mode, password1=password, password2=password, family="TEST " + mode
+                    username=f"{mode}@example.com",
+                    password1=password,
+                    password2=password,
+                    family="TEST " + mode,
                 ).items():
                     field = p.locator("#id_" + key)
                     field.focus()
                     field.fill(val)
                     field.blur()
                 p.select_option("#id_country", "CN")
+                fill_signup_code(p)
                 p.check("#id_authority")
-                p.click(".account form button")
+                p.click(".account form button:not([type=button])")
                 expect(p).to_have_url(url + "?write=1#write")
                 expect(p.locator("#id_kind")).to_have_value("")
                 expect(p.locator("#id_result")).to_be_visible()
@@ -3480,9 +3570,10 @@ class AcrossTables(StaticLiveServerTestCase):
                 cook.goto(self.live_server_url + link)
                 cook.click("button[value=thanks]")
                 expect(cook.locator(".family-thanks")).to_be_visible()
-                p.goto(self.live_server_url + "/mine/")
-                p.click("#my-letters summary")
-                p.click("#my-letters a")
+                p.goto(self.live_server_url + "/inbox/")
+                p.click('main a[href="/inbox/sent/"]')
+                expect(p.locator(".sent-letter a")).to_be_visible()
+                p.click(".sent-letter a")
                 expect(p.locator(".family-thanks")).to_be_visible()
                 browser.close()
         self.assertEqual(first.notes.filter(thanked_at__isnull=False).count(), 2)
@@ -3563,16 +3654,18 @@ class MobileAdaptation(StaticLiveServerTestCase):
                 )
                 p.click("button[name=import]")
                 expect(p.locator(".revision")).to_contain_text("测试动作二")
+                p.fill("#id_relation", "妈妈")
+                open_pride(p)
                 expect(p.locator("#id_pride")).to_have_value("")
                 p.fill("#id_pride", "测试亲笔")
-                p.click("#save > button")
+                sample_cover(p)
+                p.click('.edit-pages a[href="#notes"]')
+                add_test_english(p)
+                p.click(PUBLISH_RECIPE)
+                p.click(".party-close")
                 expect(p.locator(".credit a")).to_have_attribute(
                     "href", self.live_server_url + page.get_absolute_url()
                 )
-                expect(p.locator("button[value=publish]")).to_be_visible()
-                p.check("input[name=consent]")
-                p.click("button[value=publish]")
-                p.click(".party-close")
                 p.click("button[value=propose]")
                 expect(p.locator(".notice.success")).to_contain_text("第 1 版")
                 browser.close()
@@ -3630,7 +3723,6 @@ class MobileSearch(StaticLiveServerTestCase):
                 )
                 p.set_default_timeout(4500)
                 p.goto(self.live_server_url + "/")
-                p.click(".find-link")
                 p.fill("input[name=q]", "tomatto")
                 p.press("input[name=q]", "Enter")
                 expect(p.locator(".snapshot")).to_have_count(18)
@@ -3650,6 +3742,7 @@ class MobileSearch(StaticLiveServerTestCase):
                 p.click(".refine summary")
                 self.assertGreater(p.locator("input[name=title]").bounding_box()["width"], 140)
                 self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                p.click(".refine summary")
                 p.click(".dice")
                 expect(p).to_have_url(self.live_server_url + page.get_absolute_url())
                 p.click(".tag-links a[href*=festival]")
@@ -3660,12 +3753,14 @@ class MobileSearch(StaticLiveServerTestCase):
                 p.fill("input[name=country]", "Iran")
                 p.click(".refine button")
                 expect(p.locator(".snapshots .empty")).to_be_visible()
-                p.click(".refine summary")
+                expect(p.locator(".dice")).to_have_count(0)
+                expect(p.locator(".filters")).to_be_visible()
                 p.fill("input[name=country]", "USA")
                 p.fill("input[name=region]", "Virginia")
-                p.click(".dice")
+                p.click(".refine button")
                 expect(p.locator(".snapshots .empty")).to_be_visible()
-                p.click(".refine summary")
+                expect(p.locator(".dice")).to_have_count(0)
+                expect(p.locator(".filters")).to_be_visible()
                 p.fill("input[name=region]", "West Virginia")
                 p.click(".refine button")
                 expect(p.locator(".snapshot")).to_have_count(1)
@@ -3786,17 +3881,19 @@ class PosterQR(StaticLiveServerTestCase):
                             info["prefix"], "My student says: " if mode == "thanks" else ""
                         )
                         p.evaluate("""() => {
-                          window.typeSizes={};
+                          window.typeSizes=[];
                           const proto=CanvasRenderingContext2D.prototype;
                           const fill=proto.fillText;
                           proto.fillText=function(value,...args){
-                            window.typeSizes[value]=Number(this.font.match(/([0-9]+)px/)[1]);
+                            if (!this.sizes) window.typeSizes.push(this.sizes={});
+                            this.sizes[value]=Number(this.font.match(/([0-9]+)px/)[1]);
                             return fill.call(this,value,...args);
                           };
                         }""")
                         p.tap("#save")
                         expect(p.locator("#poster")).to_be_visible(timeout=8000)
-                        sizes = p.evaluate("window.typeSizes")
+                        key = info["prefix"] if mode == "thanks" else info["title"]
+                        sizes = next(rows for rows in p.evaluate("window.typeSizes") if key in rows)
                         lines = [line for line in sizes if line and line in quote]
                         self.assertEqual("".join(lines), quote)
                         self.assertEqual(len({sizes[line] for line in lines}), 1)
@@ -3812,9 +3909,16 @@ class PosterQR(StaticLiveServerTestCase):
                             self.assertGreater(sizes[info["title"]], quote_size)
                             self.assertGreater(quote_size, sizes["抖开"])
                             self.assertEqual(len({sizes[line] for line in info["highlights"]}), 1)
-                        with p.expect_download() as dl:
-                            p.tap("#download")
-                        with Image.open(io.BytesIO(dl.value.path().read_bytes())) as image:
+                        other_url = (
+                            site + family.get_absolute_url() if mode == "card"
+                            else site + page.get_absolute_url() + "card/?lang=en"
+                        )
+                        with poster_image(p, "#poster-next") as other_image:
+                            self.assertEqual(other_image.width, 1080)
+                            self.assertEqual(
+                                [tag.text for tag in zxingcpp.read_barcodes(other_image)], [other_url]
+                            )
+                        with poster_image(p) as image:
                             self.assertEqual(image.width, 1080)
                             tags = zxingcpp.read_barcodes(image)
                             self.assertEqual([tag.text for tag in tags], [expected])
@@ -3837,12 +3941,15 @@ class PosterQR(StaticLiveServerTestCase):
                         if mode == "thanks":
                             initial = p.locator("#poster").evaluate("im=>im.naturalHeight")
                             for version in [1, 2, 3, 0]:
+                                p.tap("#share-close")
                                 routes[site + art] = ("application/json", versions[version])
-                                p.evaluate("window.typeSizes={}")
+                                p.evaluate("window.typeSizes=[]")
                                 p.tap("#save")
                                 expect(p.locator("#save")).to_be_enabled(timeout=8000)
                                 expect(p.locator("#poster")).to_be_visible()
-                                lines = p.evaluate("window.typeSizes")
+                                lines = next(
+                                    rows for rows in p.evaluate("window.typeSizes") if key in rows
+                                )
                                 height = p.locator("#poster").evaluate(
                                     "async im=>{await im.decode();return im.naturalHeight}"
                                 )
@@ -3996,12 +4103,16 @@ class MobilePractice(StaticLiveServerTestCase):
             p.tap("main a[href^='/signup/']")
             secret = secrets.token_urlsafe(24)
             for name, value in dict(
-                username="reader", family="TEST familia", password1=secret, password2=secret
+                username="reader@example.com",
+                family="TEST familia",
+                password1=secret,
+                password2=secret,
             ).items():
                 p.fill("#id_" + name, value)
             p.select_option("#id_country", "ES")
+            fill_signup_code(p)
             p.check("#id_authority")
-            p.tap("form:has(#id_family) button")
+            p.tap("form:has(#id_family) button:not([type=button])")
             expect(p).to_have_url(destination)
             raw = p.locator(".practice-import textarea[name=raw]")
             expect(raw).to_be_in_viewport()
@@ -4010,7 +4121,7 @@ class MobilePractice(StaticLiveServerTestCase):
             raw.fill(text)
             p.tap("[value=practice]")
             expect(p.locator("#id_result")).to_have_value("Me quedó crujiente.")
-            expect(p.locator("#id_diff-0-confirm")).not_to_be_checked()
+            expect(p.locator("#id_diff-0-confirm")).to_have_count(0)
             p.goto(url + "?write=1#write")
             p.tap(".practice-import > summary")
             p.tap('[data-copy-prompt="practice-prompt"]')
@@ -4032,10 +4143,9 @@ class MobilePractice(StaticLiveServerTestCase):
             p.select_option(".locale", "fr")
             expect(p.locator("#language-status")).to_contain_text("français")
             expect(p.locator("#id_result")).to_have_value("Me quedó crujiente.")
-            expect(p.locator("#id_diff-0-confirm")).not_to_be_checked()
+            expect(p.locator("#id_diff-0-confirm")).to_have_count(0)
             expect(p.locator("#id_diff-0-action")).to_have_value("swap")
             expect(p.locator(".adjustment summary").first).to_contain_text("黄瓜")
-            p.check("#id_diff-0-confirm")
             p.select_option("#id_kind", "attempt")
             expect(p.locator("#write .optional-place")).to_contain_text("¡Me salió!")
             expect(p.locator("#write")).to_contain_text("No incluyas direcciones")
@@ -4169,18 +4279,12 @@ class MobilePractice(StaticLiveServerTestCase):
                         expect(p.locator("#id_comparable")).not_to_be_checked()
                         self.assertEqual(p.input_value("#id_source"), payload["source"])
                         self.assertEqual(p.input_value("#id_diff-0-reason"), payload["items"][0]["reason"])
-                        p.click("#practice-text > summary")
+                        expect(p.locator("#id_effect")).to_be_visible()
                         p.fill("#id_effect", "A\nB")
                         p.fill("#id_problems", "C\nD")
-                        p.click("#practice-text > summary")
-                        expect(p.locator(".practice-preview:visible")).to_have_count(3)
-                        self.assertEqual(
-                            p.locator(".practice-preview:visible bdi").all_text_contents(),
-                            [payload["source"], "A\nB", "C\nD"],
-                        )
-                        expect(p.locator("#id_diff-0-confirm")).not_to_be_checked()
-                        p.check("#id_diff-0-confirm")
-                        p.check("#id_diff-2-confirm")
+                        expect(p.locator("#id_effect")).to_have_value("A\nB")
+                        expect(p.locator("#id_problems")).to_have_value("C\nD")
+                        expect(p.locator("#id_diff-0-confirm")).to_have_count(0)
                         p.check("#id_comparable")
                     else:
                         p.fill("#id_result", "直接填写")
@@ -4196,27 +4300,23 @@ class MobilePractice(StaticLiveServerTestCase):
                         p.select_option("#id_diff-0-action", "remove")
                         expect(p.locator("#id_diff-0-name")).to_be_disabled()
                         p.select_option("#id_diff-0-ref", "1")
-                        p.check("#id_diff-0-confirm")
                         p.select_option("#id_diff-0-ref", "2")
-                        expect(p.locator("#id_diff-0-confirm")).not_to_be_checked()
-                        p.check("#id_diff-0-confirm")
+                        expect(p.locator("#id_diff-0-confirm")).to_have_count(0)
                     p.click("#diff-add")
                     i = 4 if width == 320 else 1
                     p.select_option(f"#id_diff-{i}-action", "add")
                     p.fill(f"#id_diff-{i}-name", "新增原料")
                     p.select_option("#id_kind", "attempt")
-                    expect(p.locator("#note-permission")).not_to_be_visible()
+                    expect(p.locator("#note-permission")).to_have_count(0)
                     photo = dict(
                         name="test.jpg", mimeType="image/jpeg", buffer=sample_image().read()
                     )
                     p.set_input_files("#id_image", photo)
-                    p.check("#id_permission")
                     p.click(".clear-selection")
-                    expect(p.locator("#note-permission")).not_to_be_visible()
+                    expect(p.locator("#note-permission")).to_have_count(0)
                     expect(p.locator(f"#id_diff-{i}-name")).to_have_value("新增原料")
                     p.set_input_files("#id_image", photo)
-                    expect(p.locator("#id_permission")).not_to_be_checked()
-                    p.check("#id_permission")
+                    expect(p.locator("#id_permission")).to_have_count(0)
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
                     p.click("button[value=note]")
                     feedback = "模拟试做反馈" if width == 320 else "直接填写"
@@ -4345,8 +4445,6 @@ class MobilePride(StaticLiveServerTestCase):
 
 class MobilePosterLanguage(StaticLiveServerTestCase):
     def test_poster_switch_keeps_unsent_recreation(self):
-        import re
-
         from django.contrib.auth.models import User
 
         from . import covers, translations
@@ -4367,7 +4465,7 @@ class MobilePosterLanguage(StaticLiveServerTestCase):
             fingerprint=covers.identity(page, "es"),
             page=page,
             target="es",
-            ready=dict(title="TEST ES", pride="TEST ES quote", highlights=["TEST ES step"]),
+            ready=dict(title="TEST ES", pride="TEST ES quote"),
         )
         reader = User.objects.create_user("reader")
         Family.objects.create(name="Reader", manager=reader)
@@ -4397,15 +4495,14 @@ class MobilePosterLanguage(StaticLiveServerTestCase):
                     p.select_option("#poster-lang", "fr")
                     expect(p.locator(".poster-picks")).to_contain_text("TEST FR TEST step")
                     expect(p.locator("#id_result")).to_have_value("TEST draft")
-                    expect(p.locator("#postcard .family-side")).to_have_attribute(
-                        "href", url + "thanks/?lang=fr"
-                    )
-                    # A pending FileReader callback must not restore a stale download.
+                    expect(p.locator("#postcard .family-side")).to_have_count(0)
+                    # A pending FileReader callback must not restore a stale image.
                     p.evaluate("""() => {
                         const read = FileReader.prototype.readAsDataURL;
                         FileReader.prototype.readAsDataURL = function(blob) {
                             FileReader.prototype.readAsDataURL = read;
                             window.finishPoster = () => read.call(this, blob);
+                            document.body.dataset.readingPoster = "yes";
                         };
                         window.pausePoster = hidden => {
                             Object.defineProperty(document,'hidden',{value:hidden,configurable:true});
@@ -4413,30 +4510,42 @@ class MobilePosterLanguage(StaticLiveServerTestCase):
                         };
                     }""")
                     p.tap("#save")
-                    expect(p.locator("#download")).to_have_attribute("href", re.compile("blob:"))
+                    expect(p.locator("body")).to_have_attribute("data-reading-poster", "yes", timeout=8000)
                     p.evaluate("pausePoster(true)")
                     p.evaluate("pausePoster(false)")
                     expect(p.locator("#save")).to_be_enabled(timeout=3000)
+                    expect(p.locator("#share-view")).to_be_hidden()
                     p.evaluate("finishPoster()")
-                    expect(p.locator("#download")).not_to_have_attribute("href", re.compile(".+"))
+                    expect(p.locator("#poster[src], #poster-next[src]")).to_have_count(0)
                     expect(p.locator("#id_result")).to_have_value("TEST draft")
                     p.tap("#save")
                     expect(p.locator("#poster")).to_be_visible(timeout=8000)
+                    track = p.locator(".share-track")
+                    self.assertTrue(track.evaluate("el=>el.scrollWidth>el.clientWidth"))
+                    track.evaluate("el=>el.scrollLeft=el.scrollWidth")
+                    expect(p.locator("#poster-next")).to_be_in_viewport()
+                    expect(p.locator("#actions")).to_have_attribute(
+                        "data-public", page.get_absolute_url() + "thanks/?lang=fr"
+                    )
                     # Returning offline must not leave an unchecked PNG available.
+                    p.evaluate("pausePoster(true)")
+                    expect(p.locator("#output")).to_be_hidden()
                     p.context.set_offline(True)
-                    p.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+                    p.evaluate("pausePoster(false)")
                     expect(p.locator("#message")).to_contain_text("refresh")
                     expect(p.locator("#output")).to_be_hidden()
-                    expect(p.locator("#download")).not_to_have_attribute("href", re.compile(".+"))
+                    expect(p.locator("#poster[src], #poster-next[src]")).to_have_count(0)
                     expect(p.locator("#id_result")).to_have_value("TEST draft")
                     p.context.set_offline(False)
+                    p.tap("#share-close")
                     p.tap("#save")
                     expect(p.locator("#poster")).to_be_visible(timeout=8000)
-                    expect(p.locator("#copy-link")).to_be_enabled()
+                    expect(p.locator("#send")).to_be_enabled()
+                    p.tap("#share-close")
                     p.select_option("#poster-lang", "es")
-                    expect(p.locator(".poster-picks")).to_contain_text("TEST ES step")
+                    expect(p.locator(".poster-picks div")).to_have_text("TEST step")
                     expect(p.locator("#poster")).not_to_be_visible()
-                    expect(p.locator("#download")).not_to_have_attribute("href", re.compile(".+"))
+                    expect(p.locator("#poster[src], #poster-next[src]")).to_have_count(0)
                     expect(p.locator("#poster-auto")).to_be_visible()
                     expect(p.locator("#poster-title")).to_have_text("TEST ES")
                     expect(p.locator("#poster-source")).not_to_be_visible()
@@ -4447,18 +4556,20 @@ class MobilePosterLanguage(StaticLiveServerTestCase):
                         })}},
                         share:{value:undefined}
                     })""")
-                    p.tap("#copy-link")
+                    p.tap("#save")
+                    expect(p.locator("#poster")).to_be_visible(timeout=8000)
+                    p.tap("#send")
                     self.assertEqual(p.evaluate("copiedURL"), url + "card/?lang=es")
                     expect(p.locator("#message input")).to_have_value(url + "card/?lang=es")
                     p.evaluate("finishLink()")
                     expect(p.locator("#message input")).to_have_value(url + "card/?lang=es")
                     p.tap("#send")
                     expect(p.locator("#message input")).to_have_value(url + "card/?lang=es")
+                    p.tap("#share-close")
                     p.route("**/card/**", lambda route: route.abort(), times=1)
                     p.select_option("#poster-lang", "fr")
                     expect(p.locator("#poster-lang")).to_have_value("es")
-                    expect(p.locator("#message")).to_contain_text("Try again")
-                    p.tap("#copy-link")
+                    expect(p.locator("#language-message")).to_contain_text("Try again")
                     p.select_option("#poster-lang", "ja")
                     expect(p.locator("#poster-source")).to_be_visible()
                     p.evaluate("finishLink()")
@@ -4575,9 +4686,10 @@ class StoryLanguages(StaticLiveServerTestCase):
         cache.clear()
         owner = User.objects.create_user("TEST_OWNER")
         family = Family.objects.create(manager=owner, name="TEST_FAMILY")
-        book = family.books.create()
+        book = family.books.create(public=True)
+        book.pages.create(number=1, approved=True, doc=dict(language="zh", title="公开的菜谱"))
         book.pages.create(
-            number=1, doc=dict(language="zh", title="PRIVATE_RECIPE", country="CN", region="浙江")
+            number=2, doc=dict(language="zh", title="PRIVATE_RECIPE", country="CN", region="浙江")
         )
         self.client.force_login(owner)
         for name in ("chromium", "webkit"):
@@ -4626,13 +4738,11 @@ class StoryLanguages(StaticLiveServerTestCase):
                     self.assertEqual(json.loads(prompt.splitlines()[-1]), [item.text])
                     a.fill("#raw", json.dumps(dict(en=["TEST 3"], es=["Prueba 3"])))
                     expect(a.locator("#review")).to_contain_text("Prueba 3")
-                    a.check("[name=reviewed]")
                     a.click("form:has(#raw) button")
                     expect(a).to_have_url(url)
                     v.goto(url)
-                    expect(v.locator(".memory")).to_have_text(item.text)
                     expect(v.locator('a[href$="languages/"]')).to_have_count(0)
-                    v.tap('.story-languages a[href="?read=es"]')
+                    expect(v.locator(".story-languages")).to_have_count(0)
                     expect(v.locator(".memory")).to_have_text("Prueba 3")
                     self.assertTrue(v.evaluate("document.documentElement.scrollWidth<=innerWidth"))
                     v.tap("[data-copy-prompt=story-request]")
@@ -4641,11 +4751,11 @@ class StoryLanguages(StaticLiveServerTestCase):
                     self.assertIn(item.text, text)
                     self.assertNotIn("Prueba 3", text)
                     self.assertNotIn("PRIVATE_RECIPE", v.content())
-                    v.tap('.story-languages a[href^="/memory/"]')
+                    v.tap(".memory-reading-toggle")
                     expect(v.locator(".memory")).to_have_text(item.text)
+                    v.tap(".memory-reading-toggle")
+                    expect(v.locator(".memory")).to_have_text("Prueba 3")
                     a.goto(url + "languages/")
-                    a.locator("article>details>summary").first.click()
-                    a.locator("details:has(> form [value=es])>summary").click()
                     a.click("button[name=remove][value=es]")
                     expect(a).to_have_url(url)
                     v.goto(url + "?read=es")
@@ -4744,42 +4854,45 @@ class AlignmentFlow(StaticLiveServerTestCase):
                 a.fill("#raw", json.dumps(dict(format="mama/1", recipe=doc)))
                 a.click("button[name=import]")
                 expect(a.locator("#align-good")).to_be_checked()
+                expect(a.locator(".alignment-picker")).to_be_hidden()
+                expect(a.locator("label[for=id_image]")).to_contain_text("大厨和菜品的合照")
+                if not a.locator(".publish-later[open]").count():
+                    a.click(".publish-later > summary")
+                if i == 0 or side != "good":
+                    a.get_by_text("菜谱阵营 · 可选", exact=True).click()
                 if i == 0:
-                    for key, why, note, photo in [
+                    for key, why, note in [
                         (
                             "evil",
                             "我希望全世界都知道我吃过什么。",
                             "这是一份值得存证的家庭食谱。",
-                            "如有历史影像资料，请一并提交。",
                         ),
                         (
                             "neutral",
                             "虽然不知道他/她在干什么，但他/她看起来很有把握。",
                             "这是一份值得研究的家庭食谱。",
-                            "请尽可能记录现场情况，以便后续研究。",
                         ),
                         (
                             "good",
                             "我希望全世界都能吃到这个。",
                             "这是一份值得传承的家庭食谱。",
-                            "请上传一张家人与菜品的合照。",
                         ),
                     ]:
                         a.click(f"label[for=align-{key}]")
                         shown = a.locator(".alignment-picker > div > div:visible")
                         expect(shown).to_have_count(1)
-                        for text in (why, note, photo):
-                            expect(shown).to_contain_text(text)
-                a.click(f"label[for=align-{side}]")
+                        expect(shown).to_have_text(why + note)
+                if side != "good":
+                    a.click(f"label[for=align-{side}]")
+                open_pride(a)
                 a.fill("#id_pride", "测试用手写宣言")
-                a.locator("#save > button").last.click()
-                expect(a.locator("[value=publish]")).to_be_visible()
-                urls.append(a.url)
-                a.check("[name=consent]")
-                a.click("[value=publish]")
+                a.click('.edit-pages a[href="#notes"]')
+                add_test_english(a)
+                a.click(PUBLISH_RECIPE)
                 if i == 0:
                     a.click(".party-close")
                 expect(a.locator("[value=withdraw]")).to_be_visible()
+                urls.append(a.url)
                 expect(a.locator(".classification")).to_have_class(re.compile(".*side-" + side))
             album = a.locator(".trail a").first.get_attribute("href")
             b.goto(base + album)
@@ -4848,6 +4961,8 @@ class IngredientFlow(StaticLiveServerTestCase):
                     country="CN",
                     region="浙江",
                     ingredients=[food],
+                    steps=["测试步骤"],
+                    relation="妈妈",
                     conditions="TEST",
                 )
                 a.click("#bring")
@@ -4856,29 +4971,33 @@ class IngredientFlow(StaticLiveServerTestCase):
                 if food == "人体组织":
                     expect(a.get_by_text("不支持将人体组织作为食材", exact=False)).to_be_visible()
                     return
+                open_pride(a)
                 a.fill("#id_pride", "测试用手写宣言")
-                a.locator("#save > button").last.click()
+                a.click('.edit-pages a[href="#notes"]')
+                a.click(PRIVATE_SAVE)
                 expect(a.locator("#dish")).to_contain_text(title)
 
             draft("TEST", "人体组织")
             draft("TEST", "狗肉")
-            expect(a.locator("[value=publish]")).to_have_count(0)
+            expect(a.locator("#release")).to_have_count(0)
             expect(a.get_by_text("Mama’s Recipe 不支持公开发布", exact=False)).to_be_visible()
             b.goto(a.url)
             expect(b.locator("#dish")).to_have_count(0)
             draft("狗狗生日蛋糕", "牛肉")
-            expect(a.locator("#release input[type=checkbox]")).to_have_count(1)
+            expect(a.locator("#release input[type=checkbox]")).to_have_count(0)
             expect(a.locator("#ingredient-hint")).to_have_count(0)
             for term in ("猫肉", "狗肉", "人体组织"):
                 expect(a.locator("#release")).not_to_contain_text(term)
-            a.check("[name=consent]")
-            a.click("[value=publish]")
+            a.click("#release")
+            sample_cover(a)
+            a.click('.edit-pages a[href="#notes"]')
+            add_test_english(a)
+            a.click(PUBLISH_RECIPE)
             a.click(".party-close")
             expect(a.locator("[value=withdraw]")).to_be_visible()
             url = a.url
             for value, count in [("beef", 0), ("香菜", 1), ("牛肉", 0), ("", 1)]:
-                b.goto(base + "/mine/")
-                b.click("#preferences summary")
+                b.goto(base + "/mine/settings/")
                 b.fill("#preferences input[name=ingredients]", value)
                 b.click("#preferences button")
                 expect(b).to_have_url(base + "/")
@@ -4887,10 +5006,13 @@ class IngredientFlow(StaticLiveServerTestCase):
                 expect(b.locator("#dish")).to_contain_text("狗狗生日蛋糕")
             draft("TEST", "地羊")
             expect(a.locator("#ingredient-hint")).to_be_visible()
-            expect(a.locator("#release input[type=checkbox]")).to_have_count(1)
-            expect(a.locator("[name=consent]")).not_to_be_checked()
-            a.check("[name=consent]")
-            a.click("[value=publish]")
+            expect(a.locator("#release input[type=checkbox]")).to_have_count(0)
+            expect(a.locator("[name=consent]")).to_have_count(0)
+            a.click("#release")
+            sample_cover(a)
+            a.click('.edit-pages a[href="#notes"]')
+            add_test_english(a)
+            a.click(PUBLISH_RECIPE)
             expect(a.locator("[value=withdraw]")).to_be_visible()
             self.assertFalse(errors)
             browser.close()
@@ -4924,6 +5046,8 @@ class SafetyJourney(StaticLiveServerTestCase):
                 country="CN",
                 region="浙江",
                 cook="TEST",
+                relation="妈妈",
+                steps=["测试步骤"],
                 ingredients=["面粉"],
             )
             a.click("#bring")
@@ -4933,13 +5057,18 @@ class SafetyJourney(StaticLiveServerTestCase):
             expect(a.locator("#save")).to_have_count(0)
             a.fill("#raw", json.dumps(dict(recipe=doc)))
             a.click("button[name=import]")
+            open_pride(a)
             a.fill("#id_pride", WAIT)
-            a.locator("#save > button").last.click()
+            a.click('.edit-pages a[href="#notes"]')
+            a.click(PRIVATE_SAVE)
             expect(a.locator("#release")).to_be_visible()
-            url = a.url
-            a.check("[name=consent]")
-            a.click("[value=publish]")
+            a.click("#release")
+            sample_cover(a)
+            a.click('.edit-pages a[href="#notes"]')
+            add_test_english(a)
+            a.click(PUBLISH_RECIPE)
             expect(a.get_by_text("这条还没公开", exact=False)).to_be_visible()
+            url = a.url
             self.assertEqual(visitor.goto(url).status, 404)
             a.goto(base + "/community/")
             a.fill("textarea[name=text]", "TEST context")
@@ -4950,11 +5079,14 @@ class SafetyJourney(StaticLiveServerTestCase):
             reviewer.click("[value=clear]")
             self.assertEqual(visitor.goto(url).status, 404)
             a.goto(url)
-            a.check("[name=consent]")
-            a.click("[value=publish]")
+            a.click("#release")
+            expect(a.locator("[name=use_private_cover]")).to_have_count(0)
+            a.click('.edit-pages a[href="#notes"]')
+            add_test_english(a)
+            a.click(PUBLISH_RECIPE)
             a.click(".party-close")
             expect(a.locator("[value=withdraw]")).to_be_visible()
-            self.assertEqual(visitor.goto(url).status, 200)
+            self.assertEqual(visitor.goto(a.url).status, 200)
             self.assertFalse(errors)
             browser.close()
 
@@ -5095,6 +5227,7 @@ class MobileProvenance(StaticLiveServerTestCase):
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
 
 
+@override_settings(LEGACY_GUEST_PREVIEW=True)
 class MobileInterviewLanguage(StaticLiveServerTestCase):
     def test_new_chat_same_chat_and_correction(self):
         from pathlib import Path
@@ -5124,11 +5257,6 @@ class MobileInterviewLanguage(StaticLiveServerTestCase):
                     self.assertTrue(
                         p.locator(".login-link").evaluate("el=>el.scrollWidth<=el.clientWidth")
                     )
-                    p.tap(".guide summary")
-                    first = p.locator(".question blockquote:visible").inner_text()
-                    p.tap(".question .draw")
-                    expect(p.locator(".question blockquote:visible")).not_to_have_text(first)
-                    p.tap(".guide summary")
                     for kind in ("interview", "export", "repair"):
                         if kind == "repair":
                             p.click("#bring")
@@ -5168,13 +5296,16 @@ class MobileInterviewLanguage(StaticLiveServerTestCase):
                     p.tap("[name=import]")
                     expect(p.locator("h1")).to_have_text("回家小碗")
                     expect(p.locator("#keep")).to_contain_text(
-                        READING["Want to keep this page?"][code]
+                        READING[
+                            "Sign in or start an album within 30 minutes. You can add photos and praise before saving privately."
+                        ][code]
                     )
                     expect(p.locator("#id_pride")).to_have_count(0)
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
         self.assertFalse(Page.objects.exists())
 
 
+@override_settings(LEGACY_GUEST_PREVIEW=True)
 class MobileGuestPublication(StaticLiveServerTestCase):
     def test_complete_missing_roots_before_first_save(self):
         from pathlib import Path
@@ -5195,44 +5326,53 @@ class MobileGuestPublication(StaticLiveServerTestCase):
                     p.click("#bring")
                     p.fill("#raw", sample)
                     p.tap("button[name=import]")
+                    p.click('.edit-pages a[href="#recipe"]')
                     p.fill("[data-doc=title]", "修改后的菜名")
+                    p.click('.edit-pages a[href="#recipe"]')
                     p.tap("details:has(button[value=signup]) summary")
                     password = secrets.token_urlsafe(24)
                     for key, value in dict(
                         family="TEST",
-                        username="home-" + engine.name,
+                        username=f"home-{engine.name}@example.com",
                         password1=password,
                         password2=password,
                     ).items():
                         p.fill("#id_" + key, value)
                     p.select_option("#id_country", "US")
+                    fill_signup_code(p)
                     p.check("#id_authority")
                     p.tap("button[value=signup]")
+                    p.click('.edit-pages a[href="#recipe"]')
                     expect(p.locator("[data-doc=title]")).to_have_value("修改后的菜名")
-                    expect(p.locator("#complete-origin")).to_be_visible()
-                    expect(p.locator("#id_country")).not_to_be_visible()
-                    p.tap("#complete-origin summary")
+                    p.click('.edit-pages a[href="#family"]')
+                    p.fill("#id_relation", "外婆")
+                    expect(p.locator("#id_country")).to_be_visible()
                     expect(p.locator("#id_country")).to_have_value("")
                     p.select_option("#id_country", "CN")
-                    expect(p.locator("#complete-origin [data-no-region]")).not_to_be_visible()
                     expect(p.locator("#recipe-editor datalist option")).to_have_count(34)
                     p.fill("#id_region", "浙江")
+                    open_pride(p)
                     p.fill("#id_pride", "TEST!")
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
-                    p.tap("#save > button")
+                    p.click('.edit-pages a[href="#notes"]')
+                    p.tap(PRIVATE_SAVE)
                     expect(p.locator("#release")).to_be_visible()
-                    expect(p.locator("#release [name=consent]")).not_to_be_checked()
+                    expect(p.locator("#release [name=consent]")).to_have_count(0)
                     self.assertEqual(browser.new_page().request.get(p.url).status, 404)
-                    p.check("#release [name=consent]")
-                    p.tap("#release [value=publish]")
+                    p.tap("#release")
+                    sample_cover(p)
+                    p.locator("[data-key=step]").first.fill("拍碎黄瓜，再拌匀。")
+                    p.click('.edit-pages a[href="#notes"]')
+                    add_test_english(p)
+                    p.tap(PUBLISH_RECIPE)
                     p.tap(".party-close")
                     expect(p.locator("[value=withdraw]")).to_be_visible()
                     guest = browser.new_page(locale="zh-CN")
                     guest.goto(p.url)
                     expect(guest.locator("#story")).to_contain_text("浙江")
                     expect(guest.locator("#recipe")).to_contain_text("两根手指捏一撮")
-        self.assertEqual(Page.objects.count(), 2)
-        for page in Page.objects.select_related("book__family"):
+        self.assertEqual(Page.objects.filter(approved=True).count(), 2)
+        for page in Page.objects.filter(approved=True).select_related("book__family"):
             self.assertEqual(page.book.family.home_country, "US")
             self.assertEqual(page.doc["country"], "CN")
             self.assertTrue(page.approved)
@@ -5259,36 +5399,44 @@ class MobileGuestPublication(StaticLiveServerTestCase):
                     p.click("#bring")
                     p.fill("#raw", json.dumps(data, ensure_ascii=False))
                     p.tap("button[name=import]")
+                    p.click('.edit-pages a[href="#recipe"]')
                     p.tap("details:has(button[value=signup]) summary")
                     password = secrets.token_urlsafe(24)
                     for key, value in dict(
                         family="TEST",
-                        username="recorder-" + locale,
+                        username=f"recorder-{locale}@example.com",
                         password1=password,
                         password2=password,
                     ).items():
                         p.fill("#id_" + key, value)
                     p.select_option("#id_country", "US")
+                    fill_signup_code(p)
                     p.check("#id_authority")
                     p.tap("button[value=signup]")
-                    expect(p.locator("#complete-identity")).to_be_visible()
-                    expect(p.locator("#save [name=country]")).to_have_count(0)
-                    expect(p.locator("#id_pride")).to_have_value("")
-                    expect(p.locator("#id_missing_language")).to_be_hidden()
-                    p.tap("#complete-identity summary")
-                    for key in known:
-                        expect(p.locator("#id_missing_" + key)).to_have_value("")
+                    p.click('.edit-pages a[href="#recipe"]')
+                    expect(p.locator("#id_missing_title")).to_have_value("")
                     p.fill("#id_missing_title", known["title"])
+                    p.click('.edit-pages a[href="#family"]')
+                    expect(p.locator("#id_country")).to_have_value("CN")
+                    expect(p.locator("#id_missing_cook")).to_have_value("")
+                    expect(p.locator("#id_missing_language")).to_have_value("")
+                    p.fill("#id_relation", "外婆")
                     p.fill("#id_missing_cook", known["cook"])
                     p.select_option("#id_missing_language", label="中文")
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+                    open_pride(p)
                     p.fill("#id_pride", "TEST!")
-                    p.tap("#save > button")
+                    p.click('.edit-pages a[href="#notes"]')
+                    p.tap(PRIVATE_SAVE)
                     expect(p.locator("#release")).to_be_visible()
                     guest = browser.new_page(locale="zh-CN")
                     self.assertEqual(guest.request.get(p.url).status, 404)
-                    p.check("#release [name=consent]")
-                    p.tap("#release [value=publish]")
+                    p.tap("#release")
+                    sample_cover(p)
+                    p.locator("[data-key=step]").first.fill("拍碎黄瓜，再拌匀。")
+                    p.click('.edit-pages a[href="#notes"]')
+                    add_test_english(p)
+                    p.tap(PUBLISH_RECIPE)
                     p.tap(".party-close")
                     expect(p.locator("[value=withdraw]")).to_be_visible()
                     guest.goto(p.url)
@@ -5301,15 +5449,15 @@ class MobileGuestPublication(StaticLiveServerTestCase):
     def test_continue_private_draft_and_publish(self):
         from pathlib import Path
 
-        from .locales import LANGUAGES, READING, SAVE_MESSAGES
+        from .locales import LANGUAGES, READING
 
         sample = (Path(__file__).parent / "fixtures/gemini-ja-zh.txt").read_text()
         with sync_playwright() as tool:
             for code, _ in LANGUAGES[2:]:
                 cache.clear()
                 engine = tool.webkit if code in ("ja", "pt", "it") else tool.chromium
-                save = READING["Save privately and review →"][code]
-                publish = READING["Publish for other families"][code]
+                save = READING["Save privately"][code]
+                publish = READING["Publish recipe"][code]
                 with self.subTest(code=code), engine.launch() as browser:
                     p = browser.new_page(
                         locale=code,
@@ -5322,30 +5470,35 @@ class MobileGuestPublication(StaticLiveServerTestCase):
                     p.click("#bring")
                     p.fill("#raw", sample)
                     p.tap("button[name=import]")
+                    p.click('.edit-pages a[href="#recipe"]')
                     p.tap("details:has(button[value=signup]) summary")
                     password = secrets.token_urlsafe(24)
                     for key, value in dict(
                         family="TEST",
-                        username="draft-" + code,
+                        username=f"draft-{code}@example.com",
                         password1=password,
                         password2=password,
                     ).items():
                         p.fill("#id_" + key, value)
                     p.select_option("#id_country", "CN")
+                    fill_signup_code(p)
                     p.check("#id_authority")
                     p.tap("button[value=signup]")
-                    expect(p.locator("#save > button")).to_have_text(save)
-                    expect(p.locator('label[for="cook-role"]')).to_have_text(
-                        READING["Who is the cook to you?"][code]
+                    expect(p.locator(PRIVATE_SAVE)).to_have_text(save)
+                    expect(p.locator(PUBLISH_RECIPE)).to_have_text(READING["Publish recipe"][code])
+                    expect(p.locator('label[for="id_relation"]')).to_contain_text(
+                        READING["Relationship to me"][code]
                     )
+                    open_pride(p)
                     expect(p.locator("#id_pride")).to_have_value("")
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
-                    p.tap("#save > button")
+                    p.click('.edit-pages a[href="#notes"]')
+                    p.tap(PRIVATE_SAVE)
                     expect(p.locator("#dish")).to_contain_text("拌黄瓜")
-                    expect(p.locator("#release")).to_have_count(0)
-                    p.tap(".trail a[href$='/edit/']")
-                    expect(p.locator(".follow-up")).to_contain_text(
-                        READING["Pick up where you left off"][code]
+                    expect(p.locator("#release")).to_have_text(publish)
+                    p.click('a[href$="/edit/?interview=1"]')
+                    expect(p.locator(".follow-up summary").first).to_have_text(
+                        READING["Check the included notes"][code]
                     )
                     expect(p.locator(".follow-up")).to_contain_text(
                         READING["Organize recipe"][code]
@@ -5355,11 +5508,12 @@ class MobileGuestPublication(StaticLiveServerTestCase):
                     self.assertIn("两根手指捏一撮", prompt)
                     self.assertIn(f"({code})", prompt)
                     updated = json.loads(sample)
-                    updated["recipe"].update(country="CN", region="浙江", relation="外婆")
+                    updated["recipe"].update(country="CN", region="浙江", relation="外婆", steps=["拍碎，拌匀。"])
                     p.click("#bring")
                     p.fill("#raw", json.dumps(updated))
                     p.tap("button[name=import]")
                     expect(p.locator(".revision")).not_to_contain_text("What changed")
+                    p.click('.edit-pages a[href="#recipe"]')
                     p.set_input_files(
                         "#id_image",
                         dict(
@@ -5367,34 +5521,33 @@ class MobileGuestPublication(StaticLiveServerTestCase):
                         ),
                     )
                     expect(p.locator(".upload-preview")).to_be_visible()
-                    expect(p.locator("#id_permission")).not_to_be_checked()
-                    p.tap("#save > button")
-                    expect(p.locator("#save > [role=status]")).to_have_text(
-                        SAVE_MESSAGES["Confirm photo permission first."][code]
-                    )
-                    p.check("#id_permission")
-                    p.tap("#save > button")
-                    expect(p.locator("#release [value=publish]")).to_have_text(publish)
-                    expect(p.locator("[name=consent]")).not_to_be_checked()
-                    expect(p.locator("[name=cover_release]")).not_to_be_checked()
-                    expect(p.locator("#cover-terms")).not_to_contain_text("I have permission")
+                    expect(p.locator("#id_permission")).to_have_count(0)
+                    p.click('.edit-pages a[href="#notes"]')
+                    p.tap(PRIVATE_SAVE)
+                    expect(p.locator("#release")).to_have_text(publish)
+                    p.tap("#release")
+                    expect(p.locator("[name=consent]")).to_have_count(0)
+                    expect(p.locator("#id_pride")).to_be_focused()
                     self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
                     p.fill("#id_pride", "TEST 原话！")
-                    p.check("[name=consent]")
-                    p.tap("[value=publish]")
+                    p.click('.edit-pages a[href="#notes"]')
+                    expect(p.locator("[name=use_private_cover]")).to_have_count(0)
+                    add_test_english(p)
+                    p.tap(PUBLISH_RECIPE)
                     p.tap(".party-close")
                     expect(p.locator("[value=withdraw]")).to_be_visible()
                     guest = browser.new_page(locale=code)
                     guest.goto(p.url)
                     expect(guest.locator("#story")).to_contain_text("TEST 原话！")
                     expect(guest.locator("#recipe")).to_contain_text("两根手指捏一撮")
-                    expect(guest.locator(".full-photo")).to_have_count(0)
-                    self.assertEqual(guest.request.get(p.url + "picture/?shared=1").status, 404)
+                    expect(guest.locator(".full-photo")).to_be_visible()
+                    self.assertEqual(guest.request.get(p.url + "picture/?shared=1").status, 200)
         self.assertEqual(Book.objects.filter(public=True).count(), len(LANGUAGES[2:]))
         self.assertEqual(Page.objects.filter(number=1, approved=False).count(), len(LANGUAGES[2:]))
 
 
 class MobileDraftLanguage(StaticLiveServerTestCase):
+    @override_settings(LEGACY_GUEST_PREVIEW=True)
     def test_preserve_interview_on_language_change(self):
         from pathlib import Path
         from urllib.parse import parse_qs
@@ -5419,7 +5572,7 @@ class MobileDraftLanguage(StaticLiveServerTestCase):
                     posts.clear()
                     p.click("#bring")
                     if engine.name == "chromium":
-                        p.route("**/static/album.js", lambda route: route.abort(), times=1)
+                        p.route("**/static/album.js*", lambda route: route.abort(), times=1)
                         p.reload()
                         p.fill("#raw", raw)
                         p.add_script_tag(url="/static/album.js?late")
@@ -5476,7 +5629,6 @@ class MobileDraftLanguage(StaticLiveServerTestCase):
                         dict(name="test.jpg", mimeType="image/jpeg", buffer=sample_image().read()),
                     )
                     expect(p.locator(".upload-preview")).to_be_visible()
-                    p.check("#id_permission")
                     # Simulate returning from a chat tab with the original page still alive.
                     with p.expect_popup() as popup:
                         p.evaluate("window.open('/about/', '_blank'); void 0")
@@ -5497,7 +5649,7 @@ class MobileDraftLanguage(StaticLiveServerTestCase):
                     p.select_option(".locale", "es")
                     expect(p.locator("#language-status")).to_contain_text("español")
                     expect(p.locator("#id_pride")).to_have_value(text)
-                    expect(p.locator("#id_permission")).to_be_checked()
+                    expect(p.locator("#id_permission")).to_have_count(0)
                     expect(p.locator(".upload-preview")).to_be_visible()
                     self.assertEqual(
                         p.locator("#id_image").evaluate("el=>el.files[0].name"), "test.jpg"
@@ -5520,15 +5672,15 @@ class MobileRecipeEditor(StaticLiveServerTestCase):
             with sync_playwright() as pw, getattr(pw, engine_name).launch() as browser:
                 a = household(browser, self.live_server_url, errors, engine_name, "zh-CN", 320)
                 a.set_default_timeout(4500)
-                expect(a.locator("#export-copy")).to_be_disabled()
+                expect(a.locator("#export-copy")).to_be_visible()
                 expect(a.locator("#raw")).to_have_count(0)
                 a.evaluate(
                     "Object.defineProperty(navigator,'clipboard',{value:{writeText:async()=>{}}})"
                 )
                 a.click("#interview-copy")
-                expect(a.locator("#export-copy")).to_be_enabled()
+                expect(a.locator("#export-copy")).to_be_visible()
                 a.click("#export-copy")
-                expect(a.locator("#bring")).to_contain_text("下一步")
+                expect(a.locator("#bring.ready")).to_contain_text("导入菜谱")
                 a.click("#bring")
                 expect(a.locator("#interview-copy")).to_have_count(0)
                 raw = json.loads(
@@ -5539,11 +5691,17 @@ class MobileRecipeEditor(StaticLiveServerTestCase):
                 a.click("button[name=import]")
                 editor = a.locator("#recipe-editor")
                 expect(editor).to_be_visible()
-                a.fill("[data-doc=title]", "测试菜")
                 a.fill("[data-doc=cook]", "测试家人")
+                a.fill("#id_relation", "阿姨")
+                a.click('.edit-pages a[href="#notes"]')
                 a.fill("[data-doc=conditions]", "TEST TOOLS")
+                open_pride(a)
                 a.fill("[data-key=text]", "PRIVATE STORY")
+                a.fill("#id_pride", "TEST!")
+                a.click('.edit-pages a[href="#recipe"]')
+                a.fill("[data-doc=title]", "测试菜")
                 ingredient = a.locator("#ingredient-rows .edit-row").nth(1)
+                expect(ingredient.locator("[data-key=amount]")).to_have_value("18")
                 ingredient.locator("[data-key=amount]").fill("19")
                 ingredient.locator("[data-key=original]").fill("测试一把")
                 a.click("#new-step")
@@ -5559,10 +5717,10 @@ class MobileRecipeEditor(StaticLiveServerTestCase):
                     )
                 a.click("#step-rows .erase >> nth=0")
                 expect(a.locator(".step-picker img:visible")).to_have_count(2)
-                a.fill("#id_pride", "TEST!")
-                a.check("#id_permission")
+                expect(a.locator("#id_permission")).to_have_count(0)
                 self.assertTrue(a.evaluate("document.documentElement.scrollWidth<=innerWidth"))
-                a.locator("#save > button").last.click()
+                a.click('.edit-pages a[href="#notes"]')
+                a.click(PRIVATE_SAVE)
                 expect(a.locator("#release")).to_be_visible()
                 expect(a.locator(".step-shot")).to_have_count(2)
                 expect(a.locator("#step-1")).to_contain_text("TEST FIRST")
@@ -5571,19 +5729,24 @@ class MobileRecipeEditor(StaticLiveServerTestCase):
                 expect(a.locator("#recipe")).to_contain_text("测试一把")
                 private = a.locator("#step-2 .step-shot").get_attribute("href")
                 url = a.url
-                a.locator("[name=step_release]").first.check()
-                a.check("[name=consent]")
-                a.click("[value=publish]")
+                a.click("#release")
+                sample_cover(a)
+                expect(a.locator("#step-rows [data-prior-share]:checked")).to_have_count(0)
+                a.locator("#step-rows [data-prior-share]").first.check()
+                a.click('.edit-pages a[href="#notes"]')
+                add_test_english(a)
+                a.click(PUBLISH_RECIPE)
                 expect(a.locator(".party")).to_be_visible()
                 visitor = browser.new_page()
-                visitor.goto(url)
+                self.assertEqual(visitor.request.get(url).status, 404)
+                visitor.goto(a.locator(".party-close").evaluate("a=>a.href"))
                 expect(visitor.locator("#step-1 img")).to_have_count(1)
                 expect(visitor.locator("#step-2 img")).to_have_count(0)
                 self.assertEqual(visitor.request.get(self.live_server_url + private).status, 404)
                 self.assertNotIn("PRIVATE STORY", visitor.content())
         self.assertEqual(errors, [])
         self.assertEqual(Memory.objects.filter(public=False, text="PRIVATE STORY").count(), 2)
-        self.assertEqual(Page.objects.filter(doc__title="测试菜", doc__cook="测试家人").count(), 2)
+        self.assertEqual(Page.objects.filter(doc__title="测试菜", doc__cook="测试家人", approved=True).count(), 2)
 
     def test_write_by_hand(self):
         cache.clear()
@@ -5591,9 +5754,12 @@ class MobileRecipeEditor(StaticLiveServerTestCase):
         with sync_playwright() as pw, pw.chromium.launch() as browser:
             a = household(browser, self.live_server_url, errors, "manual", "zh-CN", 390)
             a.click("#handwrite")
+            a.click('.edit-pages a[href="#recipe"]')
             a.fill("[data-doc=title]", "手写测试")
+            expect(a.locator(PRIVATE_SAVE)).to_be_hidden()
             a.fill("[data-key=step]", "TEST STEP")
-            a.click("#save > button")
+            a.click('.edit-pages a[href="#notes"]')
+            a.click(PRIVATE_SAVE)
             expect(a.locator("#step-1")).to_contain_text("TEST STEP")
             self.assertEqual(browser.new_page().request.get(a.url).status, 404)
         self.assertEqual(errors, [])

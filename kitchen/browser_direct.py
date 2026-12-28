@@ -8,6 +8,8 @@ from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.core.cache import cache
 from playwright.sync_api import expect, sync_playwright
 
+from .browser import PRIVATE_SAVE, PUBLISH_RECIPE, add_test_english, fill_signup_code, open_pride
+
 
 def camera_image(size=(5712, 4284), fmt="JPEG"):
     import io
@@ -95,27 +97,23 @@ class SameOriginJourney(StaticLiveServerTestCase):
                     owner.click("#bring")
                     owner.fill("#raw", (Path(__file__).parent / "fixtures/direct.txt").read_text())
                     owner.click("button[name=import]")
-                    owner.fill("#id_pride", "测试家庭的手写宣言")
+                    owner.fill("#save #id_relation", "妈妈")
+                    owner.fill("#save #id_pride", "测试家庭的手写宣言")
                     owner.set_input_files(
-                        "#id_image",
+                        "#save #id_image",
                         camera_image(),
                     )
-                    owner.check("#id_permission")
-                    owner.click("#save > button")
-                    link = owner.url
-                    self.assertEqual(visitor.request.get(link).status, 404)
-                    owner.click('a[href="#release"]')
-                    expect(owner.locator("[name=cover_release]")).not_to_be_checked()
-                    owner.check("[name=cover_release]")
-                    owner.check("[name=consent]")
-                    owner.click("[value=publish]")
+                    owner.fill('[name=translation_reply]', '{"en":["Test dish","Our pride","Unknown","Sample","Demonstration pending"]}')
+                    owner.click(PUBLISH_RECIPE)
+                    link = owner.locator(".party-close").evaluate("a=>a.href")
                     expect(owner.locator(".party-close")).to_be_visible()
                     expect(owner.locator(".party .share")).to_be_hidden(timeout=1200)
                     options = owner.locator("#party-options a")
-                    for i, suffix in enumerate(("card/", "thanks/setup/")):
-                        expect(options.nth(i)).to_be_visible()
-                        self.assertEqual(options.nth(i).evaluate("a=>a.href"), link + suffix)
-                        self.assertEqual(owner.request.get(link + suffix).status, 200)
+                    expect(options).to_have_count(1)
+                    expect(options).to_have_text("分享")
+                    self.assertEqual(options.evaluate("a=>a.href"), link + "card/#share")
+                    self.assertEqual(owner.request.get(link + "card/").status, 200)
+                    self.assertEqual(owner.request.get(link + "thanks/setup/").status, 200)
                     self.assertEqual(visitor.goto(link).status, 200)
                     self.assertEqual(visitor.request.get(link + "picture/?shared=1").status, 200)
                     expect(visitor.locator(".full-photo img")).to_be_visible()
@@ -125,7 +123,7 @@ class SameOriginJourney(StaticLiveServerTestCase):
                     held = []
                     owner.route("**/memory/*/image/", lambda route: held.append(route), times=1)
                     with owner.expect_request("**/memory/*/image/"):
-                        owner.click('a[href$="/memories/"]')
+                        owner.goto(link.split("/v/")[0]+"/memories/", wait_until="domcontentloaded")
                     hide = owner.locator("[value=hide]")
                     # Hold only the photo back. The theme determines text metrics
                     # independently of the album stylesheet that defines the grid.
@@ -214,7 +212,10 @@ class SameOriginJourney(StaticLiveServerTestCase):
             a.goto(base + "/signup/")
             password = secrets.token_urlsafe(24)
             for key, value in dict(
-                username="fieldtest" + engine, password1=password, password2=password, family="TEST"
+                username=f"fieldtest{engine}@example.com",
+                password1=password,
+                password2=password,
+                family="TEST",
             ).items():
                 field = a.locator("#id_" + key)
                 field.focus()
@@ -223,20 +224,27 @@ class SameOriginJourney(StaticLiveServerTestCase):
                 expect(field).to_have_value(value)
                 field.blur()
             a.select_option("#id_country", "CN")
+            fill_signup_code(a)
             a.check("#id_authority")
-            a.locator("form:has(#id_family) button").tap()
+            a.locator("form:has(#id_family) button:not([type=button])").tap()
             expect(a).to_have_url(base + "/record/")
             draft = Path(__file__).parent / "fixtures/direct.txt"
             a.click("#bring")
             a.fill("#raw", draft.read_text(encoding="utf-8"))
             a.tap("button[name=import]")
+            a.fill("#id_relation", "妈妈")
+            open_pride(a)
             a.fill("#id_pride", "测试家庭的手写宣言")
-            expect(a.locator("#id_permission")).not_to_be_visible()
+            a.click('.edit-pages a[href="#recipe"]')
+            expect(a.locator("#id_permission")).to_have_count(0)
             a.set_input_files("#id_image", camera_image((5001, 5000)))
             invalid = a.locator("#id_image:invalid")
             expect(invalid).to_have_count(1)
-            a.tap("#save > button")
+            a.click('.edit-pages a[href="#notes"]')
+            a.tap(PRIVATE_SAVE)
+            open_pride(a)
             expect(a.locator("#id_pride")).to_have_value("测试家庭的手写宣言")
+            a.click('.edit-pages a[href="#recipe"]')
             a.tap(".clear-selection")
             expect(invalid).to_have_count(0)
             a.set_input_files(
@@ -274,8 +282,9 @@ class SameOriginJourney(StaticLiveServerTestCase):
             self.assertTrue(
                 a.locator(".upload-preview").evaluate("i=>i.naturalHeight>i.naturalWidth")
             )
+            open_pride(a)
             expect(a.locator("#id_pride")).to_have_value("测试家庭的手写宣言")
-            a.check("#id_permission")
+            a.click('.edit-pages a[href="#recipe"]')
             # Distinguish the reservation and JPEG submission from the final
             # form navigation. Never log keys, form data or photo bytes.
             uploads = []
@@ -288,8 +297,9 @@ class SameOriginJourney(StaticLiveServerTestCase):
                     uploads.append(response.status)
 
             a.on("response", track)
-            a.locator("form:has(#id_pride) button").last.tap()
-            expect(a.locator("form:has(#id_pride)")).to_have_count(0)
+            a.click('.edit-pages a[href="#notes"]')
+            a.tap(PRIVATE_SAVE)
+            expect(a.locator("#release")).to_be_visible()
             self.assertEqual(uploads, [200, 200])
             if heic:
                 self.assertGreaterEqual(len(original_sent), 2)
@@ -310,38 +320,46 @@ class SameOriginJourney(StaticLiveServerTestCase):
                     ]
                 )
                 expect(a.locator(".picks img[src]")).to_have_count(2)
-                a.check("[name=permission]")
-                with a.expect_navigation():
-                    a.tap("form:has([name=photos]) > button")
-                expect(a.locator(".reel article [value=preview]")).to_have_count(3)
+                expect(a.locator("[name=publish_memories]")).to_have_count(0)
+                a.tap("form:has([name=photos]) > button")
+                expect(a.locator(".reel article")).to_have_count(3)
+                expect(a.locator(".reel article [value=preview]")).to_have_count(0)
                 for url in a.locator(".reel article img").evaluate_all("els=>els.map(i=>i.src)"):
                     self.assertEqual(guest.request.get(url).status, 404)
                 self.assertFalse(any(original_sent))
                 a.goto(saved)
-            a.tap('a[href="#release"]')
-            expect(a.locator("[name=cover_release]")).not_to_be_checked()
-            preview = a.locator(".cover-release img")
+            a.tap('#release')
+            a.click('.edit-pages a[href="#recipe"]')
+            expect(a.locator("[name=use_private_cover]")).to_have_count(0)
+            preview = a.locator(".previous-cover")
             expect(preview).to_have_js_property("naturalWidth", 360)
             self.assertTrue(preview.evaluate("async i=>{await i.decode();return i.naturalWidth>0}"))
-            a.check("[name=cover_release]")
-            a.check("input[name=consent]")
-            a.tap("button[value=publish]")
+            a.click('.edit-pages a[href="#notes"]')
+            add_test_english(a)
+            a.tap(PUBLISH_RECIPE)
             expect(a.locator(".party")).to_be_visible()
-            a.tap(".party .share")
-            expect(a.locator("#party-options a")).to_have_count(2)
-            expect(a.locator("#party-options a").first).to_have_attribute(
-                "href", re.compile(r"/card/$")
-            )
+            option = a.locator("#party-options a")
+            expect(option).to_have_count(1)
+            expect(option).to_have_text("分享")
+            expect(option).to_have_attribute("href", re.compile(r"/card/#share$"))
             book = a.locator(".party-close").evaluate("(el)=>el.href")
             a.tap(".party-close")
             expect(a).to_have_url(book)
             expect(a.locator(".full-photo img")).to_be_visible()
             self.assertEqual(guest.request.get(book + "picture/?shared=1").status, 200)
-            a.tap(".postcard .share")
-            link = a.locator(".card-status input").input_value()
+            expect(a.locator("#postcard .permalink")).to_have_count(0)
+            expect(a.locator("#postcard .family-side")).to_have_attribute(
+                "href", re.compile(r"/thanks/setup/$")
+            )
+            expect(a.locator("#save.make-card")).to_have_text("分享")
+            a.tap("#save")
+            expect(a.locator("dialog#share-view[open]")).to_be_visible()
+            expect(a.locator("#poster")).to_be_visible(timeout=10000)
+            a.tap("#send")
+            link = a.locator("#message input").input_value()
             self.assertEqual(link, book + "card/")
-            a.tap(".make-card")
-            expect(a.locator(".card-output img")).to_be_visible()
+            a.tap("#share-close")
+            expect(a.locator("#poster[src], #poster-next[src]")).to_have_count(0)
             self.assertEqual(guest.goto(base + "/").status, 200)
             expect(guest.locator("body")).to_contain_text("测试家庭的手写宣言")
             self.assertEqual(guest.goto(link).status, 200)
@@ -351,7 +369,7 @@ class SameOriginJourney(StaticLiveServerTestCase):
             guest.tap(".honor-photo")
             expect(guest).to_have_url(book)
             a.tap("button[value=withdraw]")
-            expect(a.locator("button[value=publish]")).to_be_visible()
+            expect(a.locator("#release")).to_be_visible()
             for path in [link, picture]:
                 self.assertEqual(guest.goto(path).status, 404)
             browser.close()
@@ -411,7 +429,9 @@ class CoverFlow(StaticLiveServerTestCase):
                     page.click("#bring")
                     page.fill("#raw", raw)
                     page.tap("[name=import]")
+                    open_pride(page)
                     page.fill("#id_pride", "TEST!")
+                    page.click('.edit-pages a[href="#recipe"]')
                     choice = page.locator("#try-cover")
                     for signal in ("slow-2g", "2g", "3g", "saveData"):
                         page.evaluate(
@@ -433,7 +453,7 @@ class CoverFlow(StaticLiveServerTestCase):
                     self.assertEqual(requests, [])
                     # Only a deliberate tap starts the optional worker. A failure must
                     # leave a usable photo and must not retry the download.
-                    with page.expect_request("**/seg/worker.js"):
+                    with page.expect_request("**/seg/matting.js"):
                         choice.tap()
                     expect(choice).to_be_hidden()
                     expect(page.locator(".upload-preview")).to_be_visible()
@@ -444,16 +464,18 @@ class CoverFlow(StaticLiveServerTestCase):
                     page.click("#bring")
                     page.fill("#raw", raw)
                     page.tap("[name=import]")
+                    open_pride(page)
                     page.fill("#id_pride", "TEST!")
+                    page.click('.edit-pages a[href="#recipe"]')
                     page.evaluate(
                         "Object.defineProperty(navigator, 'connection', {value:undefined})"
                     )
                     page.set_input_files("#id_image", sample)
                     expect(choice).to_be_visible()
-                    page.check("#id_permission")
-                    page.tap("#save > button")
+                    page.click('.edit-pages a[href="#notes"]')
+                    page.tap(PRIVATE_SAVE)
                     expect(page.locator("#release")).to_be_visible()
-                    self.assertEqual(requests, [base + "/static/seg/worker.js"])
+                    self.assertEqual(requests, [base + "/static/seg/matting.js"])
         self.assertEqual(["mask" in p.sizes for p in Portrait.objects.all()], [False, False])
 
     def test_cover_choices_and_failures(self):
@@ -482,6 +504,8 @@ class CoverFlow(StaticLiveServerTestCase):
 
             def worker(route):
                 calls.append("worker")
+                if mode == "comic":
+                    return route.continue_()
                 if mode == "offline":
                     return route.abort()
                 if mode == "slow":
@@ -494,21 +518,26 @@ class CoverFlow(StaticLiveServerTestCase):
                     }"""
                 return route.fulfill(content_type="application/javascript", body=script)
 
-            page.route("**/seg/worker.js", worker)
+            page.route("**/seg/matting.js", worker)
             for i, mode in enumerate(("plain", "offline", "slow", "comic")):
                 source = io.BytesIO()
                 Image.new("RGB", (480, 320), (160, i * 50, 60)).save(source, "JPEG")
                 sample = {"name": "test.jpg", "mimeType": "image/jpeg", "buffer": source.getvalue()}
+                if mode == "comic":
+                    sample["buffer"] = (Path(__file__).parent / "fixtures/family.jpg").read_bytes()
                 calls.clear()
                 page.goto(base + "/record/")
                 page.click("#bring")
                 page.fill("#raw", (Path(__file__).parent / "fixtures/direct.txt").read_text())
                 page.click("[name=import]")
+                page.fill("#id_relation", "妈妈")
+                open_pride(page)
                 page.fill("#id_pride", "A family quote")
-                with page.expect_request("**/seg/worker.js"):
+                page.click('.edit-pages a[href="#recipe"]')
+                with page.expect_request("**/seg/matting.js"):
                     page.set_input_files("#id_image", sample)
                 if mode in ("plain", "comic"):
-                    expect(page.locator("#cover-preview.layered")).to_be_visible()
+                    expect(page.locator("#cover-preview.layered")).to_be_visible(timeout=12000)
                     page.check("[value=plain]")
                     expect(page.locator("#cover-preview .lift")).to_have_count(0)
                     if mode == "comic":
@@ -516,40 +545,50 @@ class CoverFlow(StaticLiveServerTestCase):
                         expect(page.locator("#cover-preview .lift")).to_be_visible()
                 else:
                     expect(page.locator(".upload-preview")).to_be_visible()
-                page.check("#id_permission")
-                page.tap("#save > button")
-                expect(page.locator("[value=publish]")).to_be_visible(timeout=5000)
+                page.click('.edit-pages a[href="#notes"]')
+                page.tap(PRIVATE_SAVE)
+                expect(page.locator("#release")).to_be_visible(timeout=5000)
                 url = page.url
                 mask = url + "picture/?mask=1&shared=1"
                 self.assertEqual(page.request.get(mask).status, 404)
                 self.assertEqual(calls, ["worker"])
-            page.check("[name=consent]")
-            page.tap("[value=publish]")
+            page.tap("#release")
+            expect(page.locator("[name=use_private_cover]")).to_have_count(0)
+            page.click('.edit-pages a[href="#notes"]')
+            add_test_english(page)
+            page.tap(PUBLISH_RECIPE)
             page.tap(".party-close")
+            expect(page.locator("[value=withdraw]")).to_be_visible()
+            url = page.url
+            mask = url + "picture/?mask=1&shared=1"
             guest = b.new_page()
             guest.route("**/seg/**", lambda route: calls.append("unexpected"))
-            self.assertEqual(guest.request.get(mask).status, 404)
-            page.tap('a[href$="/memories/"]')
-            page.tap("[value=preview]")
-            page.check("[name=consent]")
-            page.tap("[value=publish]")
+            page.goto(url.split("/v/")[0] + "/memories/")
             expect(page.locator("[value=hide]")).to_be_visible()
             self.assertEqual(guest.request.get(mask).status, 200)
-            guest.goto(url)
-            expect(guest.locator(".full-photo.layered")).to_be_visible()
-            guest.route("**/picture/?mask=*", lambda route: route.abort())
-            guest.reload()
-            expect(guest.locator(".full-photo img")).to_be_visible()
-            expect(guest.locator(".full-photo.layered")).to_have_count(0)
+            images = []
+            guest.on("request", lambda req: images.append(req.url) if "/picture/" in req.url else None)
+            for _ in range(2):
+                images.clear()
+                guest.goto(url)
+                cover = guest.locator(".full-photo.layered img")
+                expect(cover).to_be_visible()
+                self.assertTrue(cover.evaluate("async img=>{await img.decode();return img.width>0}"))
+                self.assertEqual(images, [url + "picture/?cover=1"])
+                expect(guest.locator(".full-photo [data-cut],.full-photo .lift")).to_have_count(0)
+            response = guest.request.get(images[0])
+            self.assertEqual(response.headers["content-type"], "image/webp")
+            self.assertIn("no-store", response.headers["cache-control"])
             page.tap("[value=hide]")
-            expect(page.locator("[value=preview]")).to_be_visible()
+            expect(page.locator("[value=preview]")).to_have_count(2)
+            self.assertEqual(guest.request.get(url + "picture/?cover=1").status, 404)
             self.assertEqual(guest.request.get(mask).status, 404)
             self.assertEqual(page.request.get(mask).status, 404)
             self.assertEqual(calls, ["worker"])
             b.close()
         self.assertEqual(
             ["mask" in item.sizes for item in Portrait.objects.order_by("pk")],
-            [False, False, False, True],
+            [False, False, False, True, True],
         )
 
     def test_decoded_photo_before_cover_script(self):
@@ -576,7 +615,7 @@ class CoverFlow(StaticLiveServerTestCase):
                         ]
                     )
                     p.route(
-                        "**/static/cover.js",
+                        "**/static/cover.js*",
                         lambda route: route.fulfill(content_type="application/javascript", body=""),
                     )
                     workers = []
@@ -592,39 +631,47 @@ class CoverFlow(StaticLiveServerTestCase):
                         }""",
                         )
 
-                    p.route("**/seg/worker.js", worker)
+                    p.route("**/seg/matting.js", worker)
                     p.goto(self.live_server_url + "/record/")
                     p.click("#bring")
                     p.fill("#raw", raw)
                     p.click("[name=import]")
+                    p.click('.edit-pages a[href="#recipe"]')
                     p.set_input_files("#id_image", sample)
                     expect(p.locator(".upload-preview")).to_be_visible()
                     self.assertFalse(workers)
+                    p.unroute("**/static/cover.js*")
                     p.add_script_tag(url="/static/cover.js?late")
                     expect(p.locator("#cover-preview.layered")).to_be_visible(timeout=2500)
                     self.assertEqual(len(workers), 1)
-                    p.check("#id_permission")
+                    open_pride(p)
                     p.fill("#id_pride", "TEST!")
+                    p.click('.edit-pages a[href="#recipe"]')
                     p.route("**/photos/upload/", lambda route: route.abort())
-                    p.click("#save > button")
+                    p.click('.edit-pages a[href="#notes"]')
+                    p.click(PRIVATE_SAVE)
                     zh = p.locator("html").get_attribute("lang").startswith("zh")
                     expect(p.locator("#save > [role=status]")).to_contain_text(
                         "重试" if zh else "Retry"
                     )
+                    p.click('.edit-pages a[href="#recipe"]')
                     clear = p.locator(".clear-selection")
                     expect(clear).to_be_visible(timeout=1500)
-                    expect(clear).to_have_text("取消选图" if zh else "Clear selection")
+                    expect(clear).to_have_accessible_name("移除照片" if zh else "Remove photo")
                     clear.click()
                     expect(clear).to_be_hidden()
                     expect(p.locator("#save > [role=status]")).to_be_empty()
+                    open_pride(p)
                     expect(p.locator("#id_pride")).to_have_value("TEST!")
+                    p.click('.edit-pages a[href="#recipe"]')
                     expect(p.locator("#cover-options")).to_be_hidden()
-                    expect(p.locator("#id_permission")).not_to_be_checked()
+                    expect(p.locator("#id_permission")).to_have_count(0)
                     p.set_input_files("#id_image", sample)
                     expect(p.locator("#cover-preview.layered")).to_be_visible()
                     self.assertEqual(len(workers), 2)
                     clear.click()
-                    p.click("#save > button")
+                    p.click('.edit-pages a[href="#notes"]')
+                    p.click(PRIVATE_SAVE)
                     expect(p.locator(".pride")).to_have_text("TEST!")
                     expect(p.locator(".full-photo")).to_have_count(0)
                     browser.close()

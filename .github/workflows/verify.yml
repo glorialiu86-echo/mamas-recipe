@@ -42,6 +42,6 @@ jobs:
           python -m playwright install --with-deps chromium webkit
           sudo apt-get install -y --no-install-recommends age fonts-noto-cjk
       - name: Test Chromium and WebKit with temporary households
-        run: python manage.py test kitchen.browser kitchen.browser_direct
+        run: python manage.py test kitchen.browser kitchen.browser_interview_v2 kitchen.browser_first_dish kitchen.browser_editor kitchen.browser_translation_editor kitchen.browser_reading kitchen.browser_ingredient_photo kitchen.browser_direct kitchen.browser_archive kitchen.browser_localization ops.preview.test_links ops.preview.test_card
       - name: Rehearse startup, encrypted backup and restore on loopback
         run: python ops/smoke.py --offsite
