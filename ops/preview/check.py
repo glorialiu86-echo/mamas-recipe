@@ -98,7 +98,7 @@ def run():
                 for path in ("/signup/", "/"):
                     response = page.goto(URL + path)
                     assert response.status == 200 and page.url == URL + path
-                    assert "noindex" in response.headers["x-robots-tag"]
+                    assert ("noindex" in response.headers["x-robots-tag"]) == (path == "/signup/")
                     expect(
                         page.locator("#id_family" if path == "/signup/" else "nav")
                     ).to_be_visible()

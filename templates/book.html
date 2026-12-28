@@ -1,6 +1,6 @@
 {% extends 'base.html' %}{% load words comic %}
 {% block title %}{{ p.display_title }} · {{ b.family }}{% endblock %}
-{% block social %}{% if public %}{% include 'social.html' with path=request.path headline=p.display_title summary=p.display_quote %}{% recipe_ld structured %}{% endif %}{% endblock %}
+{% block social %}{% if public %}{% include 'social.html' with path=request.path canonical_path=p.get_absolute_url headline=p.display_title summary=p.display_quote %}{% recipe_ld structured %}{% endif %}{% endblock %}
 {% block main %}
 <div class="row trail reading-nav"><a href="{{ b.family.get_absolute_url }}">← {{ b.family }}</a>
 {% if d.ingredients or d.steps or d.cues or d.tools or d.conditions or d.notes or d.unknown or d.storage or d.substitutes or d.yield_text %}<a class="method-link{% if public %} btn{% endif %}" href="#recipe">{% include "icon.html" with name="dish" only %}{% say "做法" "Method" %}</a>

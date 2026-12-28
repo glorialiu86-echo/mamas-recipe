@@ -1,10 +1,11 @@
 import random
 from collections import Counter
 from unittest.mock import patch
+from xml.etree import ElementTree
 
 from django.contrib.auth.models import User
 from django.core.cache import caches
-from django.test import TestCase
+from django.test import Client, TestCase
 
 from . import discovery
 from .models import Book, Family
@@ -152,3 +153,83 @@ class Discovery(TestCase):
         self.assertTrue(ids.intersection(b.pk for b in old))
         cards = self.client.get("/").context["cards"]
         self.assertTrue({overlooked.pk, unseen.pk} <= {p.book_id for p in cards[:4]})
+
+
+class PublicIndex(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.owner = User.objects.create_user("owner")
+        cls.family = Family.objects.create(manager=cls.owner, name="Test household")
+        cls.book = cls.family.books.create(public=True)
+        cls.old = cls.book.pages.create(number=1, approved=True, doc=BASE)
+        cls.current = cls.book.pages.create(number=2, approved=True, doc=BASE)
+        cls.draft = cls.book.pages.create(number=3, doc={**BASE, "title": "Private revision"})
+        cls.secret = cls.book.memories.create(kind="story", text="Private story")
+        cls.story = cls.book.memories.create(kind="story", public=True, text="Public story")
+
+    def assert_sitemap(self, *pages):
+        response = self.client.get("/sitemap.xml", secure=True)
+        self.assertEqual(response.status_code, 200)
+        root = ElementTree.fromstring(response.content)
+        namespace = "{http://www.sitemaps.org/schemas/sitemap/0.9}"
+        self.assertEqual(root.tag, namespace + "urlset")
+        self.assertCountEqual(
+            [node.text for node in root.findall(f"{namespace}url/{namespace}loc")],
+            ["https://testserver" + path for path in ("/", "/about/", *pages)],
+        )
+        self.assertNotContains(response, self.secret.text)
+        self.assertNotContains(response, self.draft.doc["title"])
+
+    def test_only_current_public_versions_are_discoverable(self):
+        hidden = self.family.books.create(public=True, hidden=True)
+        hidden.pages.create(number=1, approved=True, doc=BASE)
+        private = self.family.books.create(public=False)
+        private.pages.create(number=1, doc=BASE)
+        self.assertContains(
+            self.client.get("/robots.txt", secure=True), "Sitemap: https://testserver/sitemap.xml"
+        )
+        current = self.current.get_absolute_url()
+        self.assert_sitemap(current)
+        for path in ("/", "/about/", current):
+            response = self.client.get(path, secure=True)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn("noindex", response.get("X-Robots-Tag", ""))
+            self.assertNotContains(response, self.secret.text)
+            self.assertNotContains(response, self.draft.doc["title"])
+        for path in (current, self.book.get_absolute_url()):
+            self.assertContains(
+                self.client.get(path, secure=True),
+                f'<link rel="canonical" href="https://testserver{current}">',
+            )
+        for obj in (self.secret, self.draft, hidden, private):
+            self.assertEqual(self.client.get(obj.get_absolute_url()).status_code, 404)
+
+    def test_other_pages_are_readable_but_not_indexable(self):
+        for path in (
+            "/search/",
+            "/terms/",
+            self.story.get_absolute_url(),
+            self.family.get_absolute_url(),
+            self.old.get_absolute_url(),
+            self.book.get_absolute_url(),
+            self.current.get_absolute_url() + "?read=original",
+            self.current.get_absolute_url() + "export/",
+        ):
+            with self.subTest(path=path):
+                response = self.client.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertIn("noindex", response.get("X-Robots-Tag", ""))
+
+    def test_owner_and_withdrawal(self):
+        owner = Client()
+        owner.force_login(self.owner)
+        current = self.current.get_absolute_url()
+        for path in ("/", current, self.draft.get_absolute_url(), self.secret.get_absolute_url()):
+            response = owner.get(path)
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("noindex", response.get("X-Robots-Tag", ""))
+        self.assert_sitemap(current)
+        self.assertEqual(owner.post(current + "action/", {"action": "withdraw"}).status_code, 302)
+        self.assert_sitemap()
+        for obj in (self.book, self.current, self.old, self.story):
+            self.assertEqual(self.client.get(obj.get_absolute_url()).status_code, 404)

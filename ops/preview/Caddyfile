@@ -4,7 +4,7 @@ http://mamasrecipe.fans {
 
 https://mamasrecipe.fans {
 	encode gzip
-	header X-Robots-Tag "noindex, nofollow, noarchive"
+	header ?X-Robots-Tag "noindex, nofollow, noarchive"
 	request_body {
 		max_size 12MB
 	}

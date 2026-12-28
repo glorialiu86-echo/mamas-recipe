@@ -10,6 +10,7 @@ from kitchen import (
     community,
     covers,
     deletion,
+    indexing,
     interview_v2,
     mail,
     media,
@@ -35,6 +36,8 @@ def favicon(request):
 
 item = "r/<int:pk>/v/<int:v>/"
 urlpatterns = [
+    path("robots.txt", indexing.robots),
+    path("sitemap.xml", indexing.sitemap, name="sitemap"),
     path("favicon.ico", favicon),
     path(
         "terms/",
@@ -115,5 +118,5 @@ urlpatterns = [
     path("interview-v2.schema.json", lambda r: JsonResponse(interview_v2.SCHEMA)),
     path("interview.schema.json", lambda r: JsonResponse(protocol.intake)),
     path("recreation.schema.json", lambda r: JsonResponse(practice.RECREATION)),
-    path("about/", TemplateView.as_view(template_name="about.html")),
+    path("about/", TemplateView.as_view(template_name="about.html"), name="about"),
 ]

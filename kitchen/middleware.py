@@ -2,6 +2,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.http import HttpResponse
 
+from .indexing import indexable
 from .templatetags.words import say
 
 
@@ -23,6 +24,10 @@ def guard(get_response):
                     return HttpResponse(say("请稍后再试。", "Please try again later."), status=429)
         response = get_response(request)
         response.setdefault("Cache-Control", "private, no-store")
+        response.setdefault(
+            "X-Robots-Tag",
+            "index, follow" if indexable(request, response) else "noindex, nofollow, noarchive",
+        )
         response["Referrer-Policy"] = "same-origin"
         if not request.path.startswith("/admin/"):
             from urllib.parse import urlsplit

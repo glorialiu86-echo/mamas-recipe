@@ -1,5 +1,5 @@
 {% load static %}{% static "share.jpg" as cover %}
-<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ path }}">
+<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ canonical_path|default:path }}">
 <meta name="description" content="{{ summary|truncatechars:180 }}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Mama’s Recipe">
