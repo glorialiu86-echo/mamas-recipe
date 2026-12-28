@@ -10,6 +10,12 @@
 
 完整国家名和省州名优先按统一地域表解析。筛选 Virginia 不会带出 West Virginia，输入 Virg 仍可部分匹配。没有结果时，搜索和随机发现都不会把 Iran 纠正成 Iraq。其他字段的拼写容错仍可与地域筛选一起使用。
 
+## 跨语言食材
+
+搜索框与食材筛选共用本地多语言词表。搜“猪肉”可以找到 pork belly、五花肉和 삼겹살。搜“五花肉”不会仅因“猪肉”这个上位词而命中。首页的食材屏蔽也复用这些关联。它们只用于匹配，不改写菜谱，也不能用作过敏保障。
+
+作者在该版菜谱提交并核对的食材译名也进入索引。没有现成译名或词表对应时，仍可用原名检索。搜索不会把食材发给翻译服务，也不索引步骤或用量。词表在查询时展开，增加别名无需重建索引。
+
 ## 验证与维护
 
 迁移 0015 需要 SQLite 启用 FTS5，迁移时会回填。常规保存自动更新。批量写入绕过 Django 信号或改变索引编码后，运行 `python manage.py rebuild_search`。运行 `python manage.py test kitchen.test_search kitchen.browser.MobileSearch kitchen.browser.MobileReading.test_first_visit_recovers_without_duplicate_translation` 检查多语匹配、可见性、翻页和随机跳转。

@@ -4,6 +4,14 @@ Independent, noncommercial project. The operator supplies a separately registere
 
 Use one existing Linux host with Python 3.13, local SQLite, systemd and Caddy. Read the [storage comparison](storage.md) and [regional release checks](regions.md) before choosing a provider.
 
+## Returning family archives
+
+Follow the [family archive runbook](family-archive.md) for private per-household ZIPs, capacity planning, closure notices and failed delivery. Never send an operator snapshot to a family.
+
+## Email verification
+
+The Singapore preview uses the [dedicated mail socket](../ops/preview/mail.md). Set SIGNUP_MAIL_SOCKET=/run/mama-mail.sock on the isolated web worker. Keep one worker with the local cache. The SMTP credentials belong to the delivery service alone. Test with an authorized inbox before relying on registration. An unavailable mail service blocks new registrations. Existing users can still sign in.
+
 ## Before opening registration
 
 **Public launch is blocked until [mainland acceptance](mainland.md) passes.** Use an isolated, access-controlled rehearsal with synthetic data for the field runs. The public systemd unit requires a reviewed /etc/mamas-recipe.release.json and the matching MAMA_REVISION and MAMA_ROUTING in /etc/mamas-recipe.env on every start. Keep the public socket disabled until approval. Never place raw field evidence in the service directory.
@@ -45,6 +53,8 @@ python ops/portable.py restore /protected/new-package /protected/new-recovery
 ```
 
 Run restore on an authenticated offline package using a new path outside the backup. It builds a private working tree containing `db/album.sqlite3` and `media/`. It checks the copied bytes against the manifest and verifies the database before and after removing login sessions, unfinished upload reservations and retired photo records. A recorded upload digest also checks the unfiltered compressed photo. Earlier images without a digest and derivative images have only the backup manifest for comparison. Corrupt or linked media fail the restore. Unlisted extra files stay behind. An existing destination is never reused. Discard an interrupted working tree, even if it looks complete.
+
+After restoring the database and media, run `python manage.py prepare_covers` under the app account with the recovered settings before opening traffic. The private comic derivatives in `PHOTO_ROOT/comic-v1` are rebuilt from the archived photo and mask. Repeating the command skips existing derivatives.
 
 Keep the package read-only. Transfer the recovered database and media tree to empty, separately capped locations under the app account. Use the recovered `media/` as PHOTO_ROOT, preserving the relative paths under it. Leave PHOTO_BUCKET empty. Start privately with matching code, no outbound traffic, fresh application secret and invalidated sessions. Reconcile withdrawals and deletions since the snapshot. An older snapshot can still contain a subsequently deleted story or photo. Test both public and private access before routing visitors. To change providers, copy only photos/ into an empty private bucket with the same keys, JPEG type and private no-store metadata. Re-export with read access and compare media hashes before switching. Never overwrite a live tree. Hold the old source read-only until acceptance. Full exports are for small deployments or moves. For large collections use incremental encrypted object backups, frequent consistent DB snapshots and restore drills. An offline monthly export by itself is insufficient.
 
