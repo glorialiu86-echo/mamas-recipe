@@ -4,6 +4,12 @@ from django.urls import reverse
 
 
 class Family(models.Model):
+    # One manager per album. Blank preferences follow the browser and UI respectively.
+    nickname = models.CharField(max_length=30, blank=True, db_default="")
+    gender = models.CharField(max_length=8, blank=True, db_default="")
+    birth_decade = models.CharField(max_length=4, blank=True, db_default="")
+    ui_language = models.CharField(max_length=12, blank=True)
+    reading_language = models.CharField(max_length=12, blank=True)
     muted_ingredients = models.JSONField(default=list, blank=True)
     # Older albums stay unset until their manager supplies the public location.
     home_country = models.CharField(max_length=2, blank=True)
@@ -22,7 +28,21 @@ class Family(models.Model):
         return reverse("family", args=[self.pk])
 
 
+class ActiveBooks(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(deleted_at__isnull=True)
+
+
+class ActivePages(models.Manager):
+    def get_queryset(self):
+        return super().get_queryset().filter(book__deleted_at__isnull=True)
+
+
 class Book(models.Model):
+    # Only empty references for other families' letters and moderation can survive deletion.
+    deleted_at = models.DateTimeField(null=True, editable=False)
+    objects = ActiveBooks()
+
     class Alignment(models.TextChoices):
         GOOD = "good", "Good"
         EVIL = "evil", "Evil"
@@ -51,6 +71,12 @@ class Book(models.Model):
 
     def get_absolute_url(self):
         return reverse("book", args=[self.pk])
+
+    def hide_memories(self, page=None):
+        shared = self.memories.filter(public=True)
+        if page:
+            shared = shared.filter(models.Q(step_page=page) | models.Q(ingredient_page=page))
+        shared.update(public=False, revision=models.F("revision") + 1)
 
     @property
     def latest(self):
@@ -83,6 +109,7 @@ class SupportOrigin(models.Model):
 
 
 class Page(models.Model):
+    objects = ActivePages()
     submission = models.UUIDField(null=True, unique=True, editable=False)
     submitted_values = models.CharField(max_length=64, blank=True, editable=False)
     book = models.ForeignKey(Book, on_delete=models.CASCADE, related_name="pages")
@@ -214,12 +241,24 @@ class Memory(models.Model):
     # A step belongs to one exact recipe revision. Its photo retains normal album controls.
     step_page = models.ForeignKey(Page, null=True, on_delete=models.SET_NULL, related_name="step_photos")
     step_number = models.PositiveSmallIntegerField(null=True)
+    # One-based in this version's ingredient list. Older measure photos have no link.
+    ingredient_page = models.ForeignKey(
+        Page, null=True, on_delete=models.SET_NULL, related_name="ingredient_photos"
+    )
+    ingredient_number = models.PositiveSmallIntegerField(null=True)
     kind = models.CharField(max_length=20)
     text = models.TextField(blank=True)
     portrait = models.OneToOneField(Portrait, null=True, blank=True, on_delete=models.PROTECT)
     translations = models.JSONField(default=dict,blank=True)
     public = models.BooleanField(default=False)
     revision = models.PositiveIntegerField(default=1)
+
+    @property
+    def can_share(self):
+        if not self.book.public or self.book.hidden:
+            return False
+        page = self.step_page or self.ingredient_page
+        return page is None or page.approved
 
     def get_absolute_url(self):
         return reverse("memory", args=[self.pk])
@@ -297,4 +336,4 @@ class Confirmation(models.Model):
         )
 
 
-TERMS_VERSION = "2026-12-25.2"
+TERMS_VERSION = "2026-12-27.3"

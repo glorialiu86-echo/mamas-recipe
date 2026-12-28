@@ -14,3 +14,8 @@ typing-extensions==4.16.0
 qrcode==8.3.1
 boto3==1.45.8
 pycountry==24.6.1
+numpy==2.5.5
+onnxruntime==1.32.0
+flatbuffers==26.12.11
+packaging==26.4
+protobuf==7.37.1
