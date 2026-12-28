@@ -25,7 +25,6 @@ class ReturnToKitchen(TestCase):
                 kind="success",
                 result="MY LETTER",
                 image=tests.sample_image(),
-                permission="on",
             ),
         )
         note = Note.objects.get()
@@ -34,8 +33,8 @@ class ReturnToKitchen(TestCase):
         self.assertEqual(self.anon.get(image).status_code, 200)
         self.client.post(self.action, {"action": "withdraw"})
         remove = f"/mine/letters/{note.pk}/remove/"
-        shelf = self.other.family.get_absolute_url()
-        page = self.guest.get(shelf)
+        outbox = "/inbox/sent/"
+        page = self.guest.get(outbox)
         self.assertContains(page, remove)
         self.assertContains(page, "MY LETTER")
         for private in (
@@ -72,9 +71,9 @@ class ReturnToKitchen(TestCase):
         self.p.book.family.blocked.add(sender)
         sender.blocked.add(self.home)
         note = Note.objects.create(page=self.p, family=sender, kind="issue", result="OWN NOTE")
-        shelf = sender.get_absolute_url()
+        outbox = "/inbox/sent/"
         remove = f"/mine/letters/{note.pk}/remove/"
-        page = self.guest.get(shelf)
+        page = self.guest.get(outbox)
         self.assertContains(page, remove)
         self.assertNotContains(page, self.p.doc["title"])
         note.hidden = True
@@ -82,8 +81,8 @@ class ReturnToKitchen(TestCase):
         case = community.file_case(note, "held", "test")
         sender.blocked.clear()
         self.home.blocked.clear()
-        self.assertContains(self.guest.get(shelf), remove)
-        self.assertNotContains(self.guest.get(shelf), self.p.doc["title"])
+        self.assertContains(self.guest.get(outbox), remove)
+        self.assertNotContains(self.guest.get(outbox), self.p.doc["title"])
         self.assertEqual(self.guest.post(remove).status_code, 302)
         case.refresh_from_db()
         self.assertTrue(case.resolved)
@@ -112,18 +111,21 @@ class ReturnToKitchen(TestCase):
                 response = client.get(shelf, {"sent": sent})
                 self.assertNotContains(response, "ONLY THE SENDER")
                 self.assertNotContains(response, "/mine/letters/")
-        response = self.guest.get(shelf, {"sent": 2})
+        self.assertEqual(self.anon.get("/inbox/sent/").status_code, 302)
+        self.assertNotContains(self.client.get("/inbox/sent/"), "ONLY THE SENDER")
+        self.assertNotContains(self.guest.get(shelf), "ONLY THE SENDER")
+        response = self.guest.get("/inbox/sent/", {"sent": 2})
         self.assertContains(response, "ONLY THE SENDER 0")
         self.assertNotContains(response, "ONLY THE SENDER 6")
         self.assertRedirects(
             self.guest.post(f"/mine/letters/{notes[0].pk}/remove/", {"sent": "2"}),
-            shelf + "?sent=2#my-letters",
+            "/inbox/sent/?sent=2#my-letters",
             fetch_redirect_response=False,
         )
         self.assertEqual(Note.objects.filter(family=sender).count(), 6)
 
     def test_only_an_explicit_success_counts(self):
-        reply = dict(action="note", result="TEST", consent="on")
+        reply = dict(action="note", result="TEST")
         self.assertEqual(self.guest.post(self.action, reply).status_code, 200)
         self.assertFalse(Note.objects.exists())
         for kind in ["issue", "safety", "attempt"]:
@@ -153,7 +155,7 @@ class ReturnToKitchen(TestCase):
         self.assertEqual(n.thanked_at, when)
         self.assertEqual(milestones(self.home)["success"], 0)
         self.assertContains(self.anon.get(path), 'class="family-thanks"')
-        self.assertContains(self.guest.get(self.other.family.get_absolute_url()), path)
+        self.assertContains(self.guest.get("/inbox/sent/"), path)
         self.home.blocked.add(self.other.family)
         self.assertEqual(self.client.post(self.action, data).status_code, 404)
         self.assertRedirects(
@@ -164,7 +166,7 @@ class ReturnToKitchen(TestCase):
         n.hidden = True
         n.save()
         self.assertEqual(self.client.post(self.action, data).status_code, 404)
-        self.assertNotContains(self.guest.get(self.other.family.get_absolute_url()), path)
+        self.assertNotContains(self.guest.get("/inbox/sent/"), path)
         self.assertEqual(self.anon.get(path).status_code, 404)
         n.hidden = False
         n.kind = "issue"
@@ -178,7 +180,7 @@ class ReturnToKitchen(TestCase):
         self.client.post(self.action, dict(action="withdraw"))
         self.assertEqual(self.client.post(self.action, data).status_code, 404)
         self.assertEqual(self.anon.get(path).status_code, 404)
-        self.assertNotContains(self.guest.get(self.other.family.get_absolute_url()), path)
+        self.assertNotContains(self.guest.get("/inbox/sent/"), path)
 
     def test_signup_never_sends_guests_offsite(self):
         self.assertRedirects(self.client.get("/signup/?next=//example.org"), "/")
@@ -212,7 +214,7 @@ class ReturnToKitchen(TestCase):
         check(["CN"])
         self.guest.post(
             self.action,
-            dict(action="note", kind="success", result="second", country="FR", consent="on"),
+            dict(action="note", kind="success", result="second", country="FR"),
         )
         n = Note.objects.latest("id")
         check(["CN", "FR"])
@@ -256,7 +258,7 @@ class ReturnToKitchen(TestCase):
         self.assertFalse(self.p.book.stars.exists())
         self.assertEqual(
             react("star", support_country="FR").json()["feedback"]["title"],
-            "这一赞，说不定能让大厨多吃一碗饭！",
+            "妈妈说不定会高兴得多吃一碗饭！",
         )
         self.assertIsNone(react("star").json()["feedback"])
         self.assertFalse(SupportOrigin.objects.exists())

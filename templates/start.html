@@ -1,63 +1,76 @@
 {% extends 'base.html' %}{% load words static %}{% block main %}
 <article class="narrow journal author-start">
+{% if user.is_authenticated %}
+<div id="resume-drafts" hidden data-resume="{% say '继续编辑草稿' 'Resume draft' %}">
+  <small hidden role="status">{% say '浏览器无法暂存草稿。离开前请保存私藏。' 'Browser storage unavailable. Save privately before leaving.' %}</small>
+</div>
+{% endif %}
+<noscript><link rel="stylesheet" href="{% static 'manual.css' %}?v=prompts"></noscript>
 {% if request.GET.import or request.method == "POST" %}
-{% include "author_progress.html" with phase="import" only %}
 <section class="paper import-card">
-<h1>{% say "带回菜谱" "Bring back your recipe" %}</h1>
+<h1>{% say "导入菜谱" "Import recipe" %}</h1>
 {% include "repair.html" %}
 <form method="post" enctype="multipart/form-data" action="{% if not user.is_authenticated %}/start/{% elif b or parent %}{{ request.path }}{% else %}/record/{% endif %}">{% csrf_token %}
 {% if branch %}<input type="hidden" name="proposal" value="{{ source.pk }}">{% endif %}
-<label>{% if repair %}{% say "直接粘贴修正后的回复" "Paste the corrected reply" %}{% else %}{% say "粘贴 AI 的整段回复" "Paste the full reply" %}{% endif %}<textarea id="raw" autocomplete="off" dir="auto" autocorrect="off" spellcheck="false" autocapitalize="none" name="raw" rows="6" maxlength="{{ max_bytes|stringformat:'d' }}" placeholder="{% say '不用删开头和结尾，也不用自己改格式。' 'No need to edit the formatting.' %}">{% if not repair %}{{ request.POST.raw }}{% endif %}</textarea></label>
-<p><label>{% say "或上传文档 · ≤ 500 KB" "Or choose its document (up to 500 KB)" %}<input type="file" name="document" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label></p>
+<label>{% if repair %}{% say "直接粘贴修正后的回复" "Paste the corrected reply" %}{% else %}{% say "粘贴 AI 的整段回复" "Paste the full reply" %}{% endif %}<textarea id="raw" autocomplete="off" dir="auto" autocorrect="off" spellcheck="false" autocapitalize="none" name="raw" rows="6" maxlength="{{ max_bytes|stringformat:'d' }}">{% if not repair %}{{ request.POST.raw }}{% endif %}</textarea></label>
+<p><label class="import-file">{% include "icon.html" with name="share" only %}<span>{% say "或上传文档 · ≤ 500 KB" "Or choose its document (up to 500 KB)" %}</span><input type="file" name="document" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label></p>
 {% include "import_source.html" %}
 <button name="import">{% say "预览 →" "Preview →" %}</button></form>
-{% if not user.is_authenticated %}<p><a href="/signup/">{% say "创建家庭相册" "Create a family album" %}</a>　<a href="/login/?next=/record/">{% say "登录" "Sign in" %}</a></p>
+{% if not user.is_authenticated %}<div class="account-links"><a href="/signup/">{% say "创建家庭相册" "Create a family album" %}</a>　<a href="/login/?next=/record/">{% say "登录" "Sign in" %}</a></div>
 {% endif %}
 </section>
-<a class="under" href="{{ request.path }}">← {% say "开始采访" "Start interview" %}</a>
 {% else %}
-{% include "author_progress.html" with phase="interview" only %}
-<div class="interview-intro"><div>
-<h1>{% if parent %}{% say "换我家来做！" "Our family’s version" %}{% elif branch %}{% say "一起改一改" "Adapt their suggestion" %}{% elif prev %}{% say "又问到了一点？" "Learned a little more?" %}{% else %}{% say "春节，采访妈妈！" "Interview Mum this Lunar New Year" %}{% endif %}</h1>
-{% if parent or branch %}{% include "adapted.html" %}{% elif not prev %}<p>{% say "「妈，今天不洗碗，改当您的随身记者，行吗？」" "“Mum, can I be your reporter instead of doing the dishes?”" %}</p>{% endif %}
-</div><span class="youjiang" aria-hidden="true"></span></div>
-{% if not prev and not parent %}<details class="guide"><summary>{% say "第一句问什么？" "What should I ask first?" %}</summary>
-{% include 'questions.html' %}{% include 'guide.html' %}</details>{% endif %}
-{% if prev %}<p><a href="{{ prev.get_absolute_url }}">← {{ prev.doc.title }} · v{{ prev.number }}</a>　<a href="{{ prev.get_absolute_url }}export/">{% say "下载上一版" "Download previous version" %}</a></p>
+<div class="interview-intro"><h1>{% say "记下我家的拿手菜" "Record our family’s signature dish" %}</h1><span class="youjiang" aria-hidden="true"></span></div>
+{% if not prev and not parent and not branch %}<p class="interview-lead">{% say "不会做饭也没关系，带着手机去厨房，和家人聊聊他们的拿手菜。让 AI 帮你把这些珍贵的手艺留下来。" "You don’t need to know how to cook. Take your phone into the kitchen and ask your family about their signature dish. Let AI help you preserve their skills." %}</p>{% endif %}
+{% if parent or branch %}{% include "adapted.html" %}{% endif %}
+{% if prev %}<p><a href="{{ prev.get_absolute_url }}">← {{ prev.doc.title }}</a>　<a href="{{ prev.get_absolute_url }}export/">{% say "下载上一版" "Download previous version" %}</a></p>
+{% if prev and not branch %}
+<a class="btn revise-current" href="?revise=1">{% say "直接修改最新稿" "Edit latest version" %} →</a>
+{% endif %}
 {% if previous_facts %}
 <section class="paper follow-up">
-<h2>{% say "把上次记下的，带回对话里" "Pick up where you left off" %}</h2>
 {% if prev.doc.unknown %}<p class="next-question" dir="auto">{{ prev.doc.unknown|linebreaksbr }}</p>{% endif %}
-<p>{% say "原对话里直接补充，再点「整理菜谱」。新对话可带上旧记录。" "Add updates in the same chat, then choose “Organize recipe”. For a new chat, include the previous notes." %}</p>
+<p>{% say "在原对话里补充后，直接用第二条指令。开新对话可带上旧记录。" "In the same chat, add your updates and use the second prompt. In a new chat, you can include your previous notes." %}</p>
 <details><summary>{% say "先看看会带上哪些内容" "Check the included notes" %}</summary>
 <dl class="facts">{% for label,value in previous_facts %}<dt>{{ label }}</dt><dd dir="auto">{{ value|linebreaksbr }}</dd>{% endfor %}</dl>
-<p>{% say "请先问过家人。只复制上面的配方记录和采访指令，不含相册、宣言、来信或译文。粘贴到外部 AI 前，请再核对署名与地域。" "Ask your family first. Only the notes above and interview instructions are copied. Photos, memories, pride, letters and translations stay out. Check names and locations before pasting into another service." %}</p>
+<p>{% say "复制上面的配方记录和采访指令，含已填写的记录者资料。" "Copies the notes above and interview instructions, including any recorder details you provided." %}</p>
 <button type="button" data-copy-prompt="follow-text">{% say "复制旧记录和采访指令" "Copy notes and interview instructions" %}</button>
 <details><summary>{% say "查看完整指令" "Read the full prompt" %}</summary><textarea id="follow-text" readonly rows="10" aria-label="{% say '开始采访' 'Start interview' %}">{{ follow_prompt }}</textarea></details>
 </details>
 </section>
 {% endif %}{% endif %}
 {% if previous_facts %}<details><summary>{% say "只取采访指令，不带旧记录" "Get prompts without previous notes" %}</summary>{% endif %}
-<section class="paper prompt-card">
-<button type="button" id="interview-copy" data-copy-prompt="interview-text">01　{% say "开始采访" "Start interview" %} {% include "icon.html" with name="copy" only %}</button>
-<details id="instructions"><summary>{% say "查看" "Read" %}</summary>
-<textarea id="interview-text" readonly rows="10" aria-label="{% say '开始采访' 'Start interview' %}">{{ prompt }}</textarea></details>
-<p>{% if parent %}{% say "带上原做法，去新对话聊聊我家改了哪一步。" "Take the original method into a new chat. What did your family change?" %}{% else %}{% say "先征得家人同意，再把指令复制到 AI 新对话。" "Paste into a new AI chat. Ask your family first." %}{% endif %}</p>
-{% if previous_facts %}</section></details><section class="paper prompt-card">{% else %}<hr>{% endif %}
-<div id="export-part"><button type="button" id="export-copy" disabled data-copy-prompt="export-text">02　{% say "整理菜谱" "Organize recipe" %} {% include "icon.html" with name="copy" only %}</button>
-<details><summary>{% say "查看" "Read" %}</summary>
-<textarea id="export-text" readonly rows="10" aria-label="{% say '整理菜谱' 'Organize recipe' %}">{{ export_prompt }}</textarea></details>
-<p>{% say "复制到同一个对话，再把整段回复带回来。" "Paste into the same chat. You can save a draft anytime." %}</p></div>
-</section>
-<div class="route-choice">
-<a id="bring" class="btn" href="?import=1" data-ready="{% say '下一步 · 导入菜谱' 'Next · import recipe' %}">{% say "已有 AI 回复" "I have a reply" %} →</a>
-<a class="under" id="handwrite" href="{% if prev or parent or branch %}?manual=1{% else %}?blank=1{% endif %}">{% say "自己写" "Write it myself" %}</a>
+<section class="prompt-card">
+<div class="prompt-part">
+<h2><span class="step-number">1</span>{% say "采访家人" "Interview your family" %}</h2>
+<p>{% say "复制下面的指令，发给你常用的 AI，开启一段新对话。" "Copy the prompt below and send it to your usual AI in a new chat." %}</p>
+<p>{% if parent %}{% say "带上原做法，去新对话聊聊我家改了哪一步。" "Take the original method into a new chat. What did your family change?" %}{% else %}{% say "陪家人做做饭、聊聊天，随手拍下那些有趣的细节。AI 会陪你一起记录。" "Cook and chat with your family. Snap photos of the little things that catch your eye. AI will help you take notes." %}{% endif %}</p>
+<button type="button" id="interview-copy" data-copy-prompt="interview-text">{% say "复制采访指令" "Copy interview prompts" %} {% include "icon.html" with name="copy" only %}</button>
+<textarea id="interview-text" hidden readonly rows="10" aria-label="{% say '开始采访' 'Start interview' %}">{{ prompt }}</textarea>
 </div>
-<details><summary>{% say "开放工具与格式" "Open tools and formats" %}</summary>
+{% if previous_facts %}</section></details><section class="prompt-card">{% endif %}
+<div class="prompt-part" id="export-part">
+<h2><span class="step-number">2</span>{% say "整理菜谱" "Organize the recipe" %}</h2>
+<p>{% say "聊完啦？复制下面的指令，发到刚才的 AI 对话里。" "Finished chatting? Copy the prompt below and send it in the same AI chat." %}</p>
+<p>{% say "AI 会把你们刚刚聊过的食材、做法和家庭故事，整理成一份属于你们家的菜谱。" "AI will bring the ingredients, steps and stories you talked about together in a recipe that’s all your family’s own." %}</p>
+<button type="button" id="export-copy" data-copy-prompt="export-text">{% say "复制整理指令" "Copy recipe prompt" %} {% include "icon.html" with name="copy" only %}</button>
+<textarea id="export-text" hidden readonly rows="10" aria-label="{% say '整理菜谱' 'Organize recipe' %}">{{ export_prompt }}</textarea>
+</div>
+<div class="prompt-part">
+<h2><span class="step-number">3</span>{% say "发布超厉害的菜谱！" "Publish your amazing recipe!" %}</h2>
+<p>{% say "复制 AI 整理好的完整内容，导入 Mama’s Recipe，网站会自动帮你填好菜谱。" "Copy the AI’s full reply and import it into Mama’s Recipe. We’ll fill in the recipe for you." %}</p>
+<p>{% say "添上几张照片，再写一句你最想夸家人的话，就可以把这份手艺珍藏起来，或者分享给全世界。" "Add a few photos and the compliment you’d most like to give your family. Keep the recipe for yourself or share it with the world." %}</p>
+<a id="bring" class="btn" href="?import=1" data-ready="{% say '导入菜谱' 'Import recipe' %}">{% say "导入菜谱" "Import recipe" %} →</a>
+</div>
+</section>
+{% if not prev or parent or branch %}<p class="write-instead">{% say "喜欢自己动笔？" "Prefer to edit by hand?" %} <a id="handwrite" href="{% if parent or branch %}?manual=1{% else %}?blank=1{% endif %}">{% say "自己写菜谱" "Write it myself" %}</a></p>{% endif %}
+{% endif %}</article>{% endblock %}
+{% block footer_extra %}{% if request.path == "/start/" or request.GET.interview or request.path == "/record/" and not request.GET.import and request.method == "GET" %}<details><summary>{% say "开放工具与格式" "Open tools and formats" %}</summary>
 <ul>
 <li><a href="{% static 'SKILL.md' %}" download>SKILL.md</a></li>
+<li><a href="/interview-v2.schema.json">{% say "采访导入" "Interview import" %} · v2</a></li>
 <li><a href="/interview.schema.json">{% say "采访导入" "Interview import" %} · mama/1</a></li>
 <li><a href="/recreation.schema.json">{% say "复现导入" "Cooking notes import" %} · mama/recreation/1</a></li>
 <li><a href="/schema.json">{% say "菜谱导出" "Recipe export" %} · mama/1</a></li>
 </ul></details>
-<p>{% say "最后，把你写的那句夸奖念给她听。" "Finally, read your own words of pride to the cook." %}</p>{% endif %}</article>{% endblock %}
+{% endif %}{% endblock %}

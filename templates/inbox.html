@@ -5,9 +5,38 @@
 <div class="post-office"><small>{{ user.family }}</small>
 <h1>{% say "家里的信箱" "Our family inbox" %}</h1>
 <span class="crew letter" aria-hidden="true"></span></div>
+{% say "私信" "Private letters" as private_label %}
+{% say "收到的公开来信" "Public letters received" as public_label %}
+<div class="row inbox-folders">
+{% if public != None %}
+<a class="under" href="{% url 'inbox' %}">{{ private_label }}</a>
+<strong>{{ public_label }} ({{ total }})</strong>
+{% else %}
+<strong>{{ private_label }}</strong>
+<a class="under" href="?public=1">{{ public_label }} ({{ total }})</a>
+{% endif %}
+<a class="under" href="{% url 'sent-letters' %}">{% say "我寄出的信" "My cooking letters" %}</a>
+</div>
+{% if public != None %}
+{% for note in public %}
+<a class="envelope" href="{{ note.page.get_absolute_url }}#letter-{{ note.pk }}">
+<small>{{ note.created|date:"SHORT_DATE_FORMAT" }}</small>
+<h2><bdi>{{ note.family }}</bdi></h2>
+{% if note.result %}<p dir="auto">{{ note.result|truncatechars:80 }}</p>{% endif %}
+<bdi>{{ note.page.doc.title }}</bdi> · v{{ note.page.number }} →
+</a>
+{% empty %}
+<p>{% say "还没有其他家庭在我家的菜谱下公开留言。" "No other family has posted a public letter on our recipes yet." %}</p>
+{% endfor %}
+{% if public.has_other_pages %}<div class="row">
+{% if public.has_previous %}<a href="?public=1&amp;page={{ public.previous_page_number }}">← {% say "较新" "Newer" %}</a>{% endif %}
+{{ public.number }} / {{ public.paginator.num_pages }}
+{% if public.has_next %}<a href="?public=1&amp;page={{ public.next_page_number }}">{% say "较早" "Older" %} →</a>{% endif %}
+</div>{% endif %}
+{% else %}
 {% for thread in box %}
 <a class="envelope" href="{{ thread.get_absolute_url }}">
-<small class="mail-meta"><span>{{ thread.updated|date:"Y.m.d" }}</span><span>
+<small class="mail-meta"><span>{{ thread.updated|date:"SHORT_DATE_FORMAT" }}</span><span>
 {% if thread.state == "pending" and thread.received %}{% say "有人想和我家通信" "New request" %}
 {% elif thread.state == "pending" %}{% say "等待对方同意" "Request sent" %}
 {% elif thread.state == "closed" %}{% say "已结束" "Closed" %}
@@ -17,10 +46,10 @@
 {% if thread.source_visible %}{{ thread.page.doc.title }}　·　{% endif %}{{ thread.reason_text }}　→
 </a>
 {% empty %}
-<div class="paper"><h3>{% say "还没有来信。" "No letters yet." %}</h3>
-<p>{% say "在一道公开菜谱下，你可以申请和那家人通信。只要对方还没点头，就不会收到陌生人的私信。" "Request correspondence from a public recipe. No one can send a private letter until the other family accepts." %}</p>
-<a href="/">{% say "去翻翻大家的相册" "Browse family albums" %} →</a></div>
+<div class="paper"><h3>{% say "还没有私信或通信申请。" "No private letters or requests yet." %}</h3>
+<a href="/search/">{% say "浏览公开菜谱" "Browse family dishes" %} →</a></div>
 {% endfor %}
 {% include 'mail_pages.html' with items=box %}
+{% endif %}
 </section>
 {% endblock %}

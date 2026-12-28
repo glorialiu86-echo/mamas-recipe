@@ -1,0 +1,13 @@
+{% load words i18n static %}{% get_current_language as lang %}<!doctype html>
+<html lang="{{ lang }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ code }} · Mama’s Recipe</title>
+<link rel="stylesheet" href="{% static 'theme.css' %}">
+<link rel="stylesheet" href="{% static 'album.css' %}"></head>
+<body><main><article class="paper narrow">
+<small>Mama’s Recipe · {{ code }}</small>
+<h1>{% if code == 404 %}{% say "这个页面暂时打不开。" "This page isn’t available." %}
+{% elif code == 403 %}{% say "你无权访问这个页面。" "You don’t have access to this page." %}
+{% elif code == 500 %}{% say "出了点问题，请稍后再试。" "Something went wrong. Please try again later." %}
+{% else %}{% say "未能保存请求，请刷新页面后重试。" "We couldn’t save that request. Refresh the page and try again." %}{% endif %}</h1>
+<a class="btn" href="/">{% say "看看别人家的菜" "Browse family dishes" %} →</a>
+</article></main></body></html>

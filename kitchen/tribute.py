@@ -212,7 +212,7 @@ def setup(request, pk, v):
                 )
             except (signing.BadSignature, ValueError):
                 raise Http404
-            if (uid, pid) != (request.user.pk, page.pk) or not request.POST.get("consent"):
+            if (uid, pid) != (request.user.pk, page.pk):
                 return HttpResponse(status=400)
             if before != previous:
                 return HttpResponse(

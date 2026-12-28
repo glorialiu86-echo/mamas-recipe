@@ -1,30 +1,27 @@
-{% extends 'base.html' %}{% load words %}
+{% extends 'base.html' %}{% load words static %}
 {% block main %}
-<article class="narrow paper">
+<link rel="stylesheet" href="{% static 'editor-extras.css' %}?v=reply2">
+<article class="narrow paper translation-manager">
 <a href="{{ p.get_absolute_url }}">← {% if story %}{{ p.kind|memory_label }}{% else %}{{ p.doc.title }} · v{{ p.number }}{% endif %}</a>
 <h1>{% say "让远方的家人也读得懂" "Make this page travel" %}</h1>
-{% if p.translations %}
-<details><summary>{% say "已保存" "Saved" %} · {% for code in p.translations %}{{ code|language_name }} {% endfor %}</summary>
-{% for code,lines in p.translations.items %}<details><summary>{{ code|language_name }}</summary>
-<ol lang="{{ code }}">{% for line in lines %}<li dir="auto">{{ line }}</li>{% endfor %}</ol>
-<form method="post">{% csrf_token %}{% if story %}<input type="hidden" name="revision" value="{{ p.revision }}">{% endif %}<button type="submit" class="plain" name="remove" value="{{ code }}">{% say "撤回译文" "Remove translation" %} · {{ code|language_name }}</button></form></details>{% endfor %}
-</details>
-{% endif %}
-<p>{% say "先问过家人。选好语言，复制给自己的 AI。" "Ask your family first. Choose languages and copy the prompt into your AI." %}</p>
+{% if story %}
 <fieldset class="target-picker">
 <legend>{% say "翻译成" "Translate into" %}</legend>
-<label><input type="checkbox" value="en" checked disabled{% if original == "en" %} data-original{% endif %}>English · {% if original == "en" %}{% say "原文" "Original" %}{% else %}{% say "必选" "Required" %}{% endif %}</label>
+<label><input type="checkbox" value="en" checked disabled>English · {% say "必选" "Required" %}</label>
 {% for code,name in LANGUAGES %}{% with lang=code|slice:":2" %}{% if lang != original and lang != "en" %}
 <label><input type="checkbox" value="{{ lang }}">{{ name }}</label>
 {% endif %}{% endwith %}{% endfor %}
 </fieldset>
-<details><summary>{% say "其他语言" "Other languages" %}</summary><label><span class="sr-only">{% say "其他语言" "Other languages" %}</span><input id="targets" placeholder="{% say '比如泰语、阿拉伯语' 'e.g. Thai, Arabic' %}"></label></details>
+<button id="copy-prompt" data-copy-prompt="notes" type="button" disabled>{% include "icon.html" with name="copy" only %} {% say "复制翻译指令" "Copy translation request" %}</button>
+{% else %}
+{% include "translation_rows.html" with prompt_id="notes" %}
+<script defer src="{% static 'editor-translations.js' %}?v=whole1"></script>
+{% endif %}
 {{ origin|json_script:"origin" }}
 {{ source|json_script:"lines" }}
-<button id="copy-prompt" data-copy-prompt="notes" type="button" disabled>{% include "icon.html" with name="copy" only %} {% say "复制翻译指令" "Copy translation request" %}</button>
-<details><summary>{% say "查看" "Read" %}</summary><textarea data-source="{{ p.doc.language }}" id="notes" rows="6" aria-label="Translation prompt" readonly></textarea></details>
-<form method="post">{% csrf_token %}{% if story %}<input type="hidden" name="revision" value="{{ p.revision }}">{% endif %}
-<label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea id="raw" rows="3" name="bundle" required maxlength="500000" autocorrect="off" spellcheck="false" autocapitalize="none">{{ raw }}</textarea></label>
+<textarea hidden data-source="{{ p.doc.language }}" id="notes" rows="2" aria-label="{% say '翻译指令' 'Translation request' %}" readonly></textarea>
+<form method="post">{% csrf_token %}{% if story %}<input type="hidden" name="revision" value="{{ p.revision }}">
+<label>{% say "粘贴 AI 的整段回复" "Paste the full reply" %}<textarea id="raw" placeholder=" " rows="1" name="bundle" required maxlength="500000" autocorrect="off" spellcheck="false" autocapitalize="none">{{ raw }}</textarea></label>
 <label id="reply-picker" hidden>{% say "或上传译文 · ≤ 500 KB" "Or upload a translation (up to 500 KB)" %}<input type="file" id="reply-file" accept=".json,.txt,.md,text/plain,application/json,text/markdown"></label>
 <p id="reply-loading" role="status" hidden>{% say "正在读取文件…" "Reading file…" %}</p>
 <label id="reply-choice" hidden>{% say "预览哪一份？" "Which one should we preview?" %}
@@ -32,9 +29,17 @@
 <option value="text">{% say "粘贴的回复" "Pasted reply" %}</option>
 <option value="file">{% say "选中的文件" "Selected file" %}</option></select></label>
 <p id="file-error" role="alert" hidden data-retry="{% say '没读到译文，请重试或直接粘贴。' 'Could not read the translation. Try again or paste it.' %}">{% say "请选择 500 KB 以内的文本文件。" "Choose a text file up to 500 KB." %}</p>
-<p>{% say "核对原话、数字和单位。只更新这次贴回的语言。" "Check wording, numbers and units. Only the languages in this reply will be updated." %}</p>
-<ol id="review">{% for text in source %}<li>{{ text }}</li>{% endfor %}</ol>
-<label><input type="checkbox" required name="reviewed">{% say "已核对译文，家人同意随本版展示。" "Reviewed and authorized to display with this version." %}</label>
-<p><button>{% say "保存译文" "Save translations" %}</button></p>
-</form>
+{% else %}
+<input type="hidden" id="raw" name="bundle" value="{{ raw }}" data-added="{% say '已添加' 'Added' %}">
+{% endif %}
+<p><button type="submit"{% if not story %} disabled{% endif %}>{% say "保存译文" "Save translations" %}</button></p>
+<div class="translation-review"{% if not story %} hidden{% endif %}><h2>{% say "预览" "Preview" %}</h2>
+<ol id="review" tabindex="0">{% for text in source %}<li>{{ text }}</li>{% endfor %}</ol>
+</div></form>
+{% if p.translations %}
+{% for code,lines in p.translations.items %}<section><h2>{{ code|language_name }}</h2>
+<ol lang="{{ code }}" data-saved-language="{{ code }}">{% for line in lines %}<li dir="auto">{{ line }}</li>{% endfor %}</ol>
+<form method="post">{% csrf_token %}{% if story %}<input type="hidden" name="revision" value="{{ p.revision }}">{% endif %}<button type="submit" class="plain" name="remove" value="{{ code }}">{% say "撤回译文" "Remove translation" %} · {{ code|language_name }}</button></form></section>{% endfor %}
+{% endif %}
+
 </article>{% endblock %}

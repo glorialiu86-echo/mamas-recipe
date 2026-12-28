@@ -124,9 +124,7 @@ class CookingNotes(TestCase):
         )
         self.publish()
         self.action = self.url + "action/"
-        self.base = dict(
-            action="note", consent="on", kind="attempt", result="TEST result", country="CA"
-        )
+        self.base = dict(action="note", kind="attempt", result="TEST result", country="CA")
         self.raw = dict(
             format="mama/recreation/1",
             recipe=self.p.book_id,
@@ -181,9 +179,9 @@ class CookingNotes(TestCase):
             self.assertTrue(form.preview)
             self.assertEqual(form.initial["result"], self.raw["result"])
             self.assertNotIn("consent", form.fields)
-            self.assertFalse(form["permission"].value())
+            self.assertNotIn("permission", form.fields)
             self.assertFalse(form["kind"].value())
-            self.assertFalse(form.diffs.forms[0]["confirm"].value())
+            self.assertNotIn("confirm", form.diffs.forms[0].fields)
             self.assertNotIn(self.p.doc["pride"], form.prompt)
         self.assertFalse(Note.objects.exists())
 
@@ -330,11 +328,11 @@ class CookingNotes(TestCase):
         self.assertEqual(note.practice["source"], source)
         self.assertEqual(note.practice["items"][0]["reason"], reason)
 
-    def test_confirm_and_version(self):
+    def test_changes_and_version(self):
         before = self.p.doc
         for item in [
-            dict(action="remove", ref=3),
-            dict(action="swap", ref=2, name="TEST"),
+            dict(action="remove", ref=99),
+            dict(action="swap", ref=2),
             dict(action="amount", ref=99, amount="2"),
         ]:
             r = self.guest.post(self.action, self.rows(item))
@@ -342,8 +340,8 @@ class CookingNotes(TestCase):
             self.assertFalse(Note.objects.exists())
         data = self.rows(
             dict(action="amount", ref=1, amount="250", unit="g"),
-            dict(action="swap", ref=2, name="TEST other", confirm="on", reason="TEST reason"),
-            dict(action="remove", ref=3, confirm="on"),
+            dict(action="swap", ref=2, name="TEST other", reason="TEST reason"),
+            dict(action="remove", ref=3),
             dict(action="add", name="TEST extra"),
         )
         data.update(
@@ -389,9 +387,7 @@ class CookingNotes(TestCase):
         self.assertNotIn("practice", exported["recipe"])
 
     def test_unchanged_quick_share_and_moderation(self):
-        self.guest.post(
-            self.action, {**self.base, "image": tests.sample_image(), "permission": "on"}
-        )
+        self.guest.post(self.action, {**self.base, "image": tests.sample_image()})
         n = Note.objects.get()
         self.assertTrue(n.picture)
         self.assertEqual(n.practice, {})

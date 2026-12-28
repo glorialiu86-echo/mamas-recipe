@@ -12,11 +12,13 @@ class TributeTest(TestCase):
     def setUp(self):
         tests.Journey.setUp(self)
         self.words = "这是世界上最牛逼的饺子！"
-        self.save(pride=self.words, image=tests.sample_image(), permission="on")
+        self.save(pride=self.words, image=tests.sample_image())
         self.publish()
         self.link = self.url + "thanks/"
         self.setup = self.link + "setup/"
         self.picture = self.p.book.memories.get(kind="photo")
+        self.client.post(self.picture.get_absolute_url() + "change/", dict(action="hide"))
+        self.picture.refresh_from_db()
 
     def test_scanned_card_tracks_photo_permission_and_original_version(self):
         link = self.url + "card/"
@@ -54,7 +56,7 @@ class TributeTest(TestCase):
         return response.context["token"]
 
     def confirm(self, token):
-        return self.client.post(self.setup, dict(action="publish", token=token, consent=1))
+        return self.client.post(self.setup, dict(action="publish", token=token))
 
     def test_authorization_and_verbatim_quote(self):
         self.assertEqual(self.guest.get(self.setup).status_code, 404)
@@ -63,9 +65,6 @@ class TributeTest(TestCase):
             self.assertNotContains(self.client.post(self.setup, fields), 'name="token"')
         token = self.preview()
         self.assertEqual(self.anon.get(self.link).status_code, 404)
-        self.assertEqual(
-            self.client.post(self.setup, dict(action="publish", token=token)).status_code, 400
-        )
         self.assertEqual(self.confirm(token).url, self.link)
         response = self.anon.get(self.link, HTTP_ACCEPT_LANGUAGE="zh-CN")
         self.assertContains(response, "我女儿说：" + self.words)

@@ -2,6 +2,8 @@ from django.conf import settings
 from django.core.cache import cache
 from django.http import HttpResponse
 
+from .templatetags.words import say
+
 
 def guard(get_response):
     def middleware(request):
@@ -11,14 +13,14 @@ def guard(get_response):
             request.writer_key = key
             cache.add(key, 0, 60)
             if cache.incr(key) > 60:
-                return HttpResponse("Please try again in a minute.", status=429)
+                return HttpResponse(say("请一分钟后再试。", "Please try again in a minute."), status=429)
             if request.path in ("/login/", "/record/resume/") or (
                 request.path == "/start/keep/" and request.POST.get("enter") == "login"
             ):
                 from .community import limited
 
                 if limited("login:" + key, 10, 600):
-                    return HttpResponse("Please try again later.", status=429)
+                    return HttpResponse(say("请稍后再试。", "Please try again later."), status=429)
         response = get_response(request)
         response.setdefault("Cache-Control", "private, no-store")
         response["Referrer-Policy"] = "same-origin"
@@ -26,7 +28,8 @@ def guard(get_response):
             from urllib.parse import urlsplit
 
             origin = urlsplit(settings.PHOTO_ENDPOINT)
-            images = f" {origin.scheme}://{origin.netloc}" if settings.PHOTO_BUCKET else ""
+            direct = settings.PHOTO_BUCKET and not settings.PHOTO_RELAY
+            images = f" {origin.scheme}://{origin.netloc}" if direct else ""
             if images and settings.PHOTO_STYLE == "virtual":
                 images += f" {origin.scheme}://{settings.PHOTO_BUCKET}.{origin.netloc}"
             response["Content-Security-Policy"] = (

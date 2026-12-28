@@ -33,6 +33,13 @@ def aliases():
         for group in groups:
             for word in group:
                 result.setdefault(word, {})[kind] = group
+    for broad, specific in vocab.FOOD_TYPES.items():
+        group = result[broad]["ingredient"]
+        extra = tuple(
+            alias for name in specific for alias in result.get(name, {}).get("ingredient", (name,))
+        )
+        for word in group:
+            result[word]["ingredient"] = group + extra
     for code, names in vocab.country_names().items():
         for name in names:
             result.setdefault(name, {}).setdefault("country", set()).add(code.lower())

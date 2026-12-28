@@ -2,21 +2,25 @@
 <html lang="{{ request.LANGUAGE_CODE }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Mama’s Recipe{% endblock %}</title>
 {% block social %}{% endblock %}
-<link rel="icon" href="{% static 'bowl.svg' %}">
+<link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48 64x64">
+<link rel="icon" type="image/png" sizes="192x192" href="{% static 'logo-192.png' %}">
+<link rel="icon" type="image/svg+xml" sizes="any" href="{% static 'logo.svg' %}">
+<link rel="apple-touch-icon" sizes="180x180" href="{% static 'logo-180.png' %}">
 <link rel="stylesheet" href="{% static 'theme.css' %}">
-<link rel="stylesheet" href="{% static 'album.css' %}">
-<link rel="stylesheet" href="{% static 'author-ux.css' %}">
-<link rel="stylesheet" href="{% static 'personal-ux.css' %}">
-<script defer src="{% static 'photos.js' %}"></script><script defer src="{% static 'album.js' %}"></script><script defer src="{% static 'cover.js' %}"></script><script defer src="{% static 'postcard.js' %}" data-copied="{% say '链接已复制' 'Link copied' %}" data-hold="{% say '长按复制链接' 'Press and hold to copy' %}" data-save="{% say '请先保存图片。' 'Save the image first.' %}" data-retry="{% say '未能生成图片，请重试或分享链接。' 'Try again or share the link.' %}"></script></head>
-<body data-photo-pixels="{% photo_pixels %}" data-same-chat="{% say '已复制 · 贴回原对话' 'Copied · paste in the same chat' %}" data-copied="{% say '已复制 · 贴到新对话' 'Copied · paste into a new chat' %}" data-selected="{% say '已经选好，请复制' 'Selected · copy now' %}"><header><nav><a class="logo" aria-label="Mama’s Recipe" href="/"><img src="{% static 'masthead.svg' %}" alt="Mama’s Recipe" width="341" height="82"></a>
-<a class="nav-icon find-link" href="/search/" title="{% say '探索' 'Explore' %}" aria-label="{% say '搜索' 'Search' %}">{% include "icon.html" with name="search" only %}</a>
-{% block navigation %}<a class="storylink" href="/about/">{% say "缘起" "Our story" %}</a>
-{% if user.is_authenticated %}
-<a class="nav-icon" href="/mine/" aria-label="{% say '相册' 'Our album' %}" title="{% say '相册' 'Our album' %}">{% include "icon.html" with name="album" only %}</a>
-{% if user.family %}{% mailbox_alert user.family as alert %}<a href="/inbox/" class="nav-icon mail-link" aria-label="{% say '信箱' 'Inbox' %}{% if alert %} · {% say '有新信或申请' 'New mail or request' %}{% endif %}" title="{% say '信箱' 'Inbox' %}">{% include "icon.html" with name="mail" only %}{% if alert %}<span aria-hidden="true">●</span>{% endif %}</a>{% endif %}
-{% else %}<a class="login-link" href="/login/">{% say "登录" "Sign in" %}</a>{% endif %}
-<form method="post" action="/language/"{% if request.method == 'POST' %} data-preview{% endif %} data-failed="{% say '没能切换语言，填写内容还在。' 'Couldn’t switch languages. Your entries are still here.' %}">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><select name="language" class="locale" aria-label="{% say '语言' 'Language' %}">{% for code,name in LANGUAGES %}<option data-next="{% next_language code %}" value="{{ code }}" {% if request.LANGUAGE_CODE == code %}selected{% endif %}>{{ name }}</option>{% endfor %}</select><noscript><button>OK</button></noscript></form>
-<a class="btn record" href="{% if user.is_authenticated %}/record/{% else %}/start/{% endif %}" aria-label="{% say '＋ 记录一道菜' '＋ Record a dish' %}"><span>{% say "＋ 记录一道菜" "＋ Record a dish" %}</span><b aria-hidden="true">＋</b></a>{% endblock %}</nav></header>
+<link rel="stylesheet" href="{% static 'album.css' %}?v=clear1">
+<link rel="stylesheet" href="{% static 'author-ux.css' %}?v=one1">
+<link rel="stylesheet" href="{% static 'personal-ux.css' %}?v=account1">
+<link rel="stylesheet" href="{% static 'reading-ux.css' %}?v=detail2">
+{% if request.user.is_authenticated %}{% count_words as counts %}{{ counts|json_script:"count-words" }}{% endif %}
+<script defer src="{% static 'editor-drafts.js' %}?v=pages1"></script>
+<script defer src="{% static 'photos.js' %}?v=pages1"></script><script defer src="{% static 'album.js' %}?v=reader2"></script><script defer src="{% static 'cover.js' %}?v=baked1"></script><script defer src="{% static 'postcard.js' %}" data-copied="{% say '链接已复制' 'Link copied' %}" data-hold="{% say '长按复制链接' 'Press and hold to copy' %}" data-save="{% say '请先保存图片。' 'Save the image first.' %}" data-retry="{% say '未能生成图片，请重试或分享链接。' 'Try again or share the link.' %}"></script></head>
+<body data-editor-scope="{% editor_scope request %}" data-photo-pixels="{% photo_pixels %}" data-same-chat="{% say '已复制 · 贴回原对话' 'Copied · paste in the same chat' %}" data-copied="{% say '已复制 · 贴到新对话' 'Copied · paste into a new chat' %}" data-selected="{% say '已经选好，请复制' 'Selected · copy now' %}"><header><nav><a class="logo" aria-label="Mama’s Recipe" href="/"><img src="{% static 'masthead.svg' %}" alt="Mama’s Recipe" width="341" height="82"></a>
+<a class="nav-icon account-link{% if not user.is_authenticated %} login-link{% endif %}" href="{% if user.is_authenticated %}/mine/account/{% elif guest %}#keep{% else %}/login/{% endif %}" aria-label="{% if user.is_authenticated %}{% say '我的账户' 'My account' %}{% else %}{% say '登录' 'Sign in' %}{% endif %}">
+  <svg class="icon" width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" fill="none" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21a8 7 0 0 1 16 0"/></svg>
+</a>
+<form method="post" action="/language/"{% if request.method == 'POST' %} data-preview{% endif %} data-failed="{% say '没能切换语言，填写内容还在。' 'Couldn’t switch languages. Your entries are still here.' %}">{% csrf_token %}<input type="hidden" name="next" value="{% if request.GET.read %}{{ request.path }}{% querystring read=None %}{% else %}{{ request.get_full_path }}{% endif %}"><select name="language" class="locale" title="{% say '语言' 'Language' %}" aria-label="{% say '语言' 'Language' %}">{% for code,name in LANGUAGES %}<option lang="{{ code }}" data-next="{% next_language code %}" value="{{ code }}" {% if request.LANGUAGE_CODE == code %}selected{% endif %}>{{ name }}</option>{% endfor %}</select><noscript><button>OK</button></noscript></form>
+</nav></header>
 <main><div id="language-status" role="status" class="notice narrow" hidden></div>
 {% for message in messages %}<p class="notice {{ message.tags }}" role="status">{% if message.level_tag == "success" %}<span class="youjiang hug" aria-hidden="true"></span>{% endif %}{{ message }}</p>{% endfor %}{% block main %}{% endblock %}</main>
-<footer>{% if request.session.receipts %}<a href="/community/receipts/">{% say "举报回执" "Report status" %}</a>{% endif %}{% if user.is_authenticated %}<a href="/community/">{% say "社区与申诉" "Community & appeals" %}</a>{% endif %}<em lang="en">Come for the recipes. Stay for the love.</em><a href="/spring/">{% say "春节" "Lunar New Year" %}</a><a href="/terms/">{% say "协议与隐私" "Terms & privacy" %}</a><a href="/about/#guide">{% say "指南" "Interview guide" %}</a><a href="https://github.com/glorialiu86-echo/mamas-recipe">{% say "共建" "Contribute" %} ↗</a>{% if user.is_authenticated %}<form method="post" action="/logout/">{% csrf_token %}<button class="plain">{% say "退出" "Sign out" %}</button></form>{% endif %}</footer></body></html>
+{% if form.ingredients and form.language %}{% include "manual_labels.html" %}{% endif %}
+<footer>{% if request.session.receipts %}<a href="/community/receipts/">{% say "举报回执" "Report status" %}</a>{% endif %}<em>{% say "为一道菜而来，为这份爱留下。" "Come for the recipes. Stay for the love." %}</em><a class="mobile-story" href="/about/">{% say "我们的故事" "Our story" %}</a><a href="/terms/">{% say "协议与隐私" "Terms & privacy" %}</a><a href="https://github.com/glorialiu86-echo/mamas-recipe">{% say "共建" "Contribute" %} ↗</a>{% block footer_extra %}{% endblock %}</footer></body></html>

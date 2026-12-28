@@ -1,26 +1,139 @@
-{% extends 'base.html' %}{% load words %}{% block main %}
-<article class="paper narrow">
-<h1>{% say "今天，全世界听我夸夸我妈。" "Let me brag about Mum for a minute." %}</h1>
-<p>{% say "我负责吃，妈妈负责笑着说「这有什么难的」。后来才知道，她说的那句「听声音就知道了」，值得我追着问半天。世界另一头的人也能免费听她讲、照着做，再把做好的那一盘拍给她看。" "I eat. Mum laughs and says, “It’s easy.” Then she tells me she can hear when it’s ready, and suddenly I have a dozen questions. A family across the world can listen for free, try her method and send a photo back." %}</p>
-<div class="row policy-links"><a href="#terms">{% say "分享约定" "Family Share / 1" %}</a><a href="/spring/">{% say "春节回家，采访一下妈妈" "Interview Mum this Lunar New Year" %} →</a></div>
-<h2 id="guide">{% say "站在灶台旁，问这几句" "Questions by the stove" %}</h2>
-{% include 'guide.html' %}
-<a class="btn" href="/start/">{% say "开始记录" "Start recording" %}</a>
-<h2 id="roots">{% say "同一道菜，家家有自己的做法。" "One dish, many families." %}</h2>
-<p>{% say "地域记录这门手艺从哪儿的家庭传来。任何家庭都能分享不同地方风格的菜谱，相似做法各自保留。我们不评正宗，不裁定谁发明了这道菜或谁拥有它。" "Places describe the families who passed a recipe down. Share any style of cooking. Similar recipes stay independent. We do not judge authenticity, invention or cultural ownership." %}</p>
-<p>{% say "欢迎善意讨论历史、切磋做法和纠错。禁止民族攻击、地域歧视、人身攻击和恶意引战。单纯的归属分歧不会导致菜谱下架。" "Discuss history, compare techniques and correct mistakes in good faith. Ethnic attacks, regional discrimination, personal abuse and deliberate provocation are prohibited. Disagreement about origins alone is never grounds for removal." %}</p>
-<h2>{% say "所有人都应该尊重别人的妈妈。" "Respect every family." %}</h2>
-<p>{% say "点 Star 表达感谢。口味不同，另存一版。欢迎如实分享结果、技术纠错、澄清和安全提醒。禁止羞辱、冒名和未经同意的资料。用配方页的举报入口申请处理、撤回或申诉，维护者可隐藏内容或限制违规账号。" "Give a Star to say thanks. Fork for different tastes. Honest results, corrections and safety concerns are welcome. No insults, impersonation or unapproved material. Use the recipe report form for review, withdrawal or appeal. Moderators can hide content or restrict accounts." %}</p>
-<p>{% say "看实际食材，不看菜名或造型。猫肉、狗肉食谱仅可在法律允许时私藏。人体组织不可作为食材记录。宠物食品请注明给谁吃。" "Ingredients matter, regardless of name or shape. Cat or dog meat recipes are private only where legal. Human tissue cannot be recorded as an ingredient. For pet food, name the intended eater." %}</p>
-<h2>{% say "故事和照片，逐一决定" "Share memories one at a time" %}</h2>
-<p><a href="/terms/">{% say "用户协议及隐私政策" "Terms and Privacy Policy" %}</a> · {% say "家庭所在地公开，点赞距离按地域代表点估算，不获取定位。" "Family location is public. Distances use reference points, never device location." %}</p>
-<p>{% say "每段记忆、每张照片默认私藏。只在预览并确认后单独公开。拿到链接的人都能看到公开的那一条。收回配方不会收回独立分享的记忆，请到家庭记忆里逐项收回。故事和照片不跟着配方导出、翻译或另存。交给外部 AI 的材料由你选择，请先问过家人。" "Each memory and photo starts private. Preview and approve each one separately. Anyone with its public link can view it. Withdrawing a recipe leaves shared memories available until you make them private in the album. Memories are excluded from recipe exports, translation and forks. Ask before sending material to your own AI." %}</p>
-<h2>{% say "先问一句，再写信" "Ask before writing" %}</h2>
-<p>{% say "通信申请只附家庭名、菜谱和选定缘由。对方同意后，两家管理员才能互寄私信。私信不随菜谱公开、导出或翻译。双方都能停止通信，旧信保留。私信未做端到端加密，数据库备份包含信件。举报会把你选中的那封信交给维护者。" "Requests show the family name, recipe and a chosen reason. Both managers can write only after acceptance. Private letters stay out of public pages, exports and translation. Either side can close correspondence. Past letters remain. Mail is not end-to-end encrypted and is included in backups. Reporting shares the chosen letter with moderators." %}</p>
-<h2>{% say "遇到不舒服的内容" "If something feels wrong" %}</h2>
-<p>{% say "菜谱、来信和公开回忆都可以直接举报。处理进度可在同一浏览器的「举报回执」查看。若不想再联系，可屏蔽对方。家庭分量、火候和做法上的疑问，欢迎通过提问、修订和复现一起弄清楚。" "Report a recipe, reply or public memory on its page. Check Report status in this browser session. Block a family to stop contact. For questions about technique, ask the family or share a revision or a recreation." %}</p>
-<p>{% say "我们只对准备公开的项目做风险筛查。遇到疑似骚扰、推广或隐私风险时会暂缓公开，交由维护者复核。志愿者只能协助标记已公开的投稿。你可以在「社区与申诉」撤回申请或申诉。复核不会替你公开内容，也不代表平台认证了厨艺或食品安全。" "We screen items submitted for publication. Possible abuse, advertising or private details may pause sharing for maintainer review. Volunteers can flag public posts only. Cancel or appeal in Community & appeals. Review does not publish for you or certify a technique or food safety." %}</p>
-<h2 id="terms">Family Share / 1</h2>
-<p>{% say "仅在本人及权利人同意后发布。公开配方文字可由他人非商业复制、翻译、改编和再分享，须保留家庭、贡献者、原版链接与版本，注明改动并沿用同一许可。照片可按肖像授权展示和分享海报。公开来信文字随版本导出。其他使用请先征得同意。私稿不授权分享。" "Publish only with permission. Public recipe text may be copied, translated, adapted and shared noncommercially with family, cook, source link and version credited. Mark changes and keep these terms. Photos may appear in authorized displays and shared posters. Public letter text accompanies exports. Seek permission for further use. Private drafts grant no rights." %}</p>
-<p>{% say "管理员可将菜谱整本转私有，公开来信作者可删除自己的公开来信。撤回无法收回既有副本、分支或其来源署名。不要填写门牌、联系方式或敏感信息。家庭名随公开贡献显示，登录名不公开。只保存压缩照片，不保留原片。撤回前签发的图片链接最多再有效一分钟。本站使用登录和语言 Cookie，不售卖数据、不收费、不代理 AI。" "Managers can withdraw books. Authors can delete their public letters. Existing copies, forks and credits cannot be recalled. Omit addresses, contact details and sensitive data. Family names accompany contributions. Logins stay private. We keep compressed photos only. Issued photo links may work for up to a minute after withdrawal. We use session and language cookies. No data sales, subscriptions or AI proxy." %}</p>
-<p>{% say "跨语言浏览时，若没有家庭译文，本站会把公开菜名、宣言、已勾选的亮点、家庭传承地、原文语言、自定义称呼及少量食材名交给阿里云百炼翻译封面，并缓存译文。除你选中的亮点外，不发送其他步骤、照片或家庭记忆。" "For cross-language browsing without a family translation, Alibaba Cloud Model Studio receives the public title, quote, selected highlights, family provenance, source language, custom relationship and a few ingredient names. We cache the translated cover. No photos, other steps or private memories are sent." %}</p></article>{% endblock %}
+{% extends "base.html" %}{% load words static %}
+{% block title %}{% say "我们的故事" "Our story" %} · Mama’s Recipe{% endblock %}
+{% block social %}
+  {% say "这一切，始于一个过大的饺子。" "It All Started with a HUGE Dumpling." as story_title %}
+  {% include "social.html" with path="/about/" headline=story_title summary="Mama’s Recipe" %}
+{% endblock %}
+{% block main %}
+<script defer src="{% static 'story-images.js' %}"></script>
+<article class="origin-story">
+  <a class="old-section" id="terms" href="/terms/#terms">{% say "分享约定" "Family Share / 1" %} →</a>
+  <a class="old-section" id="roots" href="/terms/#roots">{% say "关于传承地" "About family roots" %} →</a>
+  <a class="old-section" id="archive" href="/terms/#archive">{% say "下载家庭档案" "Download family archive" %} →</a>
+  <div class="story-opening">
+    <h1>{% say "这一切，始于一个过大的饺子。" "It All Started with a HUGE Dumpling." %}</h1>
+    <p lang="en"><em>{% if request.LANGUAGE_CODE == "en" %}The story of Mama’s Recipe.{% else %}It All Started with a HUGE Dumpling.{% endif %}</em></p>
+  </div>
+  <picture>
+    <source media="(max-width: 480px)" type="image/webp" srcset="{% static 'story/duel.mobile.webp' %}">
+    <source type="image/webp" srcset="{% static 'story/duel.webp' %}">
+    <img class="story-panel" width="1440" height="720" alt="" fetchpriority="high" src="{% static 'story/duel.jpg' %}" data-fallback="{% static 'story/duel.small.jpeg' %}">
+  </picture>
+  <p>{% say "Mama’s Recipe 的诞生，要归咎于一家韩国速冻食品企业、一个对饺子尺寸持有不同意见的人工智能，以及我的爸爸妈妈。" "The creation of Mama’s Recipe can be blamed on a Korean frozen food company, an AI with strong opinions about dumpling sizes, and my parents." %}</p>
+  <h2>{% say "一场关于饺子的学术争端" "The Great Dumpling Debate" %}</h2>
+  <p>{% say "我住在中国西北的一座城市。由于某种至今未能解决的供应链问题，我在这里买不到我最喜欢的必品阁玉米猪肉王饺子——我一直把它作为我妈亲手包的饺子的平替。" "I live in a city in northwestern China. For reasons involving a supply chain mystery that remains unresolved, I can't buy my favorite Bibigo corn and pork dumplings here. They've always been my go-to stand-in for my mom's homemade dumplings." %}</p>
+  <p>{% say "为了寻找下一个平替，我开始向我的 AI 描述我妈的饺子：" "To find my next stand-in, I started describing my mom's dumplings to my AI:" %}</p>
+  <p>{% say "“皮非常薄，里面塞满了肉，比上海的大馄饨还要大。”" "“Very thin wrappers, packed with meat, and bigger than Shanghai-style wontons.”" %}</p>
+  <p>{% say "AI 对最后一点提出了异议。" "The AI disagreed with the last part." %}</p>
+  <p>{% say "它认为正常的饺子没有那么大。" "Apparently, it thought normal dumplings weren't supposed to be that big." %}</p>
+  <p>{% say "我非常困惑。" "I was baffled." %}</p>
+  <p>{% say "在我的认知里，食物的尺寸应该是小馄饨、大馄饨、饺子，依次递增！" "In my understanding, food sizes should follow a natural progression: small wontons, large wontons, and then dumplings." %}</p>
+  <p><span class="pencil">{% say "如果饺子的肉比馄饨还少，那它还配叫饺子吗？" "If your dumpling has less meat than a wonton, does it even deserve to be called a dumpling?" %}</span></p>
+  <p class="turn">{% say "在经过一番毫无成果的学术讨论之后，我决定向中国网友寻求支持。" "After an entirely unproductive academic debate, I decided to seek support from the Chinese internet." %}</p>
+  <p>{% say "我收到了 200 多条评论。" "I received more than 200 comments." %}</p>
+  <p>{% say "然后我惊恐地发现，中国网友的饺子也没有那么大。" "And to my horror, I discovered that other people's dumplings weren't particularly big either." %}</p>
+  <p><strong>{% say "我开始怀疑整个世界的饺子生产标准。" "I began to question the entire world's dumpling manufacturing standards." %}</strong></p>
+  <p class="turn">{% say "恰好，圣诞节那天，我收到了妈妈通过顺丰寄来的一大箱饺子。" "Then, just in time for Christmas, a huge box of homemade dumplings arrived from my mom via express delivery." %}</p>
+  <p>{% say "她特意告诉我，为了方便运输，这批饺子包得小了一点。" "She mentioned that she'd deliberately made this batch a little smaller to make shipping easier." %}</p>
+  <p>{% say "作为一名工程博主，我认为这场争论已经到了必须引入精密测量仪器的阶段。" "As an engineering content creator, I decided that this dispute had reached the point where precision measuring instruments were necessary." %}</p>
+  <p>{% say "于是，我拿出了游标卡尺。" "So I brought out my calipers." %}</p>
+  <figure class="story-photo">
+    <a href="{% static 'story/calipers.jpg' %}"><picture>
+    <source media="(max-width: 480px)" type="image/webp" srcset="{% static 'story/calipers.mobile.webp' %}">
+    <source type="image/webp" srcset="{% static 'story/calipers.webp' %}">
+    <img src="{% static 'story/calipers.jpg' %}" data-fallback="{% static 'story/calipers.small.jpeg' %}" width="1280" height="960" fetchpriority="low" alt="{% say '卡尺测量妈妈包的饺子' 'Calipers measuring Mum’s dumpling' %}">
+  </picture></a>
+    <figcaption><strong>{% say "82.63 毫米。" "82.63 mm." %}</strong></figcaption>
+  </figure>
+  <p>{% say "请注意，这是缩小版。" "And remember, these were the smaller ones." %}</p>
+  <p>{% say "在吃掉九个饺子、摄入大量肉类并暂时丧失高级认知能力之后，我终于接受了一个事实：" "After eating nine dumplings, consuming an unreasonable amount of meat, and temporarily losing most of my higher cognitive functions, I finally accepted the truth:" %}</p>
+  <p><em class="voice">{% say "原来不是全世界的饺子都在偷工减料。" "It wasn't that the world's dumpling makers were cutting corners." %}</em></p>
+  <p><mark><strong>{% say "是我妈的饺子太大。" "My mom's dumplings were just ridiculously big." %}</strong></mark></p>
+  <h2>{% say "一项尚未完成技术交接的家庭工程" "A Family Engineering Project with an Incomplete Knowledge Transfer" %}</h2>
+  <p><strong>{% say "我突然意识到，我妈掌握着一项我完全不了解的技术。" "It suddenly occurred to me that my mom possessed a skill I knew absolutely nothing about." %}</strong></p>
+  <p>{% say "她究竟是怎么把那么多肉塞进那么薄的一张面皮里，还能保证它们在沸水中保持结构完整性的？" "How did she manage to pack so much meat into such a thin wrapper, while keeping the whole thing structurally intact in boiling water?" %}</p>
+  <p>{% say "我不知道。" "I had no idea." %}</p>
+  <p>{% say "作为这项技术三十多年来的终端用户，我对其生产工艺一无所知。" "After more than thirty years as the end user of this technology, I knew absolutely nothing about its manufacturing process." %}</p>
+  <p>{% say "我只负责吃，并且长期对其他供应商的产品提出不满。" "My job was simply to eat the dumplings and complain about competing suppliers." %}</p>
+  <p><span class="pencil">{% say "更严重的是，如果有一天我妈不想包饺子了，我甚至没有一份技术文档可以交给下一任供应商。" "More seriously, if my mom ever stopped making them, I wouldn't even have a technical document to hand over to the next supplier." %}</span></p>
+  <p>{% say "我开始意识到，家庭烹饪可能存在非常严重的技术传承问题。" "I began to realize that family cooking might have a serious knowledge-transfer problem." %}</p>
+  <p>{% say "当然，说到技术传承，就不得不提到我的父亲。" "And speaking of knowledge transfer, I should probably mention my dad." %}</p>
+  <h2>{% say "博士面：一次失败的技术传承" "The PhD Noodles: A Failed Knowledge Transfer" %}</h2>
+  <p>{% say "我爸是一名工程师，我们姑且称他为刘工。" "My dad is an engineer. Let's call him Engineer Liu." %}</p>
+  <p>{% say "在我上大学的时候，刘工送给我一整箱康师傅红烧牛肉桶面，并向我传授了他读博士期间积累的一项重要烹饪技术。" "When I started university, he gave me an entire box of Master Kong braised beef instant noodles and taught me an important cooking technique he'd developed during his PhD years." %}</p>
+  <p><mark>{% say "博士面的制作工艺与普通方便面存在显著区别。" "The preparation of PhD Noodles differs significantly from that of ordinary instant noodles." %}</mark></p>
+  <p>{% say "首先，加入开水。" "First, add boiling water." %}</p>
+  <p>{% if request.LANGUAGE_CODE == "en" %}Next, find a university textbook that you understand the least. Something like <em>Analog Electronics</em> or <em>Digital Electronics</em> will do. Place it on top of the noodle cup lid.{% else %}{% say "其次，寻找一本你目前最看不懂的专业课教材，比如《模拟电子技术》或者《数字电子技术》，将其压在方便面的盖子上。" "Next, find a university textbook that you understand the least. Something like Analog Electronics or Digital Electronics will do. Place it on top of the noodle cup lid." %}{% endif %}</p>
+  <p>{% say "最后，把塑料叉子放在教材上面。" "Finally, put the plastic fork on top of the textbook." %}</p>
+  <p>{% say "等待。" "Wait." %}</p>
+  <picture>
+    <source media="(max-width: 480px)" type="image/webp" srcset="{% static 'story/phd.mobile.webp' %}">
+    <source type="image/webp" srcset="{% static 'story/phd.webp' %}">
+    <img class="story-panel" width="1440" height="720" alt="" fetchpriority="low" src="{% static 'story/phd.jpg' %}" data-fallback="{% static 'story/phd.small.jpeg' %}">
+  </picture>
+  <p>{% say "这就是刘工在博士研究生阶段积累下来的宝贵烹饪经验。" "This is the valuable culinary knowledge Engineer Liu accumulated during his doctoral studies." %}</p>
+  <p><em class="voice">{% say "遗憾的是，当年的我没有充分重视这项技术的传承。" "Unfortunately, I failed to take this knowledge transfer seriously." %}</em></p>
+  <p><strong>{% say "我泡面的时候没有压专业课教材。" "I never put a textbook on top of my instant noodles." %}</strong></p>
+  <p><span class="pencil">{% say "最终，我没能考上博士。" "Eventually, I failed to get a PhD." %}</span></p>
+  <p>{% say "目前尚无充分证据表明两者之间存在因果关系，但作为这项家庭技术的继承人，我认为不能完全排除这种可能性。" "There is currently insufficient evidence to establish a causal relationship between these two events. However, as the intended inheritor of this family technology, I cannot entirely rule out the possibility." %}</p>
+  <h2>{% say "剩菜递归：一项缺乏终止条件的烹饪算法" "Leftover Recursion: A Cooking Algorithm with No Termination Condition" %}</h2>
+  <p>{% say "刘工的另一项代表性成果，是剩菜递归。" "Another one of Engineer Liu's notable achievements is what I like to call Leftover Recursion." %}</p>
+  <p><em class="voice">{% say "在他的烹饪体系中，一道菜没有被吃完，并不意味着这道菜的生命周期即将结束。" "In his culinary system, a dish that hasn't been completely eaten isn't approaching the end of its life." %}</em></p>
+  <p><span class="pencil">{% say "恰恰相反，它获得了进入下一道菜的资格。" "Quite the opposite. It has just qualified for entry into the next dish." %}</span></p>
+  <p>{% say "第一顿没吃完的菜，可以拌饭。" "Leftover food from dinner can be mixed with rice." %}</p>
+  <p>{% say "如果拌饭没吃完，第二天就做成炒饭。" "If that rice isn't finished, it becomes fried rice the following day." %}</p>
+  <p>{% say "如果炒饭也没吃完，就加入新的菜和新的米饭，继续炒。" "If the fried rice isn't finished either, simply add some fresh ingredients and more rice, then fry it again." %}</p>
+  <p>{% say "这套系统具有极高的兼容性，甚至支持外卖、餐厅打包菜和超市烤鸡作为外部输入。" "The system is remarkably compatible with external inputs, including takeout, restaurant leftovers, and even leftover roast chicken from the supermarket." %}</p>
+  <p>{% say "据我本人实测，在一次涉及洋葱、青椒、蒜苔回锅肉片和米饭的实验中，递归深度最高达到了五阶。" "In one experiment involving onions, green peppers, garlic shoots, twice-cooked pork, and rice, I personally measured a maximum recursion depth of five generations." %}</p>
+  <p><em class="voice">{% say "到了第五阶，我已经很难判断自己正在吃的是哪一天的饭。" "By the fifth generation, I could barely tell which day's meal I was eating." %}</em></p>
+  <p><strong>{% say "但从技术上讲，我可能同时在吃五天的饭。" "Technically speaking, I might have been eating five days' worth of food simultaneously." %}</strong></p>
+  <picture>
+    <source media="(max-width: 480px)" type="image/webp" srcset="{% static 'story/recursion.mobile.webp' %}">
+    <source type="image/webp" srcset="{% static 'story/recursion.webp' %}">
+    <img class="story-panel" width="1440" height="720" alt="" fetchpriority="low" src="{% static 'story/recursion.jpg' %}" data-fallback="{% static 'story/recursion.small.jpeg' %}">
+  </picture>
+  <p>{% if request.LANGUAGE_CODE == "en" %}And Engineer Liu's explanation of this sophisticated culinary system was remarkably simple:</p>
+  <p>"Just stir-fry it. It'll taste salty enough."{% else %}{% say "而刘工对这套复杂烹饪体系的解释，却非常简洁：「炒一炒，有盐味。」" "And Engineer Liu's explanation of this sophisticated culinary system was remarkably simple: \"Just stir-fry it. It'll taste salty enough.\"" %}{% endif %}</p>
+  <p class="beat">{% say "后来，我逐渐发现，世界各地似乎都有类似的烹饪智慧。" "Later, I gradually discovered that similar culinary wisdom exists all over the world." %}</p>
+  <p>{% say "英国人会把剩下的土豆和蔬菜做成 Bubble and Squeak，意大利人会把昨天的意面做成煎蛋饼，美国人甚至会把感恩节剩下的食物做成披萨。" "The British turn leftover potatoes and vegetables into Bubble and Squeak. Italians turn yesterday's pasta into a frittata. Americans even turn Thanksgiving leftovers into pizza." %}</p>
+  <p>{% if request.LANGUAGE_CODE == "en" %}But I have one question.</p>
+  <p>What happens if that pizza doesn't get finished either?{% else %}{% say "但我很好奇，如果这张披萨也没有吃完，美国的爸爸们会怎么做？" "But I have one question. What happens if that pizza doesn't get finished either?" %}{% endif %}</p>
+  <p>{% say "他们会不会像我爸一样，把披萨切碎，加入新的食材，再做成另一道菜？" "Would American dads, like mine, chop it up, add some fresh ingredients, and turn it into something else?" %}</p>
+  <p><em class="voice">{% say "我不知道世界上还有多少爸爸妈妈、爷爷奶奶，正在各自的厨房里独立研发这些奇妙的烹饪技术。" "I wonder how many dads, moms, grandpas, and grandmas around the world are independently developing these extraordinary cooking techniques in their own kitchens." %}</em></p>
+  <p><em class="voice">{% say "更不知道有多少和我一样的孩子，吃了几十年，还以为全世界的家庭都是这么做饭的。" "And how many people, like me, have spent decades eating their family's food without realizing that not every household cooks this way?" %}</em></p>
+  <p>{% say "我很想认识他们。" "I'd really like to meet them." %}</p>
+  <p class="beat">{% say "我妈让我意识到了家庭烹饪知识传承的重要性。" "My mom made me realize how important it is to pass down family cooking knowledge." %}</p>
+  <p>{% say "我爸让我意识到了家庭烹饪知识存档的紧迫性。" "My dad made me realize how urgently some of it needs to be documented." %}</p>
+  <p>{% say "好吃的，值得传承。" "The delicious deserves to be passed down." %}</p>
+  <p>{% say "不好吃的，值得存证。" "The questionable deserves to be documented." %}</p>
+  <p>{% say "至于那些我们暂时无法理解的，或许未来的人类学家会感兴趣。" "And the things we don't quite understand yet? Perhaps future anthropologists will find them interesting." %}</p>
+  <h2>{% say "所以，我做了 Mama’s Recipe。" "So, I Built Mama's Recipe." %}</h2>
+  <p>{% say "我想把我妈的手艺开源给全世界。" "I want to open-source my mom's cooking skills to the entire world." %}</p>
+  <p>{% say "顺便把我爸的也开源了。" "And my dad's, too." %}</p>
+  <div class="story-note">
+    <p><strong>{% say "你不需要会做饭，也不需要知道一份专业菜谱应该长什么样。" "You don't need to know how to cook. You don't even need to know what a proper recipe is supposed to look like." %}</strong></p>
+    <p>{% if request.LANGUAGE_CODE == "en" %}The next time someone in your family is cooking, just take out your phone, stand beside them, and ask a few questions.</p>
+    <p>Let AI help turn all those scattered bits of knowledge into a recipe that truly belongs to your family.{% else %}{% say "下次家里有人做饭的时候，拿出手机，站在他们旁边，多问几个问题。让 AI 帮你把那些零零碎碎的经验整理成一份真正属于你们家的菜谱。" "The next time someone in your family is cooking, just take out your phone, stand beside them, and ask a few questions. Let AI help turn all those scattered bits of knowledge into a recipe that truly belongs to your family." %}{% endif %}</p>
+    <p>{% say "你可以把它留在自己的家庭相册里，也可以分享给全世界。" "You can keep it in your private family collection, or share it with anyone in the world." %}</p>
+  </div>
+  <p class="beat">{% say "我有一个非常具体的愿望。" "I have one very specific wish." %}</p>
+  <p>{% say "也许有一天，在大西洋的另一边，有一个我从未见过的孩子，按照我妈的菜谱，给自己的爸爸妈妈包了一顿巨大的饺子。" "Maybe one day, on the other side of the Atlantic, a child I've never met will use my mom's recipe to make a batch of enormous dumplings for their own parents." %}</p>
+  <p>{% say "然后，那个人发来一张照片。" "Then they'll send me a photo." %}</p>
+  <p>{% say "我就可以拿着手机跑去找我妈，告诉她：" "And I'll be able to take out my phone, run over to my mom, and tell her:" %}</p>
+  <p class="punch"><mark><strong>{% say "妈！你看！外国人也会包你的饺子了！" "\"Mom! Look! People in other countries are making your dumplings too!\"" %}</strong></mark></p>
+  <picture>
+    <source media="(max-width: 480px)" type="image/webp" srcset="{% static 'story/across.mobile.webp' %}">
+    <source type="image/webp" srcset="{% static 'story/across.webp' %}">
+    <img class="story-panel" width="1440" height="720" alt="" fetchpriority="low" src="{% static 'story/across.jpg' %}" data-fallback="{% static 'story/across.small.jpeg' %}">
+  </picture>
+  <p>{% say "我觉得那一定是一件非常了不起的事情。" "I think that would be something truly wonderful." %}</p>
+  <p class="beat">{% say "至于刘工的博士面，我也希望有人尝试。" "As for Engineer Liu's PhD Noodles, I hope people will give those a try as well." %}</p>
+  <p>{% say "毕竟，目前的样本量还不足以验证它对博士录取率的影响。" "After all, our sample size is still insufficient to determine their effect on PhD admission rates." %}</p>
+  <p>{% say "我们需要更多数据。" "We need more data." %}</p>
+  <hr>
+  <div class="dedication">
+  <p><em>{% say "献给全世界那些掌握着独门烹饪技术，却从未意识到自己有多厉害的爸爸妈妈、爷爷奶奶。" "Dedicated to all the moms, dads, grandmas, and grandpas around the world who have mastered extraordinary cooking techniques without ever realizing how special they are." %}</em></p>
+  <p><em>{% say "以及那些吃了几十年，却至今没有掌握核心技术的孩子们。" "And to all the children who have been eating their food for decades but still haven't mastered the technology." %}</em></p>
+  </div>
+</article>
+{% endblock %}

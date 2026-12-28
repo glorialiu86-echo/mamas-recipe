@@ -1,0 +1,5 @@
+{% load words %}
+<div class="find-bar">
+<label><span class="sr-only">{% say "搜索" "Search" %}</span><input name="q" type="search" maxlength="100" value="{{ filters.q }}" placeholder="{% say '菜名、食材、家庭…' 'Dish, ingredient, family…' %}" dir="auto" enterkeyhint="search"></label>
+<button aria-label="{% say '搜索' 'Search' %}" title="{% say '搜索' 'Search' %}">{% include "icon.html" with name="search" only %}</button>
+</div>

@@ -4,7 +4,7 @@
 {% elif practice_entry and user.is_authenticated %}
 <section class="practice-import">
 <h3>{% say "导入复现记录" "Import your cooking notes" %}</h3>
-<p>{{ b.family }} · {{ d.title }} · v{{ p.number }}</p>
+<p data-family-reading{% if p.localized %} class="family-reading{% if not p.chosen %} original-only{% endif %}"{% endif %}>{{ b.family }} · {% line p d.title %} · v{{ p.number }}</p>
 {% if reply.origin_mismatch %}
 <div id="practice-origin" role="alert">
 {% if reply.original_page %}
@@ -19,26 +19,22 @@
 </div>
 {% endif %}
 {% include "practice_input.html" %}
-<a class="under" href="{{ p.get_absolute_url }}?write=1#write">{% say "给家人写信" "Write to the family" %}</a>
+<a class="under" href="{{ p.get_absolute_url }}?write=1#write">{% say "给这家人写公开信" "Write a public letter to this family" %}</a>
 </section>
 {% elif user.is_authenticated %}
 <details {% if reply.preview or reply.errors or request.GET.write == "1" %}open{% endif %}>
-<summary>{% if owner %}{% say "补充说明或安全提醒" "Add a clarification or safety note" %}{% else %}{% say "试过这道菜？给家人捎句话" "Tried it? Write to the family" %}{% endif %}</summary>
-<p>{{ b.family }} · {{ d.title }} · v{{ p.number }}</p>
+<summary>{% if owner %}{% say "补充说明或安全提醒" "Add a clarification or safety note" %}{% else %}{% say "给这家人写公开信" "Write a public letter to this family" %}{% endif %}</summary>
 {% if not owner %}
 <details class="practice-import">
 <summary>✦ {% say "用自己的 AI 整理" "Organize with your AI" %}</summary>
 <button type="button" data-copy-prompt="practice-prompt">{% say "复制指令和原菜谱" "Copy prompt and recipe" %}</button>
 <details><summary>{% say "查看指令" "View prompt" %}</summary><textarea readonly id="practice-prompt" rows="5">{{ reply.prompt }}</textarea></details>
 {% include "practice_input.html" %}</details>{% endif %}
-{% if reply.preview %}<h3>{% say "核对后再发布" "Review before publishing" %}</h3>{% endif %}
 <form method="post" enctype="multipart/form-data" action="{{ p.get_absolute_url }}action/#write">{% csrf_token %}
 {{ reply.non_field_errors }}
 <p>{{ reply.kind.errors }}{{ reply.kind.label_tag }}{{ reply.kind }}</p>
 <p>{{ reply.result.errors }}{{ reply.result.label_tag }}{{ reply.result }}</p>
 {% if not owner %}<details class="practice" {% if reply.preview or reply.is_bound %}open{% endif %}><summary>{% say "实践细节 · 可选" "Kitchen notes · optional" %}</summary>
-{% if reply.preview %}{% for field in reply.preview_fields %}<p class="practice-preview" data-field="{{ field.id_for_label }}"{% if not field.value %} hidden{% endif %}><strong>{{ field.label }}</strong> · <bdi>{{ field.value|default_if_none:"" }}</bdi></p>{% endfor %}
-<details id="practice-text"><summary>{% say "修改或补充" "Edit or add details" %}</summary>{% endif %}
 <p>{{ reply.source.errors }}{{ reply.source.label_tag }}{{ reply.source }}</p>
 <p>{{ reply.substitutions.errors }}{{ reply.substitutions.label_tag }}{{ reply.substitutions }}</p>
 {% endif %}
@@ -46,10 +42,9 @@
 {% if not owner %}
 <p>{{ reply.effect.errors }}{{ reply.effect.label_tag }}{{ reply.effect }}</p>
 <p>{{ reply.problems.errors }}{{ reply.problems.label_tag }}{{ reply.problems }}</p>
-{% if reply.preview %}</details>{% endif %}
 <details id="diff-editor" {% if reply.diffs.initial or reply.is_bound %}open{% endif %}>
 <summary>↔ {% say "对照原版" "Compare with original" %}</summary>
-{% if d.yield_text %}<small>{% say "原版份量" "Original yield" %} · {{ d.yield_text }}</small>{% endif %}
+{% if d.yield_text %}<small data-family-reading{% if p.localized %} class="family-reading{% if not p.chosen %} original-only{% endif %}"{% endif %}>{% say "原版份量" "Original yield" %} · {% line p d.yield_text %}</small>{% endif %}
 <p>{{ reply.actual_yield.errors }}{{ reply.actual_yield.label_tag }}{{ reply.actual_yield }}</p>
 {% if d.yield_text %}<label>{{ reply.comparable }} {% say "两边按同样大小计份" "Both yields use the same portion size" %}</label>{% endif %}
 {{ reply.diffs.management_form }}{{ reply.diffs.non_form_errors }}
@@ -58,21 +53,18 @@
 <button id="diff-add" type="button" class="plain" hidden>＋ {% say "再记一项" "Another change" %}</button>
 </details></details>
 <details class="optional-place" {% if reply.country.errors or reply.region.errors or reply.city.errors or reply.country.value %}open{% endif %}>
-<summary>{% say "公开地点 · 选「我做出来了」时默认用家庭所在地" "Public location · “I made it” defaults to your family location" %}</summary>
+<summary>{% say "公开地点 · 选「我做出来了」时默认用家庭所在地" "Public location · “I made it” defaults to your family location" %}{% if user.family.home_country %} · {% location user.family.home_country user.family.home_region %}{% endif %}</summary>
 <p>{{ reply.country.errors }}<label for="{{ reply.country.id_for_label }}">{% say "国家或地区" "Country or territory" %}</label>{{ reply.country }}</p>
 <p>{{ reply.region.errors }}{{ reply.region.label_tag }}{{ reply.region }}</p>
 <p>{{ reply.city.errors }}{{ reply.city.label_tag }}{{ reply.city }}</p>
 </details>{% endif %}
 <p>{{ reply.image.errors }}{{ reply.image.label_tag }}{{ reply.image }}</p>
-<p id="note-permission" data-photo-choice>{{ reply.permission.errors }}<label>{{ reply.permission }} {% include "portrait_terms.html" %}</label></p>
 <small>{% say "家庭署名公开，请勿填写详细地址。" "Public under your family name. Omit addresses." %}</small>
 <button name="action" value="note">{% say "公开来信" "Send public letter" %}</button>
 </form></details>
 {% else %}
 <div class="paper">
-<span class="crew letter" aria-hidden="true"></span><h3>{% if practice_entry %}{% say "导入复现记录" "Import your cooking notes" %}{% else %}{% say "试过这道菜？给家人捎句话" "Tried it? Write to the family" %}{% endif %}</h3>
-{% if practice_entry %}<p>{{ b.family }} · {{ d.title }} · v{{ p.number }}</p>{% endif %}
-
-<a class="btn" href="/login/?next={{ p.get_absolute_url }}%3Fwrite%3D{{ practice_entry|yesno:"practice,1" }}%23write">{% if practice_entry %}{% say "登录" "Sign in" %}{% else %}{% say "登录后写信" "Sign in to write" %}{% endif %} →</a>
-<a class="under" href="/signup/?next={{ p.get_absolute_url }}%3Fwrite%3D{{ practice_entry|yesno:"practice,1" }}%23write">{% say "第一次来？建一本家庭相册" "First visit? Create a family album" %}</a></div>
+<span class="crew letter" aria-hidden="true"></span>{% if practice_entry %}<h3>{% say "导入复现记录" "Import your cooking notes" %}</h3><p data-family-reading{% if p.localized %} class="family-reading{% if not p.chosen %} original-only{% endif %}"{% endif %}>{{ b.family }} · {% line p d.title %} · v{{ p.number }}</p>{% else %}<h3>{% say "给这家人写公开信" "Write a public letter to this family" %}</h3>{% endif %}
+<div class="row"><a class="btn" href="/login/?next={{ p.get_absolute_url }}%3Fwrite%3D{{ practice_entry|yesno:"practice,1" }}%23write">{% say "登录" "Sign in" %}</a>
+<a class="under" href="/signup/?next={{ p.get_absolute_url }}%3Fwrite%3D{{ practice_entry|yesno:"practice,1" }}%23write">{% say "注册" "Sign up" %}</a></div></div>
 {% endif %}</div>

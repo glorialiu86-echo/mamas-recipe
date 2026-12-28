@@ -2,9 +2,8 @@
 {% block main %}
 <article class="narrow keepsakes">
 <a href="{{ b.get_absolute_url }}">← {{ latest.doc.title }}</a>
-<h1>{% say "家里的这一页" "Our family memories" %}</h1>
-<p class="memory-note">{% say "故事和照片默认私藏，可单独分享。" "Notes and photos stay private until you share them individually." %}</p>
-<details {% if request.method == 'POST' or not items %}open{% endif %}><summary>{% say "＋ 写几句，或放几张照片" "＋ Add a note or photos" %}</summary>
+<h1>{% say "家庭记忆" "Family memories" %}</h1>
+<details class="write-memory" {% if 'import' not in request.POST %}{% if request.method == 'POST' or not items %}open{% endif %}{% endif %}><summary>{% say "＋ 写几句，或放几张照片" "＋ Add a note or photos" %}</summary>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}
 <select name="kind" aria-label="{% say '想记下的事' 'A moment to remember' %}">{% for key,value in choices.items %}<option value="{{ key }}" {% if request.POST.kind == key or not request.POST.kind and key == 'story' %}selected{% endif %}>{{ value }}</option>{% endfor %}</select>
 <label><span class="sr-only">{% say "我家的故事" "A family story" %}</span><textarea dir="auto" name="text" maxlength="4000" rows="4" placeholder="{% say '哪怕只记得饭桌上的一句话……' 'Even one thing someone said at dinner…' %}">{{ request.POST.text }}</textarea></label>
@@ -15,30 +14,37 @@
 {% save_messages %}
 <div class="reel picks" data-remove="{% say '移除照片' 'Remove photo' %}" data-reselect="{% say '请重新选择要保留的照片。' 'Select the photos to keep again.' %}"></div>
 <label><input type="checkbox" name="measure"> {% say "用量示范照 · 公开后放在食材下方" "Measurement photos · show below ingredients if shared" %}</label>
-<p data-photo-choice><label><input type="checkbox" name="permission"> {% say "如有照片，我已获得保存许可。" "I have permission to save any photos." %}</label></p>
-<button>{% say "放进私人相册" "Save privately" %}</button>
+{% if b.public and not b.hidden %}<label class="photo-check"><input name="publish_memories" type="checkbox" autocomplete="off" {% if request.method != "POST" or request.POST.publish_memories == "on" %}checked{% endif %}> {% say "公开新增的故事和照片" "Publish new stories and photos" %}</label>{% endif %}
+<button>{% say "保存" "Save" %}</button>
 </form>
 </details>
 <details {% if 'import' in request.POST %}open{% endif %}><summary>{% say "从采访里只带回故事" "Bring back just the memories" %}</summary>
-<p>{% say "把采访指令交给自己的聊天 AI，告诉它这次想聊回忆。也可以口述，请它按原意整理，核对后点「整理菜谱」，把指令贴回原对话。只收录记忆，配方和宣言都不变。" "Use the interview prompts with your AI. Ask to focus on memories. Dictate a story and check any edits, then paste “Organize recipe” into the same chat. Your recipe and pride line stay unchanged." %}</p>
-<a href="/start/#interview-copy" target="_blank" rel="noopener">{% say "取采访指令" "Get interview prompts" %} ↗</a>
+<p>{% say "让 AI 只聊回忆，再把「整理菜谱」指令贴回原对话。配方和宣言不变。" "Ask your AI about memories only. Paste “Organize recipe” into the same chat. The recipe and pride line stay unchanged." %}</p>
+<a href="/start/?interview=1#interview-copy" target="_blank" rel="noopener">{% say "取采访指令" "Get interview prompts" %} ↗</a>
 <form method="post" enctype="multipart/form-data">{% csrf_token %}
 {% include "repair.html" %}
 <label>{% if repair %}{% say "直接粘贴修正后的回复" "Paste the corrected reply" %}{% else %}{% say "粘贴完整回复" "Paste the full reply" %}{% endif %}<textarea id="raw" autocomplete="off" dir="auto" name="raw" rows="4" maxlength="500000" autocapitalize="none" spellcheck="false">{% if not repair %}{{ request.POST.raw }}{% endif %}</textarea></label>
 <label>{% say "或者选择文档" "Or choose a document" %}<input type="file" name="document" accept=".json,.md,.txt,text/plain,application/json,text/markdown"></label>
 {% include "import_source.html" with private_album=True %}
-<button name="import">{% say "只把记忆放进私人相册" "Save only memories privately" %}</button>
+{% if b.public and not b.hidden %}<label class="photo-check"><input name="publish_memories" type="checkbox" autocomplete="off" {% if request.method != "POST" or request.POST.publish_memories == "on" %}checked{% endif %}> {% say "公开新增的故事和照片" "Publish new stories and photos" %}</label>{% endif %}
+<button name="import">{% say "保存" "Save" %}</button>
 </form></details>
 <div class="reel">
 {% for item in items %}<article>
 {% if item.portrait_id and item.portrait_id == latest.portrait_id %}<small>{% say "本版封面" "Current cover" %}</small>{% endif %}
 {% include 'keepsake.html' %}
 <form method="post" action="{{ item.get_absolute_url }}change/">{% csrf_token %}
-{% if item.public %}<a href="{{ item.get_absolute_url }}">{% say "已公开 ↗" "Public ↗" %}</a>　<button class="plain" name="action" value="hide">{% say "收回私藏" "Make private" %}</button>
-{% else %}{% say "私藏" "Private" %}　<button class="plain" name="action" value="preview">{% say "预览再公开" "Preview before sharing" %}</button>{% endif %}
+{% if item.release_token %}<input type="hidden" name="token" value="{{ item.release_token }}">{% endif %}
+{% if item.public and item.can_share %}<a href="{{ item.get_absolute_url }}">{% say "已公开 ↗" "Public ↗" %}</a>　<button class="plain" name="action" value="hide">{% say "停止公开，转为私藏" "Make private" %}</button>
+{% else %}{% say "仅自己可见" "Private" %}
+{% if item.release_token %}
+<button class="plain" name="action" value="preview" formnovalidate>{% say "预览" "Preview" %}{% for lang in item.translations %} · {{ lang|language_name }}{% endfor %}</button>
+<button name="action" value="publish" formnovalidate>{% say "只公开这一条" "Publish just this one" %}</button>
+{% endif %}{% endif %}
 {% if not item.portrait_id %}<details><summary>{% say "改几句" "Edit note" %}</summary>
-<textarea required maxlength="4000" name="text" rows="5" aria-label="{{ item.kind|memory_label }}">{{ item.text }}</textarea>
-<button name="action" value="edit">{% say "保存并转为私藏" "Save privately" %}</button></details>{% endif %}
+<textarea dir="auto" required maxlength="4000" name="text" rows="5" aria-label="{{ item.kind|memory_label }}">{{ item.text }}</textarea>
+{% if b.public and not b.hidden %}<label class="photo-check"><input name="publish_memories" type="checkbox" autocomplete="off" {% if item.public %}checked{% endif %}> {% say "公开这条记忆" "Publish this memory" %}</label>{% endif %}
+<button name="action" value="edit">{% say "保存" "Save" %}</button></details>{% endif %}
 {% if not item.public %}<button class="plain" name="action" value="check-delete" formnovalidate>{% say "删除…" "Delete…" %}</button>{% endif %}
 </form>
 </article>{% endfor %}

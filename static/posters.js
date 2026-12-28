@@ -5,8 +5,12 @@
   const info=JSON.parse($("poster-info").textContent);
   const url=new URL(info.path,location.origin);
   const picker=$("poster-lang");
-  let selected=picker.value;
-  $("wechat").hidden=!/MicroMessenger/i.test(navigator.userAgent);
+  const dialog=$("share-view"), output=$("output"), track=root.querySelector(".share-track");
+  const images=[$("poster"),$("poster-next")];
+  const standalone=picker ? null : root.closest("main");
+  const initial=JSON.parse(JSON.stringify(info)), originalTitle=document.title;
+  let selected=picker?.value, generation=0, editions=[], pending;
+
   async function projection(dest,signal){
     const check=new URL(dest);
     check.searchParams.set("art","1");
@@ -14,12 +18,11 @@
     if(!response.ok) throw Error();
     return response.json();
   }
-  picker.onchange=async function(){
+  if(picker) picker.onchange=async function(){
+    const status=$("language-message");
     const dest=new URL(url);
     dest.searchParams.set("lang",this.value);
-    // Standalone cards have their own translated headline and no draft.
-    if(!$("postcard")) return location.assign(dest);
-    const controls=[picker,button,$("copy-link"),$("send")];
+    const controls=[picker,button];
     controls.forEach(el=>el.disabled=true);
     clearPoster();
     status.textContent="…";
@@ -27,7 +30,7 @@
     try {
       const controller=new AbortController();
       timer=setTimeout(()=>controller.abort(),10000);
-      const {content,qr}=await projection(dest,controller.signal);
+      const {content}=await projection(dest,controller.signal);
       const lines=document.querySelectorAll("#postcard .poster-picks div");
       if(content.path!==dest.pathname+dest.search || content.quote!==info.quote ||
         content.kind!=="recorder" || content.highlights.length!==lines.length) throw Error();
@@ -35,14 +38,11 @@
       selected=this.value;
       Object.assign(info,content);
       data.public=info.path;
-      data.qr=qr;
+
       $("poster-title").textContent=info.title;
       lines.forEach((line,i)=>line.textContent=info.highlights[i]);
-      $("poster-auto").hidden=!info.machine_highlights;
+      $("poster-auto").hidden=!info.machine_title;
       $("poster-source").hidden=!info.fallback;
-      const family=root.querySelector(".family-side");
-      if(family && !family.pathname.endsWith("/setup/")) family.search=dest.search;
-      document.querySelector("#postcard .permalink").href=info.path;
       status.textContent="";
     } catch {
       this.value=selected;
@@ -52,32 +52,6 @@
       controls.forEach(el=>el.disabled=false);
     }
   };
-  async function verify(attempt,refresh=false){
-    const latest=await projection(url);
-    if(attempt!==generation) throw Error();
-    if(refresh && info.kind==="recorder") info.honors=latest.content.honors;
-    if(refresh && info.kind==="cook"){
-      info.awards=latest.content.awards;
-      info.reach=latest.content.reach;
-    }
-    if(JSON.stringify(latest.content)!==JSON.stringify(info)) throw Error();
-    return latest.qr;
-  }
-  function clearPoster(){
-    if(blobURL) URL.revokeObjectURL(blobURL);
-    blobURL=null;
-    $("send-image").onclick=null;
-    $("send-image").hidden=true;
-    $("output").hidden=true;
-    $("poster").removeAttribute("src");
-    $("download").removeAttribute("href");
-  }
-  function stale(){
-    clearPoster();
-    status.textContent=data.failed;
-    picker.disabled=button.disabled=false;
-    $("send").disabled=$("copy-link").disabled=true;
-  }
   async function picture(src){
     if(!src) return null;
     const img=new Image();
@@ -107,8 +81,7 @@
       return plane;
     });
   }
-  async function render(attempt){
-    const qr=await verify(attempt,true);
+  async function render({content:info,qr}){
     const [photo,mask,logo,star,code]=await Promise.all([picture(info.photo),picture(info.mask).catch(()=>null),picture(data.logo),picture(data.star),picture(qr)]);
     const canvas=document.createElement("canvas"), c=canvas.getContext("2d");
     const css=getComputedStyle(document.documentElement);
@@ -271,7 +244,7 @@
         text(line,51,ink,848,132,700);
         y+=15;
       }
-      if(info.machine_highlights || (info.show_role && info.translated)) text(data.auto,29,rust,895,88,600);
+      if(info.machine_title || (info.show_role && info.translated)) text(data.auto,29,rust,895,88,600);
       if(info.honors) {y+=8;text(info.honors,34,rust,895,88,650);}
       foot=y+4;qrY=foot+4;logoY=foot+43;
       const signature=info.family;
@@ -364,115 +337,176 @@
       c.imageSmoothingQuality="high";
       c.drawImage(code,Math.round(891-n/2),cook?Math.round((qrY+112-n/2)/3)*3:Math.round(qrY+112-n/2),n,n);
     }
-    await verify(attempt);
-    return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(),"image/png"));
+    return new Promise((resolve,reject)=>canvas.toBlob(blob=>{
+      if(!blob) return reject();
+      const reader=new FileReader();
+      reader.onload=()=>resolve(reader.result);
+      reader.onerror=reject;
+      reader.readAsDataURL(blob);
+    },"image/png"));
   }
-  let blobURL, pending, generation=0, drawing=false;
-  // Standalone share pages also show a portrait before anyone generates a PNG.
-  // Keep the inline recipe editor (and its unsent cooking letter) independent.
-  const standalone=$("postcard") ? null : root.closest("main");
-  const initial=JSON.stringify(info), originalTitle=document.title;
-  function pauseShare(){
+
+  function clearPoster(){
+    generation++;
+    pending?.abort();
+    editions=[];
+    output.hidden=true;
+    images.forEach(img=>img.removeAttribute("src"));
+    data.public=info.path;
+    status.textContent="";
+    $("send").disabled=true;
+  }
+  function updatePage(){
+    const index=track.scrollLeft>track.clientWidth/2 ? 1 : 0;
+    const path=editions[index]?.path || info.path;
+    if(!path || path===data.public) return;
+    data.public=path;
+    status.textContent="";
+  }
+  track.onscroll=()=>{
+    root.classList.toggle("second",track.scrollLeft>track.clientWidth/2);
+    updatePage();
+  };
+  dialog.onkeydown=e=>{
+    if(e.target.tagName!=="INPUT" && ["ArrowLeft","ArrowRight"].includes(e.key)){
+      e.preventDefault();
+      track.scrollLeft=e.key==="ArrowLeft" ? 0 : track.clientWidth;
+    }
+  };
+  root.querySelectorAll(".share-dots i").forEach((dot,i)=>{
+    dot.onclick=()=>track.scrollLeft=i*track.clientWidth;
+  });
+
+  // A second design never publishes a cook page or assumes a family relationship.
+  async function designs(signal){
+    const first=await projection(url,signal);
+    const current=first.content;
+    if(info.kind==="recorder") info.honors=current.honors;
+    else {info.awards=current.awards;info.reach=current.reach;}
+    if(JSON.stringify(current)!==JSON.stringify(info)) throw Error();
+    let second;
+    if(info.kind==="cook" || data.tribute==="1"){
+      const path=data.path+(info.kind==="cook"?"card/":"thanks/")+info.suffix;
+      second=await projection(new URL(path,location.origin),signal);
+      if(second.content.path!==path || second.content.quote!==info.quote) throw Error();
+    }else{
+      second={qr:first.qr,content:{...current,kind:"cook",show_role:false,
+        prefix:"",awards:[],invite:current.family}};
+    }
+    return [first,second];
+  }
+  async function verify(contents,signal){
+    await Promise.all(contents.map(async content=>{
+      const latest=await projection(new URL(content.path,location.origin),signal);
+      if(JSON.stringify(latest.content)!==JSON.stringify(content)){
+        if(standalone && !standalone.querySelector("textarea")?.value) location.reload();
+        throw Error();
+      }
+    }));
+  }
+  function lock(locked){
+    if(picker) picker.disabled=locked;
+    button.disabled=locked;
+    $("send").disabled=locked;
+  }
+  async function openShare(){
+    if(dialog.open || button.disabled) return;
+    clearPoster();
+    const attempt=generation;
+    dialog.showModal();
+    status.textContent="…";
+    lock(true);
+    const controller=new AbortController();
+    pending=controller;
+    const deadline=new Promise((_,reject)=>{
+      controller.signal.addEventListener("abort",()=>reject(Error()),{once:true});
+    });
+    const timer=setTimeout(()=>controller.abort(),25000);
+    try{
+      const pair=await Promise.race([designs(controller.signal),deadline]);
+      const contents=pair.map(item=>item.content);
+      if(contents[0].path===contents[1].path) contents.pop();
+      const png=await Promise.race([Promise.all(pair.map(render)),deadline]);
+      await verify(contents,controller.signal);
+      if(attempt!==generation || !dialog.open || document.hidden) return;
+      editions=contents;
+      images.forEach((image,i)=>{
+        const item=pair[i].content;
+        image.alt=(item.title || item.prefix || "")+" "+item.quote;
+        image.src=png[i];
+      });
+      output.hidden=false;
+      track.scrollLeft=0;
+      root.classList.remove("second");
+      status.textContent="";
+      lock(false);
+    }catch{
+      if(attempt!==generation) return;
+      clearPoster();
+      lock(false);
+      $("send").disabled=true;
+      status.textContent=data.failed;
+    }finally{clearTimeout(timer);}
+  }
+  button.onclick=openShare;
+  document.querySelector(".quick-share")?.addEventListener("click",e=>{
+    e.preventDefault();
+    openShare();
+  });
+  $("share-close").onclick=()=>dialog.close();
+  dialog.onclose=()=>{
+    if(standalone?.classList.contains("checking-share")) return;
+    clearPoster();
+    lock(false);
+    if(location.hash==="#share") history.replaceState(null,"",location.pathname+location.search);
+  };
+
+  document.addEventListener("visibilitychange",async()=>{
+    if(!standalone && !dialog.open) return;
+    pending?.abort();
+    const attempt=++generation;
     if(standalone){
       document.title="Mama’s Recipe";
       standalone.classList.add("checking-share");
     }
-    $("output").hidden=true;
-    picker.disabled=button.disabled=$("send").disabled=$("copy-link").disabled=true;
+    output.hidden=true;
+    lock(true);
     status.textContent="…";
-  }
-  function retryShare(){
-    stale();
-    if(!standalone) return;
-    button.disabled=picker.disabled=true;
-    standalone.classList.add("share-unavailable");
-    if($("refresh-share")) return;
-    const refresh=document.createElement("a");
-    refresh.id="refresh-share";
-    refresh.href=url.href;
-    refresh.textContent=data.failed;
-    standalone.prepend(refresh);
-  }
-  document.addEventListener("visibilitychange", async ()=>{
-    if (!standalone && !blobURL && !drawing && !pending) return;
-    pending?.abort();
-    if(drawing){
-      generation++;
-      drawing=false;
-      clearPoster();
-    }
-    pauseShare();
+    if(document.hidden) return;
     const controller=new AbortController();
     pending=controller;
-    if (document.hidden) return;
     const timer=setTimeout(()=>controller.abort(),10000);
-    try {
-      const latest=await projection(url,controller.signal);
-      if (pending!==controller || document.hidden) return;
-      const current=JSON.stringify(latest.content);
-      if(standalone && current!==initial){
-        // Do not throw away a visitor's unfinished report by reloading.
-        if(standalone.querySelector("textarea")?.value) return retryShare();
-        return location.reload();
-      }
-      if(current!==JSON.stringify(info)) return retryShare();
+    try{
+      await verify(standalone?[initial,...editions.slice(1)]:editions,controller.signal);
+      if(attempt!==generation || document.hidden) return;
       if(standalone){
         document.title=originalTitle;
         standalone.classList.remove("checking-share","share-unavailable");
       }
       $("refresh-share")?.remove();
-      $("output").hidden=!blobURL;
+      output.hidden=!editions.length;
       status.textContent="";
-      picker.disabled=button.disabled=$("send").disabled=$("copy-link").disabled=false;
-    } catch {
-      if (pending===controller && !document.hidden) retryShare();
-    } finally {
-      clearTimeout(timer);
-      if (pending===controller) pending=null;
-    }
-  });
-  button.onclick=async ()=>{
-    const attempt=++generation;
-    drawing=true;
-    function failed(){
-      if(attempt!==generation) return;
-      generation++;
-      drawing=false;
-      stale();
-    }
-    picker.disabled=button.disabled=true;clearPoster();status.textContent="…";
-    try {
-      let timer;
-      const deadline=new Promise((_,reject)=>{timer=setTimeout(reject,25000);});
-      const blob=await Promise.race([render(attempt),deadline]).finally(()=>clearTimeout(timer));
-      if(attempt!==generation) return;
-      blobURL=URL.createObjectURL(blob);
-      const download=$("download");
-      download.href=blobURL;
-      const reader=new FileReader();
-      reader.onload=()=>{
-        if(attempt!==generation) return;
-        drawing=false;
-        $("poster").src=reader.result;
-        $("output").hidden=document.hidden;
-        $("send").disabled=$("copy-link").disabled=false;
-        status.textContent="";
-        $("output").scrollIntoView({block:"start"});
-        picker.disabled=button.disabled=false;
-      };
-      reader.onerror=failed;
-      reader.readAsDataURL(blob);
-      if(navigator.canShare && window.File){
-        const files=[new File([blob],download.download,{type:blob.type})];
-        if(navigator.canShare({files})){
-          $("send-image").hidden=false;
-          $("send-image").onclick=async()=>{
-            try {await navigator.share({files});}
-            catch(e){if(e.name!=="AbortError") $("poster").scrollIntoView();}
-          };
-        }
+      lock(false);
+      if(dialog.open && !editions.length) dialog.close();
+    }catch{
+      if(attempt!==generation || document.hidden) return;
+      clearPoster();
+      status.textContent=data.failed;
+      if(!standalone){
+        button.disabled=picker.disabled=false;
+        return;
       }
-    }catch{failed();}
-  };
+      if(dialog.open) dialog.close();
+      standalone.classList.add("share-unavailable");
+      if(!$("refresh-share")){
+        const refresh=document.createElement("a");
+        refresh.id="refresh-share";
+        refresh.href=url.href;
+        refresh.textContent=data.failed;
+        standalone.prepend(refresh);
+      }
+    }finally{clearTimeout(timer);}
+  });
   addEventListener("pageshow",e=>{if(e.persisted)location.reload();});
+  if(standalone && location.hash==="#share") openShare();
 })();

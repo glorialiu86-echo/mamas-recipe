@@ -9,6 +9,7 @@ from django.shortcuts import redirect
 from django.template.loader import render_to_string
 
 from . import places, relationships
+from .templatetags.words import display_count, honor_count
 from .templatetags.words import say as t
 
 # Rounded Google DSPL reference points, CC BY 4.0. See docs/provenance.md.
@@ -71,6 +72,8 @@ def respond(request, page, family, *, created=False):
         dict(
             liked=liked,
             stars=stats["stars"],
+            display_stars=display_count(stats["stars"]),
+            star_label=honor_count("star", stats["stars"]),
             feedback=thanks(page.doc, family.home_country, family.home_region, book.family)
             if created and liked
             else None,

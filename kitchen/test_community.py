@@ -29,7 +29,7 @@ class Community(TestCase):
         return f"/community/case/{Report.objects.latest('pk').pk}/"
 
     def submit(self):
-        return self.client.post(self.url + "action/", dict(action="publish", consent="on"))
+        return self.client.post(self.url + "action/", tests.publication(self.client,self.p))
 
     def report(self):
         return self.anon.post(
@@ -128,6 +128,7 @@ class Community(TestCase):
 
     def test_flagged_image_and_private_album(self):
         self.save()
+        self.publish()
         book = self.p.book
 
         def picture():
@@ -147,7 +148,7 @@ class Community(TestCase):
         item = picture()
         path = item.get_absolute_url() + "change/"
         token = self.client.post(path, dict(action="preview")).context["token"]
-        self.client.post(path, dict(action="publish", token=token, consent="on"))
+        self.client.post(path, dict(action="publish", token=token))
         self.assertEqual(Report.objects.latest("pk").reason, "image")
         self.assertEqual(self.anon.get(item.get_absolute_url()).status_code, 404)
         self.client.post(self.case(), dict(action="cancel"))
@@ -159,7 +160,7 @@ class Community(TestCase):
         for _ in range(2):
             self.guest.post(
                 self.url + "action/",
-                dict(action="note", kind="success", consent="on", result="send crypto"),
+                dict(action="note", kind="success", result="send crypto"),
             )
         note = Note.objects.get()
         self.assertTrue(note.hidden)
@@ -184,6 +185,7 @@ class Community(TestCase):
 
     def test_receipt_and_unchanged_memory_removal(self):
         self.save()
+        self.publish()
         item = self.p.book.memories.create(text="private family quote", kind="story", public=True)
         self.anon.post(f"/community/report/memory/{item.pk}/", dict(reason="private detail"))
         self.op.post(self.case(), dict(action="remove", text="consent"))
@@ -196,14 +198,15 @@ class Community(TestCase):
         path = item.get_absolute_url() + "change/"
         self.client.post(path, dict(action="hide"))
         token = self.client.post(path, dict(action="preview")).context["token"]
-        self.client.post(path, dict(action="publish", token=token, consent="on"))
+        self.client.post(path, dict(action="publish", token=token))
         self.assertEqual(self.anon.get(item.get_absolute_url()).status_code, 404)
 
     def test_invalid_document_and_high_rate(self):
         self.save()
+        publish = tests.publication(self.client, self.p)
         self.p.doc["steps"] = [{"unexpected": True}]
         self.p.save()
-        self.assertEqual(self.submit().status_code, 400)
+        self.assertEqual(self.client.post(self.url + "action/", publish).status_code, 400)
         self.p.refresh_from_db()
         self.assertFalse(self.p.approved)
         self.save()
@@ -211,7 +214,7 @@ class Community(TestCase):
         for i in range(13):
             self.guest.post(
                 self.url + "action/",
-                dict(action="note", kind="issue", result=f"Question {i}", consent="on"),
+                dict(action="note", kind="issue", result=f"Question {i}"),
             )
         self.assertEqual(Report.objects.get().reason, "burst")
         self.assertEqual(Note.objects.filter(hidden=True).count(), 1)

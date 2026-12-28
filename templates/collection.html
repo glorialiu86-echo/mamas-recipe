@@ -14,7 +14,7 @@
 <div class="saved-entry">
 <div id="saved-{{ entry.pk }}">
 {% if entry.card %}{% include 'pride.html' with p=entry.card %}
-{% else %}<small>{% say "暂不可见" "Currently unavailable" %} · #{{ entry.book_id }}</small>{% endif %}
+{% else %}<small>{% say "暂不可见" "Currently unavailable" %}</small>{% endif %}
 </div>
 <form method="post">{% csrf_token %}
 {% if entry.choice %}<strong>{{ entry.choice }}</strong>{% endif %}

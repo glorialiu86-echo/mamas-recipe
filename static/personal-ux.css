@@ -1,4 +1,4 @@
-.account form h2,.case-desk>h2 {
+.case-desk>h2 {
   margin:24px 0 12px;
   padding-top:18px;
   border-top:1px solid var(--line);
@@ -63,3 +63,25 @@ section.invitation {
   .case-desk .review-actions button {width:100%}
   .correspondence .post button {display:block}
 }
+#guest-access .account {text-align:start;margin-inline:auto}
+.account-field.album-credit {border-top:1px solid var(--line);padding-top:18px}
+#guest-access .account + button {width:100%;min-height:48px}
+.account > a.browse-back {display:block;margin-inline:auto;text-align:center;font-weight:400}
+.account-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:24px 0 12px}
+.account-actions :is(button,.btn) {margin:0;padding-inline:6px;min-height:46px;overflow-wrap:anywhere}
+.account-actions a.btn {background:transparent;color:var(--rust);border-color:currentColor;box-shadow:none}
+.account-actions a.btn:hover {background:var(--cream)}
+.account-entry > a.browse-back {text-wrap:balance}
+.author-review > small {display:block;overflow-wrap:anywhere}
+
+.account-menu {max-width:32rem}
+.account-menu a,.account-menu .plain {display:block;text-align:start;padding:12px 0;font-size:1.125rem;line-height:1.5}
+.account-menu a {color:var(--ink)}
+.account-menu a:hover {color:var(--rust)}
+.album-settings {max-width:32rem}
+.album-settings form {margin:0 0 36px;scroll-margin-top:16px}
+.album-settings button {display:block;margin-top:12px}
+.album-settings small {display:block}
+.album-head .btn {flex:none;max-width:100%}
+.inbox-folders {gap:0 14px;margin-block:10px}
+.inbox-folders .under {margin:0;line-height:44px;border:none}

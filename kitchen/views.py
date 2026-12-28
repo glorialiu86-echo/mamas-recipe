@@ -3,10 +3,11 @@ import re
 import secrets
 import time
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.views import redirect_to_login
 from django.core import signing
 from django.core.exceptions import ValidationError as PhotoError
 from django.core.paginator import Paginator
@@ -28,6 +29,7 @@ from . import (
     catalog,
     cheers,
     community,
+    cover_cache,
     covers,
     discovery,
     ingredients,
@@ -35,6 +37,7 @@ from . import (
     mail,
     media,
     memories,
+    photo_revision,
     places,
     practice,
     protocol,
@@ -42,10 +45,22 @@ from . import (
     translations,
     vocabulary,
 )
-from .forms import HomeLocation, Recipe, Reply, Review, Signup, initial, tag_values, warm_print
+from .email_login import SignIn, challenge
+from .forms import (
+    HomeLocation,
+    Recipe,
+    RecorderForm,
+    Reply,
+    Review,
+    Signup,
+    initial,
+    tag_values,
+    warm_print,
+)
 from .models import Book, Confirmation, Family, Memory, Note, Page, SupportOrigin, Tribute
 from .relationships import celebration
 from .templatetags.words import say as t
+from .templatetags.words import translation_languages
 
 
 def me(r):
@@ -71,16 +86,29 @@ def read(r, pk, v=None):
 
 
 def register(r, form):
+    from django.core.cache import cache
+
+    # Only one concurrent submit may consume this challenge.
+    if not cache.delete(challenge(r, form.instance.email)):
+        form.add_error(
+            "code", t("验证码错误或已过期，请重新核对。", "Check the code or request a new one.")
+        )
+        return False
     with transaction.atomic():
         user = form.save()
         family = Family.objects.create(
             manager=user,
             name=form.cleaned_data["family"],
+            nickname=form.cleaned_data["nickname"],
+            gender=form.cleaned_data["gender"],
+            birth_decade=form.cleaned_data["birth_decade"],
             home_country=form.cleaned_data["country"],
             home_region=form.cleaned_data["region"],
         )
         Confirmation.record(family, "registration", family)
+    r.session.pop("signup_nonce", None)
     login(r, user)
+    return True
 
 
 @sensitive_post_parameters()
@@ -88,20 +116,23 @@ def signup(r):
     # Preserve the exact public version a first-time visitor cooked from.
     target = r.GET.get("next", "")
     if not re.fullmatch(
-        r"(?:/r/[0-9]+/v/[0-9]+/(?:\?write=(?:1|practice)#write|#star)?|/fork/[0-9]+/)", target
+        r"(?:/record/(?:\?(?:blank|import|manual)=1)?|/r/[0-9]+/v/[0-9]+/(?:\?write=(?:1|practice)#write|#star)?|/fork/[0-9]+/)",
+        target,
     ):
         target = ""
     if r.user.is_authenticated:
         return redirect(target or "/")
-    form = Signup(r.POST if r.method == "POST" else None)
+    form = Signup(r.POST if r.method == "POST" else None, request=r)
     if r.method == "POST" and community.limited("signup:" + r.writer_key, 6, 3600):
         return HttpResponse(status=429)
-    if r.method == "POST" and form.is_valid():
-        register(r, form)
+    if r.method == "POST" and form.is_valid() and register(r, form):
         return redirect(target or "/record/")
-    return render(
-        r, "form.html", {"form": form, "heading": t("为家人建一本相册", "Start a family album")}
-    )
+    return render(r, "form.html", {"form": form, "signup_mode": True})
+
+
+@login_required
+def account(r):
+    return render(r, "account.html")
 
 
 @login_required
@@ -274,6 +305,74 @@ def recreation(r, pk):
 
 
 @login_required
+def sent_letters(r):
+    family = me(r)
+    if not family:
+        raise Http404
+    replies = Paginator(
+        Note.objects.filter(family=family).order_by("-thanked_at", "-pk"), 5
+    ).get_page(r.GET.get("sent"))
+    # A sender can withdraw their own words even when the source is no
+    # longer readable. Only resolve titles and links from accessible pages.
+    sources = (
+        Page.objects.filter(
+            pk__in=[n.page_id for n in replies if not n.hidden],
+            approved=True,
+            book__public=True,
+            book__hidden=False,
+        )
+        .exclude(book__family_id__in=community.ignored(family))
+        .select_related("book__family")
+        .in_bulk()
+    )
+    for n in replies:
+        source = sources.get(n.page_id) if not n.hidden else None
+        if source:
+            n.sent_title = source.doc.get("title")
+            n.sent_family = source.book.family.name
+            n.sent_link = (
+                n.get_absolute_url()
+                if n.kind in ("success", "attempt")
+                else f"{source.get_absolute_url()}#letter-{n.pk}"
+            )
+    return render(r, "sent_letters.html", {"replies": replies})
+
+
+@login_required
+def album_settings(r, location_form=None, recorder_form=None):
+    family = me(r)
+    if not family:
+        raise Http404
+    return render(
+        r,
+        "album_settings.html",
+        {
+            "album": family,
+            "recorder_form": recorder_form or RecorderForm(
+                initial={key: getattr(family, key) for key in RecorderForm.base_fields}
+            ),
+            "location_form": location_form
+            or HomeLocation(initial=dict(country=family.home_country, region=family.home_region)),
+        },
+    )
+
+
+@login_required
+@require_POST
+@sensitive_post_parameters()
+def save_recorder(r):
+    family = me(r)
+    if not family:
+        raise Http404
+    form = RecorderForm(r.POST)
+    if not form.is_valid():
+        return album_settings(r, recorder_form=form)
+    Family.objects.filter(pk=family.pk).update(**form.cleaned_data)
+    messages.success(r, t("记录者资料已保存。", "Recorder profile saved."))
+    return redirect("album-settings")
+
+
+@login_required
 @require_POST
 def home_location(r):
     family = me(r)
@@ -281,11 +380,11 @@ def home_location(r):
         raise Http404
     form = HomeLocation(r.POST)
     if not form.is_valid():
-        return shelf(r, family.pk, location_form=form)
+        return album_settings(r, location_form=form)
     family.home_country = form.cleaned_data["country"]
     family.home_region = form.cleaned_data["region"]
     family.save(update_fields=["home_country", "home_region"])
-    return redirect(family)
+    return redirect("album-settings")
 
 
 @login_required
@@ -303,7 +402,7 @@ def preferences(r):
             r,
             t("最多 20 种食材，每项限 50 字。", "Enter up to 20 ingredients, 50 characters each."),
         )
-        return redirect(family.get_absolute_url() + "#preferences")
+        return redirect("album-settings")
     if safety.denied(choices, channel="preferences"):
         return HttpResponse(safety.message(), status=400)
     family.muted_ingredients = choices
@@ -340,7 +439,7 @@ def cook_shelf(pages, family, owner, has_public, cook):
     )
 
 
-def shelf(r, pk=None, location_form=None):
+def shelf(r, pk=None):
     family = get(Family, pk=pk) if pk else None
     books = (
         visible(r).filter(family=family)
@@ -381,34 +480,17 @@ def shelf(r, pk=None, location_form=None):
     else:
         cards, draw_token = discovery.draw(r, books, selection)
     covers.prepare(cards, r)
-    replies = []
     if family and family == me(r):
-        replies = Paginator(
-            Note.objects.filter(family=family).order_by("-thanked_at", "-pk"), 5
-        ).get_page(r.GET.get("sent"))
-        # A sender can withdraw their own words even when the source is no
-        # longer readable. Only resolve titles and links from accessible pages.
-        sources = (
-            Page.objects.filter(
-                pk__in=[n.page_id for n in replies if not n.hidden],
-                approved=True,
-                book__public=True,
-                book__hidden=False,
+        drafts = [p for p in cards if not p.approved and p.book.public and not p.book.hidden]
+        if drafts:
+            published = dict(
+                Page.objects.filter(book_id__in=[p.book_id for p in drafts], approved=True)
+                .values("book_id")
+                .annotate(number_visible=Max("number"))
+                .values_list("book_id", "number_visible")
             )
-            .exclude(book__family_id__in=community.ignored(family))
-            .select_related("book__family")
-            .in_bulk()
-        )
-        for n in replies:
-            source = sources.get(n.page_id) if not n.hidden else None
-            if source:
-                n.sent_title = source.doc.get("title")
-                n.sent_family = source.book.family.name
-                n.sent_link = (
-                    n.get_absolute_url()
-                    if n.kind in ("success", "attempt")
-                    else f"{source.get_absolute_url()}#letter-{n.pk}"
-                )
+            for page in drafts:
+                page.public_number = published.get(page.book_id)
     return render(
         r,
         "shelf.html",
@@ -416,17 +498,8 @@ def shelf(r, pk=None, location_form=None):
             album=family,
             alignment_stats=alignment_stats,
             featured=alignments.featured(alignments.season()) if not family else [],
-            location_form=(
-                location_form
-                or HomeLocation(
-                    initial=dict(country=family.home_country, region=family.home_region)
-                )
-            )
-            if family and family == me(r)
-            else None,
             owner=family and family == me(r),
             cards=cards,
-            replies=replies,
             draw_token=draw_token,
             cooks=cooks,
             has_public=has_public,
@@ -462,23 +535,48 @@ def detail(r, pk, v=None, reply=None):
     p.reader_target = translations.preferred(r)
     choice = r.GET.get("read")
     readings = (
-        translations.readings(translations.lines(p.doc), p.translations)
+        translations.readings(translations.lines(p.doc), translations.saved_bundle(p))
         if public and p.translations
         else {}
     )
+    p.missing_translation = (
+        public
+        and p.reader_target != translations.primary(p.doc.get("language", ""))
+        and p.reader_target not in readings
+    )
+    if choice != "original" and choice not in readings:
+        choice = p.reader_target
     p.chosen = choice in readings
     translations.prepare(p, r, display=choice if p.chosen else None)
+    displayed = p.localized if p.chosen else {}
+    p.display_title = displayed.get(p.doc.get("title"), p.doc.get("title", ""))
+    p.display_quote = displayed.get(p.doc.get("pride"), p.doc.get("pride", ""))
     shared = b.memories.filter(public=True) if public else b.memories.none()
+    if owner and not public:
+        shared = memories.family_items(b)
     show_photo = public_cover(p) or (p.photo and owner and not public)
     private_cover = (
         b.memories.filter(portrait_id=p.portrait_id, public=False, kind="photo").first()
         if owner and p.photo
         else None
     )
-    step_photos = b.memories.filter(step_page=p).order_by("step_number")
+    attached = b.memories.filter(Q(step_page=p) | Q(ingredient_page=p))
     if not owner or public:
-        step_photos = step_photos.filter(public=True)
-    step_photos = {item.step_number: item for item in step_photos}
+        attached = attached.filter(public=True)
+    step_photos, ingredient_photos = {}, {}
+    for item in attached:
+        if item.ingredient_page_id == p.pk:
+            ingredient_photos[item.ingredient_number] = item
+        else:
+            step_photos[item.step_number] = item
+
+    def release_choices(photos):
+        return [
+            (n, item, memories.preview_token(r, item, p))
+            for n, item in sorted(photos.items())
+            if owner and not item.public
+        ]
+
     from . import cooking, posters
 
     rule = (
@@ -523,12 +621,19 @@ def detail(r, pk, v=None, reply=None):
             poster_info=posters.info(r, p) if public else None,
             tribute=public and Tribute.objects.filter(page=p, enabled=True).exists(),
             step_photos=step_photos,
-            step_release=[
-                (n, item, memories.preview_token(r, item, p))
-                for n, item in step_photos.items() if not item.public and owner
+            step_release=release_choices(step_photos),
+            ingredient_photos=ingredient_photos,
+            ingredient_release=[
+                (n, p.doc["ingredients"][n - 1]["name"], item, token)
+                for n, item, token in release_choices(ingredient_photos)
             ],
-            measure_photos=shared.filter(kind="measure", portrait__isnull=False),
-            memories=shared.filter(step_page__isnull=True).exclude(kind="measure").exclude(portrait_id=p.portrait_id)
+            # Only legacy album photos have no specific ingredient or revision.
+            measure_photos=shared.filter(
+                kind="measure", portrait__isnull=False, ingredient_number__isnull=True
+            ),
+            memories=shared.filter(step_page__isnull=True)
+            .exclude(kind="measure")
+            .exclude(portrait_id=p.portrait_id)
             if p.photo
             else shared.filter(step_page__isnull=True).exclude(kind="measure"),
             private_cover=private_cover,
@@ -585,7 +690,7 @@ def guest_review(r, doc, token, signup_form=None, login_form=None):
             gaps=intake.missing(doc),
             token=token,
             new_album=signup_form or Signup(),
-            existing_album=login_form or AuthenticationForm(r, auto_id="login_%s"),
+            existing_album=login_form or SignIn(r, auto_id="login_%s"),
         ),
     )
 
@@ -608,13 +713,25 @@ def pending_previews(r):
 @require_http_methods(["GET", "POST"])
 @sensitive_post_parameters()
 def start(r):
+    # The return link in existing interviews is /start/#export-copy. Keep
+    # fragments usable and never forward arbitrary query data to sign-in.
+    if not getattr(settings, "LEGACY_GUEST_PREVIEW", False):
+        if not r.user.is_authenticated:
+            mode = next((k for k in ("blank", "import", "manual") if k in r.GET), "")
+            if r.method == "POST":
+                mode = "import"
+            return redirect_to_login("/record/" + (f"?{mode}=1" if mode else ""))
+        if r.method == "GET":
+            if "blank" in r.GET or "manual" in r.GET:
+                return redirect("/record/?blank=1" if "blank" in r.GET else "/record/?manual=1")
+            return render(r, "start.html", intake.instructions(r))
     context = intake.instructions(r)
-    if r.method == "GET" and "blank" not in r.GET:
+    if r.method == "GET":
         return render(r, "start.html", context)
     if community.limited("preview:" + r.writer_key, 20, 600):
         return HttpResponse(status=429)
     try:
-        doc = intake.blank() if r.method == "GET" else intake.unpack(intake.read_input(r))
+        doc = intake.unpack(intake.read_input(r))
     except (ValueError, KeyError, TypeError, ValidationError, RecursionError) as error:
         return import_problem(r, context, error)
     if safety.denied(doc, channel="guest"):
@@ -678,12 +795,11 @@ def keep_preview(r):
     if r.POST.get("enter") == "signup":
         if community.limited("signup:" + r.writer_key, 6, 3600):
             return HttpResponse(status=429)
-        form = Signup(r.POST)
-        if not form.is_valid():
+        form = Signup(r.POST, request=r)
+        if not form.is_valid() or not register(r, form):
             return guest_review(r, doc, token, signup_form=form)
-        register(r, form)
     elif r.POST.get("enter") == "login":
-        form = AuthenticationForm(r, data=r.POST, auto_id="login_%s")
+        form = SignIn(r, data=r.POST, auto_id="login_%s")
         if not form.is_valid():
             return guest_review(r, doc, token, login_form=form)
         login(r, form.get_user())
@@ -733,7 +849,7 @@ def resume_login(r):
         return JsonResponse({"expired": True}, status=400)
     if r.user.is_authenticated and r.user.pk != owner:
         return JsonResponse({"different": True}, status=409)
-    form = AuthenticationForm(r, data=r.POST)
+    form = SignIn(r, data=r.POST)
     if not form.is_valid() or form.get_user().pk != owner:
         return JsonResponse({"invalid": True}, status=400)
     login(r, form.get_user())
@@ -748,8 +864,8 @@ def saved_page(page, asynchronous):
 
 def review_document(r, context, doc, base):
     compare = context["prev"] or context["parent"]
-    if context["prev"] and not context["branch"]:
-        context.update(intake.recheck(compare.doc, doc, context["export_prompt"]))
+    if context["prev"] and not context["branch"] and (doc.get("story") or doc.get("memories")):
+        context["family_story"] = memories.family_items(context["b"]).filter(portrait=None).first()
     if not context["form"].is_bound:
         context["form"].initial.update(tag_values(doc))
         context["form"].offer_missing(doc)
@@ -762,7 +878,6 @@ def review_document(r, context, doc, base):
             **context,
             "doc": doc,
             "entries": memories.extract(doc.copy()),
-            "checked": r.POST.getlist("confirmed_highlights"),
             "changes": intake.changes(compare.doc, doc) if compare else [],
             "before_family": compare.book.family if compare else None,
             "after_family": context["branch"].family if context["branch"] else me(r),
@@ -796,8 +911,20 @@ def save_fingerprint(r, submission, data):
                 data["festivals"],
                 data["alignment"] or Book.Alignment.GOOD,
                 *r.POST.getlist("confirmed_highlights"),
+                *[
+                    {"share": key}
+                    for key in ("publish_recipe", "publish_memories")
+                    if r.POST.get(key) == "on"
+                ],
                 *([{"edit": r.POST["edited_recipe"]}] if "edited_recipe" in r.POST else []),
+                *({"translations": v} for v in r.POST.getlist("editor_translations")),
+                *({"reply": v} for v in r.POST.getlist("translation_reply") if v),
+                *({"prior": v} for v in r.POST.getlist("prior_photo")),
+                *({"story": v} for v in r.POST.getlist("story_edit")),
+                *({"memory": v} for v in r.POST.getlist("memory_change")),
+                *({"family_photo": v} for v in r.POST.getlist("family_photo")),
                 *r.POST.getlist("step_photo"),
+                *({"ingredient": value} for value in r.POST.getlist("ingredient_photo")),
                 # Preserve receipts for earlier clients and skipped fields.
                 *([additions] if additions else []),
                 *(
@@ -884,7 +1011,7 @@ def edit(r, pk=None, fork=None, proposal=None):
             )
         # Adopt only the submitted method and its language. Preserve the
         # recipient's credit and origin. Never copy album data or pride.
-        method = {k: source.doc[k] for k in (*intake.METHOD_FIELDS, "language")}
+        method = {k: source.doc[k] for k in (*intake.METHOD_FIELDS, "language") if k in source.doc}
         identity = {k: prev.doc[k] for k in ("cook", "country", "region", "city", "no_region")}
         proposal_doc = dict(**method, **identity, pride="", story="")
         for tag in ("relation", "festivals"):
@@ -901,13 +1028,42 @@ def edit(r, pk=None, fork=None, proposal=None):
     if prev and not branch:
         context.update(intake.follow_up(prev.doc, context["prompt"]))
     base = data["base"]
-    step_keys = {}
+    photo_keys = {}
+    family_keys = []
     submission = None
     submitted_values = ""
     context["form"] = Review(initial=data)
+    if r.method == "GET" and "manual" in r.GET:
+        if not source:
+            return redirect(r.path + "?blank=1")
+        if prev and not branch:
+            return redirect(r.path + "?revise=1")
+        if parent:
+            draft = {
+                **intake.blank(),
+                **{key: parent.doc[key] for key in intake.METHOD_FIELDS if key in parent.doc},
+            }
+            return review_document(r, context, draft, base)
+        return review_document(r, context, proposal_doc, base)
+    if prev and not branch and "revise" in r.GET:
+        items = memories.family_items(b)
+        context["family_story"] = items.filter(portrait__isnull=True).first()
+        context["family_photos"] = items.filter(portrait__isnull=False)
+        context["revising"] = True
+        if prev.translations:
+            context["editor_translations"] = translations.editor_data(prev)
+        context["prior_photos"] = photo_revision.previews(r, prev)
+        context["form"].initial["pride"] = prev.doc.get("pride", "")
+        if r.method == "GET":
+            # Only this family's latest recipe. Memories, photos and handwritten
+            # praise have separate controls and never enter the editable payload.
+            doc = {**intake.blank(), **prev.doc}
+            for key in ("pride", "story", "memories"):
+                doc.pop(key, None)
+            return review_document(r, context, doc, base)
     if r.method == "GET" and "blank" in r.GET and not source:
         return review_document(r, context, intake.blank(), base)
-    if r.method == "GET" and "manual" not in r.GET:
+    if r.method == "GET":
         if branch and "import" not in r.GET:
             return review_document(r, context, proposal_doc, base)
         return render(r, "start.html", context)
@@ -926,13 +1082,24 @@ def edit(r, pk=None, fork=None, proposal=None):
                 try:
                     doc = intake.edited(r, doc)
                 except (ValueError, KeyError, TypeError, ValidationError, RecursionError):
-                    error = t("请核对食材、用量、步骤和亮点。", "Check ingredients, amounts, steps and highlights.")
+                    error = t(
+                        "请核对食材、用量、步骤和亮点。",
+                        "Check ingredients, amounts, steps and highlights.",
+                    )
                     if asynchronous:
                         return JsonResponse({"error": error}, status=400)
                     messages.error(r, error)
                     return review_document(r, context, doc, base)
             else:
-                doc = intake.unpack(intake.read_input(r))
+                previous = prev.doc if prev and not branch else None
+                doc = intake.unpack(intake.read_input(r), previous=previous)
+                if previous:
+                    # A row photo is reusable only when the same row survived the import.
+                    context["prior_photos"] = []
+                    for item in photo_revision.previews(r, prev):
+                        key, index = item["slot"] + "s", item["number"] - 1
+                        if index < len(doc[key]) and previous[key][index] == doc[key][index]:
+                            context["prior_photos"].append(item)
         except (
             signing.BadSignature,
             ValueError,
@@ -961,12 +1128,6 @@ def edit(r, pk=None, fork=None, proposal=None):
                 return JsonResponse({"error": next(iter(form.errors.values()))[0]}, status=400)
             return review_document(r, {**context, "form": form}, doc, base)
         d = form.cleaned_data
-        selected = r.POST.getlist("confirmed_highlights")
-        chosen = [line for i, line in enumerate(doc.pop("highlights", [])) if str(i) in selected]
-        if len(chosen) != len(selected):
-            return HttpResponse(status=400)
-        if chosen:
-            doc["highlights"] = chosen
         if d.get("country") and "edited_recipe" not in r.POST:
             doc.update({key: d[key] for key in ("country", "region", "no_region")})
         doc["pride"] = d["pride"]
@@ -981,13 +1142,27 @@ def edit(r, pk=None, fork=None, proposal=None):
             form.add_error(None, safety.message())
             return review_document(r, {**context, "form": form}, doc, base)
         doc.update(additions)
-        for entry in r.POST.getlist("step_photo"):
-            position, _, key = entry.partition(":")
-            if (not re.fullmatch("[1-9][0-9]{0,2}", position)
-                    or int(position) > len(doc["steps"]) or not key or int(position) in step_keys
-                    or not d["permission"] or len(step_keys) >= 10):
-                return JsonResponse({"error": t("请核对步骤照片和授权。", "Check step photos and permission.")}, status=400)
-            step_keys[int(position)] = key
+        for slot in ("step", "ingredient"):
+            for entry in r.POST.getlist(f"{slot}_photo"):
+                position, _, key = entry.partition(":")
+                number = int(position) if re.fullmatch("[1-9][0-9]{0,2}", position) else 0
+                if (
+                    not 1 <= number <= len(doc.get(slot + "s", []))
+                    or not key
+                    or (slot, number) in photo_keys
+                    or len(photo_keys) + bool(d["image"]) >= 10
+                ):
+                    return JsonResponse(
+                        {"error": t("请重新选图", "Reselect the photo")},
+                        status=400,
+                    )
+                photo_keys[slot, number] = key
+        family_keys = r.POST.getlist("family_photo")
+        if len(photo_keys) + len(family_keys) + bool(d["image"]) > 10:
+            return JsonResponse(
+                {"error": t("一次最多 10 张，共 10 MB。", "Up to 10 photos, 10 MB total.")},
+                status=400,
+            )
         submitted_values = save_fingerprint(r, submission, d)
     else:
         form = Recipe(r.POST, r.FILES, initial=data) if r.method == "POST" else Recipe(initial=data)
@@ -1015,6 +1190,8 @@ def edit(r, pk=None, fork=None, proposal=None):
                 return HttpResponse(
                     t("这份预览已经保存。", "This preview was already saved."), status=409
                 )
+        if b:
+            b = get(Book, family=family, pk=b.pk)
         if base != data["base"] or (b and base != b.pages.count()):
             return HttpResponse(t("版本已变更", "Version changed"), status=409)
         if parent or branch:
@@ -1026,9 +1203,108 @@ def edit(r, pk=None, fork=None, proposal=None):
                 return HttpResponse(
                     t("建议已更新，请重新核对。", "Proposal changed. Review again."), status=409
                 )
+        publish = r.POST.get("publish_recipe") == "on"
+        bundle = {}
+        story_reply = None
+        if "editor_translations" in r.POST or r.POST.get("translation_reply"):
+            try:
+                if "editor_translations" in r.POST:
+                    bundle = translations.editor_bundle(r.POST["editor_translations"], doc)
+                    if r.POST.get("publish_memories") == "on":
+                        story_reply = translations.editor_story(
+                            r.POST["editor_translations"], doc, bundle
+                        )
+                else:
+                    bundle = translations.validate_bundle(r.POST["translation_reply"], doc)
+            except (ValueError, RecursionError):
+                error = t(
+                    "请补全译文并保留原文的数字和单位，或移除该译文。",
+                    "Complete the translation and keep numbers and units unchanged, or remove this translation.",
+                )
+                return JsonResponse({"error": error}, status=400)
+            if safety.denied(bundle, channel="translation") or (
+                story_reply and community.risk(story_reply[1])
+            ):
+                return JsonResponse({"error": safety.message()}, status=400)
+            if ingredients.assess(doc, bundle) == ingredients.Rule.REJECT:
+                return JsonResponse(
+                    {"error": ingredients.notice(ingredients.Rule.REJECT)}, status=400
+                )
+        previous_cover = prev and prev.photo and not d["remove"] and not d["image"]
+        reuse_private = previous_cover and not prev.portrait.memory.public
+        gaps = intake.missing(doc) if publish else []
+        if publish and translations.needs_english(doc, bundle):
+            gaps.append(english_required())
+        if publish and not (d["image"] or previous_cover):
+            gaps.append(t("大厨和菜品的合照", "Photo of the cook with the dish"))
+        if gaps:
+            error = t("发布必填", "Required to publish") + " · " + "、".join(gaps)
+            return (
+                JsonResponse({"error": error}, status=400)
+                if asynchronous
+                else HttpResponse(error, status=400)
+            )
+        if not (
+            d["image"]
+            or previous_cover
+            or any(v for k, v in doc.items() if k not in ("language", "no_region"))
+            or family_keys
+            or context.get("revising")
+            and memories.family_items(b).exists()
+        ):
+            return JsonResponse(
+                {"error": t("请先写下家人署名、故事或菜名。", "Add a name, story or dish.")},
+                status=400,
+            )
         try:
-            step_images = {n: media.claim(family, key) for n, key in step_keys.items()}
-            new_photo = save_photo(family, d["image"], d["warm"]) if d["image"] else None
+            edits = memories.editor_changes(r, b if not branch else None)
+        except PhotoError as exc:
+            return JsonResponse({"error": exc.messages[0]}, status=400)
+        if edits is None:
+            return HttpResponse(status=409)
+        if story_reply or (publish and bundle and r.POST.get("publish_memories") == "on"):
+            prior = b.memories.select_for_update().filter(portrait=None).first() if b else None
+            text = prior.text if prior else ""
+            selected = bool(prior and prior.public)
+            if prior:
+                for item, action, changed in edits:
+                    if item == prior:
+                        selected = action == "public"
+                        text = changed
+            else:
+                fragments = memories.extract(doc.copy())
+                text = "\n\n".join(e["text"].strip() for e in fragments if e["text"].strip())
+                selected = bool(text)
+            available = {}
+            if prior and prior.text == text:
+                available = translations.readings([text], prior.translations)
+            if story_reply:
+                source, values, identity = story_reply
+                expected = f"{prior.pk}:{prior.revision}" if prior else None
+                if identity != expected or source != text.replace("\r\n", "\n"):
+                    return HttpResponse(status=409)
+                available.update(values)
+            if publish and selected and not bundle.keys() <= available.keys():
+                return JsonResponse(
+                    {
+                        "error": t(
+                            "请补上公开家庭记忆的译文。",
+                            "Include the public family story in the translation.",
+                        )
+                    },
+                    status=400,
+                )
+        try:
+            image = d["image"]
+            new_photo = media.claim(family, image) if isinstance(image, str) and image else None
+            if image and not new_photo:
+                new_photo = save_photo(family, image, d["warm"])
+            images = {row: media.claim(family, key) for row, key in photo_keys.items()}
+            family_photos = [media.claim(family, key) for key in family_keys]
+            inherited = photo_revision.carry(r, prev, doc, images) if prev and not branch else {}
+            images.update({row: value[0] for row, value in inherited.items()})
+            if publish and reuse_private:
+                new_photo = photo_revision.copy_photo(family, prev.portrait)
         except PhotoError as error:
             transaction.set_rollback(True)
             if asynchronous:
@@ -1038,12 +1314,18 @@ def edit(r, pk=None, fork=None, proposal=None):
             b = Book.objects.create(
                 family=family, parent=parent, alignment=d["alignment"] or Book.Alignment.GOOD
             )
+        elif publish and d["alignment"] and b.alignment != d["alignment"]:
+            b.alignment = d["alignment"]
+            b.save(update_fields=["alignment"])
+            b.agreements.clear()
         portrait_id = prev.portrait_id if prev and not d["remove"] else None
+        created = [b.memories.create(kind="photo", portrait=photo) for photo in family_photos]
         if new_photo:
             portrait_id = new_photo.pk
-            Confirmation.record(family, "photo-storage", new_photo)
-            b.memories.create(kind="photo", portrait_id=portrait_id)
-        memories.attach(b, memories.extract(doc))
+            cover_item = b.memories.create(kind="photo", portrait_id=portrait_id)
+            if not publish:
+                created.append(cover_item)
+        created.extend(memories.attach(r, b, memories.extract(doc)))
         credits = list(prev.credits) if prev else []
         if parent or branch:
             for entry in [credit(r, source), *source.credits]:
@@ -1052,6 +1334,7 @@ def edit(r, pk=None, fork=None, proposal=None):
         page = Page.objects.create(
             submission=submission,
             submitted_values=submitted_values,
+            translations=bundle,
             credits=credits,
             book=b,
             number=base + 1,
@@ -1060,12 +1343,49 @@ def edit(r, pk=None, fork=None, proposal=None):
             warm=d["warm"],
             merged=source if branch else None,
         )
-        for n, photo in step_images.items():
-            Confirmation.record(family, "photo-storage", photo)
-            b.memories.create(kind="photo", portrait=photo, step_page=page, step_number=n)
+        selected_photos = []
+        for (slot, number), photo in images.items():
+            item = b.memories.create(
+                kind="measure" if slot == "ingredient" else "photo",
+                portrait=photo,
+                **{f"{slot}_page": page, f"{slot}_number": number},
+            )
+            if (slot, number) not in inherited:
+                created.append(item)
+            elif inherited[slot, number][1]:
+                selected_photos.append(item)
         if branch:
             branch.proposal = None
             branch.save(update_fields=["proposal"])
+        published = None
+        if publish:
+            if not b.hidden and not community.limited(f"contribute:{family.pk}", 30, 600):
+                published = publish_recipe(r, page, from_editor=True)
+            if not page.approved:
+                messages.info(r, t("菜谱已私藏", "Recipe saved privately"))
+        if page.portrait_id or (prev and prev.portrait_id):
+            cover_cache.after_change(b.pk)
+        memories.apply_editor_changes(r, edits, published=page.approved)
+        if story_reply:
+            text, values, identity = story_reply
+            item = b.memories.select_for_update().filter(portrait=None).first()
+            if (
+                item
+                and item.text.replace("\r\n", "\n") == text
+                and (item in created or identity and (page.approved or not item.public))
+            ):
+                merged = {**item.translations, **values}
+                if merged != item.translations:
+                    item.translations = merged
+                    item.revision += 1
+                    item.save(update_fields=["translations", "revision"])
+                    for new in created:
+                        if new == item:
+                            new.refresh_from_db()
+        memories.share_new(r, b, created, allowed=page.approved)
+        memories.share_new(r, b, selected_photos, allowed=page.approved, selected=True)
+        if page.approved:
+            return JsonResponse({"saved": published.url}) if asynchronous else published
     return saved_page(page, asynchronous)
 
 
@@ -1092,7 +1412,111 @@ def remove_sent_letter(r, pk):
     messages.success(r, t("来信已删除。", "Letter deleted."))
     sent = r.POST.get("sent", "")
     number = sent if re.fullmatch("[1-9][0-9]{0,8}", sent) else "1"
-    return redirect(f"{family.get_absolute_url()}?sent={number}#my-letters")
+    return redirect(f"/inbox/sent/?sent={number}#my-letters")
+
+
+def english_required():
+    return t("请添加英文译文后发布。", "Add an English translation to publish.")
+
+
+def publish_recipe(r, p, *, from_editor=False):
+    b, f = p.book, p.book.family
+    pride = p.doc.get("pride", "").strip() or r.POST.get("pride", "").strip()
+    if not p.photo or not pride or len(pride) > 180 or "\x00" in pride:
+        return redirect(p)
+    with transaction.atomic():
+        if not p.doc.get("pride"):
+            p.doc["pride"] = pride
+            p.translations = {}
+        try:
+            places.apply(p.doc)
+            protocol.parse(json.dumps({"format": "mama/1", "recipe": p.doc}))
+        except (ValueError, ValidationError):
+            return HttpResponse(t("请重新核对文档格式。", "Check the document format."), status=400)
+        if translations.needs_english(p.doc, p.translations):
+            messages.error(r, english_required())
+            return redirect(p)
+        if intake.missing(p.doc):
+            return redirect(p)
+        rule = ingredients.assess(p.doc, p.translations)
+        if rule >= ingredients.Rule.PRIVATE:
+            messages.error(r, ingredients.notice(rule))
+            return redirect(p)
+        if safety.denied([p.doc, p.translations, p.credits], channel="publish"):
+            messages.error(r, safety.message())
+            return redirect(p)
+        p.save(update_fields=["doc", "translations"])
+        cover = (
+            b.memories.select_for_update().filter(portrait_id=p.portrait_id, kind="photo").first()
+        )
+        if not cover or (not from_editor and not cover.public and "cover_release" not in r.POST):
+            return redirect(p)
+        selected_photos = []
+        if not from_editor:
+            if "cover_release" in r.POST:
+                if p.photo:
+                    cover = (
+                        b.memories.select_for_update()
+                        .filter(portrait_id=p.portrait_id, kind="photo", public=False)
+                        .first()
+                    )
+                if not cover or not memories.matches(r, r.POST["cover_release"], cover, p):
+                    messages.error(
+                        r,
+                        t(
+                            "照片预览已变化或过期。还没发布，请重新核对。",
+                            "Photo preview changed or expired. Nothing was published. Please review again.",
+                        ),
+                    )
+                    return redirect(p)
+            for slot in ("step", "ingredient"):
+                tokens = r.POST.getlist(f"{slot}_release")
+                if not tokens:
+                    continue
+                candidates = list(
+                    b.memories.select_for_update().filter(public=False, **{f"{slot}_page": p})
+                )
+                for token in tokens:
+                    item = next((m for m in candidates if memories.matches(r, token, m, p)), None)
+                    if not item:
+                        messages.error(
+                            r,
+                            t(
+                                "照片预览已变化或过期。还没发布，请重新核对。",
+                                "Photo preview changed or expired. Nothing was published. Please review again.",
+                            ),
+                        )
+                        return redirect(p)
+                    candidates.remove(item)
+                    selected_photos.append(item)
+        Confirmation.record(f, "recipe", p)
+        if community.gate(r, p):
+            return redirect(p)
+        # Check the cover before making this version visible. Never publish a
+        # text-only recipe if the photograph is held for moderation.
+        if not cover.public and community.gate(r, cover):
+            return redirect(p)
+        if not b.public:
+            b.hide_memories()
+        p.approved = True
+        p.save(update_fields=["approved"])
+        b.public = True
+        b.save(update_fields=["public"])
+        if not cover.public:
+            Confirmation.record(f, "photo-public", cover.portrait)
+            cover.public = True
+            cover.revision += 1
+            cover.save(update_fields=["revision", "public"])
+        for item in selected_photos:
+            if not memories.release(r, item):
+                messages.info(r, t("有照片仍在私藏。", "Some photos are still private."))
+        if not from_editor:
+            cover_cache.after_change(b.pk)
+        if Family.objects.filter(pk=f.pk, has_published=False).update(has_published=True):
+            r.session["first_publication"] = p.pk
+            return redirect("celebrate", pk=b.pk, v=p.number)
+        messages.success(r, t("已发布", "Published"))
+    return redirect(p)
 
 
 @require_POST
@@ -1127,6 +1551,8 @@ def action(r, pk, v):
                 b.save(update_fields=["public", "proposal"])
                 Tribute.objects.filter(page__book=b).update(enabled=False)
                 b.pages.update(approved=False)
+                cover_cache.after_change(b.pk)
+                b.hide_memories()
                 for case in b.report_set.filter(kind="page", state__in=["held", "appealed"]):
                     community.audit(case, r, "removed" if case.decision else "cancelled")
                 mail.Correspondence.objects.filter(page__book=b, state="pending").update(
@@ -1139,95 +1565,7 @@ def action(r, pk, v):
             and not p.approved
             and (b.latest == p or community.cases(p).filter(state="cleared").exists())
         ):
-            pride = p.doc.get("pride", "").strip() or r.POST.get("pride", "").strip()
-            if not (
-                r.POST.get("consent")
-                and 0 < len(pride) <= 180
-                and "\x00" not in pride
-                and not intake.missing(p.doc)
-            ):
-                messages.error(
-                    r,
-                    t(
-                        "请亲手写下骄傲宣言，核对食材或实际做法，并核对授权。",
-                        "Write your own pride line, check the ingredients or cooking details, and confirm permission.",
-                    ),
-                )
-                return redirect(p)
-            with transaction.atomic():
-                if not p.doc.get("pride"):
-                    p.doc["pride"] = pride
-                    p.translations = {}
-                try:
-                    places.apply(p.doc)
-                    protocol.parse(json.dumps({"format": "mama/1", "recipe": p.doc}))
-                except (ValueError, ValidationError):
-                    return HttpResponse(
-                        t("请重新核对文档格式。", "Check the document format."), status=400
-                    )
-                rule = ingredients.assess(p.doc, p.translations)
-                if rule >= ingredients.Rule.PRIVATE or (
-                    rule == ingredients.Rule.CHECK and r.POST.get("consent") != "reviewed"
-                ):
-                    messages.error(r, ingredients.notice(rule))
-                    return redirect(p)
-                if safety.denied([p.doc, p.translations, p.credits], channel="publish"):
-                    messages.error(r, safety.message())
-                    return redirect(p)
-                p.save(update_fields=["doc", "translations"])
-                cover = None
-                if "cover_release" in r.POST:
-                    if p.photo:
-                        cover = (
-                            b.memories.select_for_update()
-                            .filter(portrait_id=p.portrait_id, kind="photo", public=False)
-                            .first()
-                        )
-                    if not cover or not memories.matches(r, r.POST["cover_release"], cover, p):
-                        messages.error(
-                            r,
-                            t(
-                                "照片预览已变化或过期。还没发布，请重新核对。",
-                                "Photo preview changed or expired. Nothing was published. Please review again.",
-                            ),
-                        )
-                        return redirect(p)
-                selected_steps = []
-                if tokens := r.POST.getlist("step_release"):
-                    candidates = list(b.memories.select_for_update().filter(step_page=p, public=False))
-                    for token in tokens:
-                        item = next((m for m in candidates if memories.matches(r, token, m, p)), None)
-                        if not item:
-                            messages.error(r, t("步骤照片已变化，请重新核对。", "Step photos changed. Please review again."))
-                            return redirect(p)
-                        candidates.remove(item)
-                        selected_steps.append(item)
-                if rule == ingredients.Rule.CHECK:
-                    Confirmation.record(f, "ingredients", p)
-                Confirmation.record(f, "recipe", p)
-                if community.gate(r, p):
-                    return redirect(p)
-                # A text hold must never expose the independent photo link.
-                if cover and not memories.release(r, cover):
-                    messages.info(
-                        r,
-                        t(
-                            "封面照仍在私藏，菜谱先以文字分享。",
-                            "Your photo stays private. The recipe will be shared without it.",
-                        ),
-                    )
-                for item in selected_steps:
-                    if not memories.release(r, item):
-                        messages.info(r, t("有步骤照片仍在私藏。", "Some step photos are still private."))
-                p.approved = True
-                p.save(update_fields=["approved"])
-                b.public = True
-                b.save(update_fields=["public"])
-                if Family.objects.filter(pk=f.pk, has_published=False).update(has_published=True):
-                    r.session["first_publication"] = p.pk
-                    return redirect("celebrate", pk=b.pk, v=p.number)
-                messages.success(r, t("已发布", "Published"))
-            return redirect(p)
+            return publish_recipe(r, p)
     if not b.public or not p.approved or b.hidden:
         raise Http404
     if a in ("agree", "unagree"):
@@ -1273,9 +1611,9 @@ def action(r, pk, v):
         messages.success(
             r,
             t(
-                f"已把第 {p.number} 版的做法捎给原家庭。",
-                f"Version {p.number} shared with the original family.",
-            ),
+                "已把第 {version} 版的做法捎给原家庭。",
+                "Version {version} shared with the original family.",
+            ).format(version=p.number),
         )
     elif a == "practice":
         if b.family == f:
@@ -1344,7 +1682,10 @@ def action(r, pk, v):
         if form.errors:
             return detail(r, pk, v, form)
         if d["kind"] in ("success", "attempt") and f == b.family:
-            return HttpResponse("Independent households only", status=400)
+            return HttpResponse(
+                t("只有其他家庭可以记录复现。", "Only another family can record a recreation."),
+                status=400,
+            )
         try:
             with transaction.atomic():
                 if Note.objects.filter(
@@ -1480,6 +1821,7 @@ def story_languages(r, pk):
         pk=pk,
         book__family=me(r),
         book__hidden=False,
+        book__public=True,
         public=True,
         portrait__isnull=True,
     )
@@ -1495,6 +1837,8 @@ def story_languages(r, pk):
 
 def edit_languages(r, page, *, story=False):
     # A story can have a different language from every version of its recipe.
+    if not story:
+        page.translations = translations.saved_bundle(page)
     source = [page.text] if story else translations.lines(page.doc)
     original = "" if story else translations.primary(page.doc["language"])
     raw = ""
@@ -1507,6 +1851,7 @@ def edit_languages(r, page, *, story=False):
                 p=page,
                 source=source,
                 story=story,
+                translation_languages=list(translation_languages()),
                 origin=None if story else translations.origin(page.doc),
                 raw=raw,
                 original=original,
@@ -1534,8 +1879,10 @@ def edit_languages(r, page, *, story=False):
                 updated = {}
             elif remove in page.translations:
                 updated = {k: v for k, v in page.translations.items() if k != remove}
-            elif not remove and r.POST.get("reviewed"):
-                updated = translations.validate_lines(raw, source, original, page.translations)
+            elif not remove:
+                updated = translations.validate_lines(
+                    raw, source, original, page.translations, require_english=story
+                )
             else:
                 raise ValueError
             if not remove and safety.denied(updated, channel="translation"):

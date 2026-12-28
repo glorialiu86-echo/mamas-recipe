@@ -2,18 +2,17 @@
 {% block title %}{% say "家庭通信" "Family correspondence" %} · Mama’s Recipe{% endblock %}
 {% block main %}
 <article class="narrow correspondence">
-<a href="/inbox/">← {% say "家里的信箱" "Family inbox" %}</a>
+<a href="/inbox/">← {% say "家里的信箱" "Our family inbox" %}</a>
 <section class="paper post">
-<small>{% say "家庭通信" "Family correspondence" %} · {{ thread.created|date:"Y.m.d" }}</small>
+<small>{{ thread.created|date:"SHORT_DATE_FORMAT" }}</small>
 <h1>{{ thread.other }}</h1>
-{% if thread.source_visible %}<a href="{{ thread.page.get_absolute_url }}">{{ thread.page.doc.title }} · v{{ thread.page.number }}</a>{% endif %}
+{% if thread.source_visible %}<a href="{{ thread.page.get_absolute_url }}">{{ thread.page.doc.title }}</a>{% endif %}
 <p>{{ thread.reason_text }}</p>
 {% if thread.state == 'pending' %}
 <form method="post">{% csrf_token %}
 {% if thread.received %}
 {% if thread.source_visible %}
-<h3>{% say "愿意和这家人通信吗？" "Would you like to exchange letters?" %}</h3>
-<p>{% say "同意后，两家的管理员都能写信。你可以先放一放，也可以直接婉拒，无需解释。" "Both family managers can write once you accept. Take your time or decline without explaining." %}</p>
+<p>{% say "同意后，两家的管理员都能写信。" "Both family managers can write once you accept." %}</p>
 <button name="action" value="accept">{% say "同意通信" "Accept request" %}</button>
 {% else %}<p>{% say "这道菜已不再公开，暂时无法同意。" "This page is unavailable, so the request cannot be accepted." %}</p>{% endif %}
 <button class="plain" name="action" value="decline">{% say "婉拒并停止联系" "Decline and prevent further requests" %}</button>
@@ -24,10 +23,10 @@
 <small>{% say "结束后，双方都不能再申请联系。" "Closing prevents new requests in either direction." %}</small>
 </form>
 {% elif thread.state == 'open' %}
+<details class="compose" {% if not letters %}open{% endif %}><summary id="compose-title">{% say "写一封私信" "Write privately" %}</summary>
 <p class="mail-privacy">{% say "来信只在两家管理员的信箱里显示。请保护家人隐私，不要发送住址、证件或未获同意的家事。站内信没有端到端加密。" "Letters appear only in the two managers’ inboxes. Omit addresses, IDs and private details shared without permission. Letters are not end-to-end encrypted." %}</p>
-<details class="compose" {% if not letters %}open{% endif %}><summary>{% say "写一封私信" "Write privately" %}</summary>
 <form method="post" class="write-letter">{% csrf_token %}
-<label>{% say "给这家人写封信" "Write a letter" %}<textarea name="body" rows="6" required maxlength="4000" placeholder="{% say '见字如面。看到你家的这道菜，我想起了……' 'When I saw your family’s dish, it reminded me of…' %}"></textarea></label>
+<textarea aria-labelledby="compose-title" name="body" rows="6" required maxlength="4000" placeholder="{% say '见字如面。看到你家的这道菜，我想起了……' 'When I saw your family’s dish, it reminded me of…' %}"></textarea>
 <button name="action" value="write">{% say "私下寄出" "Send privately" %}</button>
 </form></details>
 <details class="stop-post"><summary>{% say "停止通信" "End correspondence" %}</summary>
@@ -40,11 +39,11 @@
 </section>
 {% for letter in letters %}
 <section class="paper post">
-<small>{{ letter.sender }}　·　{{ letter.created|date:"Y.m.d H:i" }} UTC</small>
+<small>{{ letter.sender }}　·　{{ letter.created|date:"SHORT_DATETIME_FORMAT" }} UTC</small>
 <p class="private-body" translate="no">{{ letter.body }}</p>
 {% if letter.sender_id != user.family.id %}<details><summary>{% say "举报这封信" "Report this letter" %}</summary>
 <form method="post">{% csrf_token %}<input type="hidden" name="letter" value="{{ letter.pk }}">
-<label><input type="checkbox" required name="disclose" value="yes">{% say "同意将这一封信的内容与署名交给维护者核查，同时停止通信。" "Share this letter and sender with moderators and end correspondence." %}</label>
+<p>{% say "维护者会收到这封信和署名，双方将停止通信。" "Share this letter and sender with moderators and end correspondence." %}</p>
 <button name="action" value="report">{% say "举报并停止通信" "Report and close" %}</button></form></details>{% endif %}
 </section>
 {% endfor %}

@@ -77,12 +77,8 @@ def info(request, page, card=None):
             title = manual.get(title, title)
         else:
             cached = CoverTranslation.objects.filter(pk=covers.identity(page, lang)).first()
-            if (
-                cached
-                and covers.usable(page, cached.ready)
-                and (not highlights or cached.ready.get("highlights"))
-            ):
-                highlights = cached.ready.get("highlights", [])
+            if cached and covers.usable(page, cached.ready):
+                # Only family-provided translations can replace recipe details.
                 title = cached.ready["title"]
                 translated = True
             else:
@@ -90,8 +86,7 @@ def info(request, page, card=None):
     show_role = bool(
         doc.get("relation")
         and not any(
-            name and (name in doc["pride"].casefold() or name in title.casefold())
-            for name in names
+            name and (name in doc["pride"].casefold() or name in title.casefold()) for name in names
         )
     )
     photo = ""
@@ -116,7 +111,7 @@ def info(request, page, card=None):
         mask=photo + "&mask=1" if portrait and "mask" in portrait.sizes else "",
         title=title,
         highlights=highlights,
-        machine_highlights=translated,
+        machine_title=translated,
         fallback=fallback,
         quote=doc["pride"],
         family=page.book.family.name,

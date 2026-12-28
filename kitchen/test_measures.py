@@ -7,6 +7,25 @@ from .models import Page
 
 
 class HouseholdMeasures(TestCase):
+    def test_written_counts_do_not_hide_changed_quantities(self):
+        source = ["炒一炒，五阶", "一个", "十二次，18 g"]
+        target = ["5階層", "1個", "12回、18 g"]
+        self.assertTrue(translations.matching_measures(source, target))
+        self.assertTrue(translations.matching_measures(target, source))
+        for wrong in ("2回、18 g", "12回、18 kg", "12回、19 g", "12回"):
+            self.assertFalse(translations.same_numbers(source[-1], wrong))
+        self.assertFalse(translations.same_numbers("五阶", "6階層"))
+        self.assertFalse(translations.same_numbers("一百次", "1回"))
+
+    def test_written_numbers_across_recipe_languages(self):
+        for word in ("五", "five", "cinco", "quinto", "cinq", "quinta", "fünf", "다섯"):
+            self.assertTrue(translations.same_numbers(word, "5階層"))
+            self.assertTrue(translations.same_numbers("5階層", word))
+            for wrong in ("50", "6", "5 g", "5%", "-5", "5/6", "5°C"):
+                self.assertFalse(translations.same_numbers(word, wrong))
+        self.assertFalse(translations.same_numbers("someone", "1"))
+        self.assertFalse(translations.same_numbers("five, 12 kg", "5, 12 g"))
+
     share_memory = tests.Journey.share_memory
     publish = tests.Journey.publish
 
@@ -36,16 +55,35 @@ class HouseholdMeasures(TestCase):
                     country="CN",
                     region="浙江",
                     ingredients=self.rows,
+                    steps=["把食材拌匀。"],
                     yield_text="2份",
                 ),
             )
         )
         preview = self.client.post("/record/", {"import": "", "raw": self.raw})
         self.assertContains(preview, "≈ 10 g")
-        self.client.post("/record/", {"preview": preview.context["token"], "pride": "TEST"})
+        self.client.post(
+            "/record/", {"preview": preview.context["token"], "pride": "TEST", "relation": "妈妈"}
+        )
         self.p = Page.objects.get()
         self.url = self.p.get_absolute_url()
         self.publish()
+
+    def test_multipart_pride_matches_editor_lines_before_length_validation(self):
+        url = self.p.book.get_absolute_url() + "edit/?revise=1"
+        pride = "家" * 89 + "\n" + "味" * 90
+        posted = pride.replace("\n", "\r\n")
+        payload = {
+            "preview": self.client.get(url).context["token"],
+            "pride": posted,
+            "editor_translations": tests.translated_document(dict(self.p.doc, pride=pride)),
+        }
+        response = self.client.post(url, payload, HTTP_X_ALBUM_SAVE="preview")
+        self.assertEqual(response.status_code, 200, response.content)
+        saved = self.p.book.latest
+        self.assertEqual(saved.doc["pride"], pride)
+        self.assertIn(pride, saved.translations["en"])
+        self.assertTrue(forms.Review({"pride": posted + "！"}).has_error("pride", "max_length"))
 
     def test_roundtrip(self):
         page = self.anon.get(self.url, HTTP_ACCEPT_LANGUAGE="zh-CN")
@@ -107,7 +145,7 @@ class HouseholdMeasures(TestCase):
 
     def test_album_control(self):
         manage = self.p.book.get_absolute_url() + "memories/"
-        self.client.post(manage, dict(photos=[tests.sample_image()], permission="on", measure="on"))
+        self.client.post(manage, dict(photos=[tests.sample_image()], measure="on"))
         photo = self.p.book.memories.get(kind="measure")
         link = photo.get_absolute_url()
         self.assertNotContains(self.anon.get(self.url), link)

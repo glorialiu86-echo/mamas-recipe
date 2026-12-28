@@ -22,9 +22,6 @@ def options():
             name=t("善良", "Good"),
             why=t("我希望全世界都能吃到这个。", "I want the whole world to taste this."),
             note=t("这是一份值得传承的家庭食谱。", "A family recipe worth passing down."),
-            photo=t(
-                "请上传一张家人与菜品的合照。", "Please share a photo of your family with the dish."
-            ),
         ),
         dict(
             key="evil",
@@ -34,10 +31,6 @@ def options():
                 "I want the whole world to know what I had to eat.",
             ),
             note=t("这是一份值得存证的家庭食谱。", "A family recipe worth keeping on record."),
-            photo=t(
-                "如有历史影像资料，请一并提交。",
-                "Please include any surviving photographic evidence.",
-            ),
         ),
         dict(
             key="neutral",
@@ -47,10 +40,6 @@ def options():
                 "I have no idea what they’re doing, but they look very confident.",
             ),
             note=t("这是一份值得研究的家庭食谱。", "A family recipe worth studying."),
-            photo=t(
-                "请尽可能记录现场情况，以便后续研究。",
-                "Please document the scene for further research.",
-            ),
         ),
     ]
 

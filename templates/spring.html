@@ -1,14 +1,11 @@
 {% extends 'base.html' %}{% load words %}
 {% block title %}{% say "春节回家，采访一下妈妈" "Interview Mum this Lunar New Year" %} · Mama’s Recipe{% endblock %}
-{% block social %}{% say "春节回家，采访一下妈妈" "Interview Mum this Lunar New Year" as headline %}{% include 'social.html' with path="/spring/" summary="Come for the recipes. Stay for the love." %}{% endblock %}
+{% block social %}{% say "春节回家，采访一下妈妈" "Interview Mum this Lunar New Year" as headline %}{% say "献给那些掌握着独门烹饪技术，却从未意识到自己有多厉害的爸爸妈妈、爷爷奶奶" "Dedicated to all the moms, dads, grandmas, and grandpas around the world who have mastered extraordinary cooking techniques without ever realizing how special they are." as motto %}{% include 'social.html' with path="/spring/" summary=motto %}{% endblock %}
 {% block main %}
+{% family_invitation request as invite %}
 {% include 'spring_hero.html' with special=True %}
 <div class="narrow">
 {% include 'questions.html' %}
-<details class="holiday-guide"><summary>{% say "站在灶台旁，问这几句" "Questions by the stove" %}</summary>
-{% include 'guide.html' %}
-<a class="btn" href="{% if user.is_authenticated %}/record/{% else %}/start/{% endif %}">{% say "带上采访指令" "Take the prompts" %} →</a>
-</details>
 </div>
 {% include "spring_benefits.html" %}
 <section class="honor">

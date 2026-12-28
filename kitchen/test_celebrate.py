@@ -3,7 +3,7 @@ from django.core.cache import cache
 from django.test import TestCase
 from django.utils.translation import override
 
-from . import relationships
+from . import relationships, tests
 from .models import Book, Family, Page
 
 
@@ -34,6 +34,7 @@ class FirstPublication(TestCase):
                 ingredients=[dict(name="样本", amount="", unit="")],
                 steps=["样本"],
                 cues="待问",
+                tools="",
                 conditions="不清楚",
                 yield_text="",
                 storage="",
@@ -43,12 +44,9 @@ class FirstPublication(TestCase):
         )
 
     def publish(self, page):
-        return self.client.post(
-            page.get_absolute_url() + "action/", dict(action="publish", consent="yes")
-        )
+        return self.client.post(page.get_absolute_url() + "action/", tests.publication(self.client,page))
 
     def test_once_per_family(self):
-        self.client.post(self.url + "action/", dict(action="publish"))
         self.assertFalse(Family.objects.get().has_published)
         held = self.draft()
         held.doc["pride"] = "Contact me: test@example.org"
@@ -60,7 +58,10 @@ class FirstPublication(TestCase):
         resp = self.client.get(path, HTTP_ACCEPT_LANGUAGE="zh-CN")
         self.assertContains(resp, "你为妈妈")
         self.assertContains(resp, "一个全球后援会！")
-        self.assertContains(resp, "炫耀一下")
+        self.assertContains(resp, "已公开")
+        self.assertContains(resp, self.url + "card/#share", count=1)
+        self.assertContains(resp, "分享")
+        self.assertNotContains(resp, self.url + "thanks/setup/")
         self.assertContains(resp, self.family.get_absolute_url())
         self.assertRedirects(self.client.get(path), self.url, fetch_redirect_response=False)
         self.client.post(self.url + "action/", dict(action="withdraw"))

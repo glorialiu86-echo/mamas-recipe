@@ -121,7 +121,7 @@ def public(obj):
     if isinstance(obj, Tribute):
         return obj.enabled and public(obj.page)
     if isinstance(obj, Memory):
-        return obj.public and not obj.book.hidden
+        return obj.public and obj.can_share
     page = obj if isinstance(obj, Page) else obj.page
     return (
         page.approved
@@ -154,6 +154,14 @@ def cases(obj):
 def gate(request, obj):
     _, owner, _, data, pic = scope(obj)
     latest = cases(obj).order_by("-pk").first()
+    if latest is None and isinstance(obj, Page) and obj.number > 1:
+        # A resubmission creates a new revision. Honor a decision only for
+        # identical recipe content on the immediately preceding revision.
+        prior = obj.book.pages.filter(number=obj.number - 1).first()
+        if prior and fingerprint(prior) == fingerprint(obj):
+            previous = cases(prior).order_by("-pk").first()
+            if previous and previous.state == "cleared":
+                latest = previous
     payload = [owner.name, data]
     level, _ = safety.evaluate(payload)
     if level == safety.Decision.BLOCK or (pic and media.prohibited(pic.checksum)):
@@ -395,6 +403,9 @@ def take_down(obj):
         if not obj.book.pages.filter(approved=True).exists():
             obj.book.public = False
             obj.book.save(update_fields=["public"])
+            obj.book.hide_memories()
+        else:
+            obj.book.hide_memories(page=obj)
         obj.correspondence_set.filter(state="pending").update(state="closed")
     elif isinstance(obj, Memory):
         obj.public = False

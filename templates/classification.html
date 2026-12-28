@@ -1,17 +1,9 @@
 {% load words %}
 <div class="classification side-{{ b.alignment }}" id="classification">
-{% if owner %}
-<details><summary><i></i>{% say "菜谱阵营" "Recipe alignment" %} · {{ classification.name }} ✎</summary>
-<form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}
-{% alignment_picker b.alignment False %}
-{% if b.agreements.exists %}<small>{% say "更改阵营会清除旧判定的赞同。" "Changing alignment clears agreement with the old choice." %}</small>{% endif %}
-<button name="action" value="classify">{% say "保存判定" "Save choice" %}</button></form></details>
-{% else %}
 <span><i></i>{% say "菜谱阵营" "Recipe alignment" %} · {{ classification.name }}</span>
-{% endif %}
 {% if in_season %}<span class="verdict">{{ classification.why }}</span>{% endif %}
 {% if in_season or agreed %}
-{% if in_season %}<small>{{ b.agreements.count }} {% say "人赞同" "agree" %}</small>{% endif %}
+{% if in_season %}<small>{{ b.agreements.count|display_count }} {% say "人赞同" "agree" %}</small>{% endif %}
 {% if not owner and not blocked %}
 {% if user.is_authenticated %}
 <form method="post" action="{{ p.get_absolute_url }}action/">{% csrf_token %}

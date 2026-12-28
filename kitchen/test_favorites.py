@@ -11,7 +11,7 @@ class Favorites(TestCase):
 
     def setUp(self):
         tests.Journey.setUp(self)
-        self.save(image=tests.sample_image(), permission="on")
+        self.save(image=tests.sample_image())
         self.publish()
         self.reader = self.other.family
         self.reader.home_country = "US"
@@ -26,15 +26,16 @@ class Favorites(TestCase):
             self.anon.get(self.url_list), "/login/?next=/mine/stars/", fetch_redirect_response=False
         )
         self.assertNotContains(self.client.get(self.url_list), self.form["pride"])
-        self.assertContains(self.guest.get(self.reader.get_absolute_url()), self.url_list)
+        self.assertContains(self.guest.get("/mine/account/"), self.url_list)
         self.assertNotContains(self.anon.get(self.home.get_absolute_url()), self.url_list)
         new = self.book.pages.create(number=2, doc={**self.p.doc, "pride": "UNPUBLISHED"})
         response = self.guest.get(self.url_list)
         self.assertIn("no-store", response["Cache-Control"])
         self.assertContains(response, self.form["pride"])
-        self.assertNotContains(response, self.url + "picture/")
-        self.book.memories.filter(kind="photo").update(public=True)
-        self.assertContains(self.guest.get(self.url_list), self.url + "picture/")
+        self.assertContains(response, self.url + "picture/")
+        cover = self.book.memories.get(kind="photo")
+        self.client.post(cover.get_absolute_url() + "change/", {"action": "hide"})
+        self.assertNotContains(self.guest.get(self.url_list), self.url + "picture/")
         self.assertNotContains(response, "UNPUBLISHED")
         new.approved = True
         new.save()

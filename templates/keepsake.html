@@ -1,3 +1,4 @@
 {% load words %}
 {% if item.portrait_id %}<img loading="lazy" src="{{ item.get_absolute_url }}image/{% if compact_image %}?thumb=1{% endif %}" alt="{% if item.kind == 'measure' %}{% say '用量示范照' 'Measurement photo' %}{% else %}{% say '家庭照片' 'Family photo' %}{% endif %}">
-{% else %}<small>{{ item.kind|memory_label }}</small><p class="memory" dir="auto">{{ item.text|linebreaksbr }}</p>{% endif %}
+{% elif single_story != 1 or item.kind != "story" %}<small>{{ item.kind|memory_label }}</small>{% endif %}
+{% if item.text %}<p class="memory" dir="auto">{% memory_line p item as text %}{{ text|linebreaksbr }}</p>{% endif %}

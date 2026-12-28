@@ -1,21 +1,42 @@
 import json
+import re
 import time
 from pathlib import Path
 from unittest.mock import patch
 
+from django.core import mail
 from django.core.cache import cache
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 
 from .models import Family, Memory, Page
 
 
+def signup_code_from_mail(email):
+    message = mail.outbox[-1]
+    assert [recipient.lower() for recipient in message.to] == [email.lower()]
+    return re.search(r"(?<!\d)\d{6}(?!\d)", message.body).group()
+
+
+def request_signup_code(client, email):
+    response = client.post("/signup/code/", {"username": email})
+    assert response.status_code == 200
+    return signup_code_from_mail(email)
+
+
+@override_settings(LEGACY_GUEST_PREVIEW=True)
 class GuestPreview(TestCase):
     def setUp(self):
         cache.clear()
         self.raw = (Path(__file__).parent / "fixtures/chatgpt-draft.txt").read_text()
-        self.entry = dict(
+
+    def signup_entry(self, token):
+        email = "sample@example.com"
+        return dict(
+            guest_token=token,
+            code=request_signup_code(self.client, email),
             enter="signup",
-            username="sample",
+            username=email,
+            nickname="小汤圆",
             family="Home",
             authority="on",
             country="CN",
@@ -38,8 +59,9 @@ class GuestPreview(TestCase):
                 chinese = client.get(path, HTTP_ACCEPT_LANGUAGE="zh-CN", **options).context[
                     "prompt"
                 ]
-                self.assertIn("还没保存", chinese)
-                self.assertIn("纯文本代码块", chinese)
+                self.assertIn("收到第二段指令后再整理", chinese)
+                self.assertNotIn(link, chinese)
+                self.assertNotIn("SECRET", chinese)
                 self.assertNotIn("SECRET", context["prompt"])
                 self.assertNotIn(link, context["export_prompt"])
                 self.assertNotIn("$schema", context["prompt"])
@@ -94,7 +116,7 @@ class GuestPreview(TestCase):
                 packet = protocol.parse(raw, interview=True)
                 preview = self.client.post("/start/", {"raw": raw}, HTTP_ACCEPT_LANGUAGE="zh-CN")
                 doc = preview.context["doc"]
-                self.assertFalse(preview.context["gaps"])
+                self.assertCountEqual(preview.context["gaps"], ["与我的关系", "骄傲宣言"])
                 self.assertFalse(doc["pride"])
                 self.assertFalse(preview.context["entries"])
                 self.assertNotIn("考第一", raw)
@@ -159,11 +181,11 @@ class GuestPreview(TestCase):
         self.assertIn("no-store", preview["Cache-Control"])
         self.assertNotIn("团圆汤", str(dict(self.client.session)))
         self.assertFalse(Family.objects.exists())
-        entry = dict(self.entry, guest_token=preview.context["token"])
+        entry = self.signup_entry(preview.context["token"])
         retry = self.client.post("/start/keep/", {**entry, "password2": "oops"})
         self.assertContains(retry, "团圆汤")
         self.assertEqual(retry.context["device_copy"], preview.context["device_copy"])
-        self.assertNotIn(self.entry["password1"], retry.context["device_copy"])
+        self.assertNotIn(entry["password1"], retry.context["device_copy"])
         review = self.client.post("/start/keep/", entry)
         self.assertContains(review, "id_pride")
         self.assertFalse(Page.objects.exists())
@@ -198,7 +220,8 @@ class GuestPreview(TestCase):
         with patch("django.core.signing.time.time", return_value=time.time() + 1802):
             self.assertRedirects(self.client.post(path, entry), "/start/")
         review = self.client.post(path, entry)
-        self.assertContains(review, "TEST ALBUM")
+        self.assertEqual(review.wsgi_request.user.family, family)
+        self.assertNotContains(review, "TEST ALBUM")
         self.assertContains(review, "团圆汤")
         self.assertFalse(self.client.get(path).json())
         self.assertRedirects(self.client.post(path, entry), "/start/")
@@ -217,7 +240,7 @@ class GuestPreview(TestCase):
         third = preview("SECOND_DISH")
         self.assertNotEqual(second, third)
         self.assertNotIn("SECOND_DISH", str(dict(self.client.session)))
-        review = self.client.post(path, dict(self.entry, guest_token=first))
+        review = self.client.post(path, self.signup_entry(first))
         self.assertEqual(review.context["doc"]["title"], "FIRST_DISH")
         family = Family.objects.get()
         entry = dict(enter="continue", album=str(family.pk))
@@ -240,12 +263,9 @@ class GuestPreview(TestCase):
             second = self.client.post("/start/", dict(raw=self.raw)).context["token"]
         with patch("time.time", return_value=now + 1802):
             path = "/start/keep/"
-            self.assertRedirects(
-                self.client.post(path, dict(self.entry, guest_token=first)), "/start/"
-            )
-            self.assertContains(
-                self.client.post(path, dict(self.entry, guest_token=second)), "团圆汤"
-            )
+            entry = self.signup_entry(first)
+            self.assertRedirects(self.client.post(path, entry), "/start/")
+            self.assertContains(self.client.post(path, dict(entry, guest_token=second)), "团圆汤")
             self.assertNotIn("guest_preview", self.client.session)
 
     def test_upgrade_then_logout_clears_remaining_previews(self):
@@ -255,7 +275,7 @@ class GuestPreview(TestCase):
         session.save()
         second = self.client.post("/start/", dict(raw=self.raw)).context["token"]
         path = "/start/keep/"
-        self.assertContains(self.client.post(path, dict(self.entry, guest_token=first)), "团圆汤")
+        self.assertContains(self.client.post(path, self.signup_entry(first)), "团圆汤")
         album = Family.objects.get()
         self.assertEqual(self.client.get(path).json()["album"], album.pk)
         self.client.post("/logout/")
@@ -270,7 +290,7 @@ class GuestPreview(TestCase):
             Client(enforce_csrf_checks=True).post("/start/", {"raw": self.raw}).status_code, 403
         )
         token = self.client.post("/start/", dict(raw=self.raw)).context["token"]
-        entry = dict(self.entry, guest_token=token)
+        entry = self.signup_entry(token)
         self.assertRedirects(Client().post("/start/keep/", entry), "/start/")
         self.assertRedirects(
             self.client.post("/start/keep/", {**entry, "guest_token": token + "x"}), "/start/"
@@ -289,7 +309,40 @@ class GuestPreview(TestCase):
         self.assertEqual(self.client.post("/start/keep/", {"enter": "login"}).status_code, 429)
 
 
+@override_settings(LEGACY_GUEST_PREVIEW=True)
 class InterviewLanguages(TestCase):
+    def test_optional_media_uses_the_site_controls(self):
+        from .locales import LANGUAGES, READING
+
+        for code, _ in LANGUAGES:
+            with self.subTest(code=code):
+                response = self.client.get("/start/", HTTP_ACCEPT_LANGUAGE=code)
+                prompt = response.context["prompt"]
+                if code == "zh-hans":
+                    self.assertNotIn("每一步拍张照片", prompt)
+                    self.assertIn("可以建议我拍下来", prompt)
+                    self.assertNotIn("管理记忆", prompt)
+                    self.assertIn("根据实际能识别的照片、视频和录音交流", prompt)
+                    self.assertIn("保留家人的原话和真实做法", prompt)
+                    labels = ()
+                else:
+                    self.assertIn("The website doesn’t take video", prompt)
+                    labels = [
+                        READING[key].get(code, key)
+                        for key in (
+                            "Step photo",
+                            "Measurement photo",
+                        )
+                    ]
+                for label in labels:
+                    self.assertIn(f"“{label}”", prompt)
+                combined = prompt + response.context["export_prompt"]
+                self.assertNotRegex(
+                    combined,
+                    r"(?i)确认后|确认文字|先问过家人|ask for permission|agreed to being recorded|confirmed|ask me to paste",
+                )
+                self.assertNotIn("$schema", prompt)
+
     def test_interface_language_is_not_recipe_evidence(self):
         from .locales import LANGUAGES, READING
 
@@ -304,11 +357,11 @@ class InterviewLanguages(TestCase):
                 self.assertNotIn("“Organize recipe”", prompt)
                 self.assertNotIn("$schema", prompt)
                 self.assertIn("Never suggest, complete, polish or write my line of pride", prompt)
-                self.assertIn("Start now by asking only", prompt)
+                self.assertIn("which family dish I want to record today", prompt)
                 export = start.context["export_prompt"]
                 self.assertIn("$schema", export)
                 self.assertIn("Preserve original language", export)
-                self.assertIn("not evidence", export.splitlines()[0])
+                self.assertIn("Do not translate the recipe", export.splitlines()[0])
                 error = client.post("/start/", {"raw": "PRIVATE_TRIAL_BAD_FORMAT"})
                 self.assertIn(export, error.context["repair"])
                 self.assertNotIn("PRIVATE_TRIAL_BAD_FORMAT", error.context["repair"])
@@ -344,5 +397,73 @@ class InterviewLanguages(TestCase):
         for key in ("region", "country", "steps", "pride"):
             self.assertFalse(doc[key])
         self.assertContains(preview, "两根手指捏一撮")
-        self.assertContains(preview, "自分だけのプレビュー")
+        self.assertContains(preview, "確認して編集")
+        self.assertNotContains(preview, "自分だけのプレビュー")
         self.assertFalse(Page.objects.exists())
+
+
+class FamilyInvitations(TestCase):
+    def test_local_examples_and_matching_language_only(self):
+        from .invitations import DISHES, LINES, invitation
+        from .locales import LANGUAGES
+
+        self.assertEqual(set(LINES), {code for code, _ in LANGUAGES})
+        for language in LINES:
+            self.assertEqual(len(set(invitation(language, "")["dishes"])), 3)
+        for region in DISHES.keys() - LINES.keys():
+            language = region.split("-")[0]
+            if language == "zh":
+                language = "zh-hans"
+            self.assertEqual(invitation(language, region)["dishes"], DISHES[region])
+        self.assertEqual(invitation("es", "en-US, es-MX;q=0")["dishes"], DISHES["es"])
+        self.assertEqual(invitation("pt", "es-MX, pt-BR;q=0.8")["dishes"], DISHES["pt-br"])
+        for url in ("/", "/spring/"):
+            for dish in DISHES["es-mx"]:
+                with patch(
+                    "django.template.defaultfilters.random_module.choice", return_value=dish
+                ):
+                    response = self.client.get(url, HTTP_ACCEPT_LANGUAGE="es-MX")
+                self.assertContains(response, f"<strong>{dish}</strong>", count=1)
+                for other in set(DISHES["es-mx"]) - {dish}:
+                    self.assertNotContains(response, other)
+
+
+class AccountFirst(TestCase):
+    def test_require_account_before_recording(self):
+        for path, mode in [
+            ("/start/?invitation=PRIVATE", ""),
+            ("/start/?blank=1", "?blank=1"),
+            ("/start/?import=1", "?import=1"),
+            ("/record/", ""),
+        ]:
+            response = self.client.get(path, follow=True)
+            self.assertEqual(response.request["PATH_INFO"], "/login/")
+            self.assertEqual(response.context["next"], "/record/" + mode)
+            self.assertNotContains(response, "PRIVATE")
+            self.assertNotContains(response, 'id="raw"')
+        response = self.client.post("/start/", {"raw": '{"recipe":{"title":"PRIVATE"}}'})
+        self.assertEqual(response.status_code, 302)
+        self.assertNotIn("guest_preview", self.client.session)
+        self.assertFalse(Page.objects.exists())
+
+    def test_guest_entry_and_browse(self):
+        def visit(path):
+            return self.client.get(path, HTTP_ACCEPT_LANGUAGE="zh-CN")
+
+        home = visit("/")
+        self.assertContains(home, "我在采访您！")
+        self.assertNotContains(home, "春节回家，采访一下妈妈")
+        self.assertContains(home, 'href="/start/"', count=1)
+        for page in (home, visit("/about/"), visit("/spring/")):
+            self.assertNotContains(page, "采访指南")
+            self.assertNotContains(page, "站在灶台旁，问这几句")
+        login = visit("/login/?next=/record/")
+        self.assertContains(login, 'href="/signup/?next=%2Frecord%2F"')
+        self.assertContains(login, 'class="browse-back" href="/search/"')
+        self.assertNotContains(login, "先存进自家相册")
+        empty = visit("/search/")
+        self.assertContains(empty, "还没有公开的菜谱")
+        self.assertNotContains(empty, 'id="explore"')
+        self.assertNotContains(empty, 'name="random"')
+        self.assertContains(visit("/search/?q=rice"), 'id="explore"')
+        self.assertContains(visit("/search/?q=rice"), "没找到，换个词试试？")

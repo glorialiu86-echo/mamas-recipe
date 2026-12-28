@@ -35,12 +35,12 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
-    "kitchen.middleware.guard",
     "django.contrib.sessions.middleware.SessionMiddleware",
-    "django.middleware.locale.LocaleMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "kitchen.language.LanguageMiddleware",
+    "kitchen.middleware.guard",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
-    "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -101,6 +101,10 @@ AUTH_PASSWORD_VALIDATORS = [
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
 LANGUAGE_CODE = "en"
+LANGUAGE_COOKIE_AGE = 365 * 86400
+LANGUAGE_COOKIE_SECURE = not DEBUG
+LANGUAGE_COOKIE_HTTPONLY = True
+LANGUAGE_COOKIE_SAMESITE = "Lax"
 
 TIME_ZONE = "UTC"
 
@@ -135,6 +139,10 @@ PHOTO_ROOT = Path(
     os.getenv("PHOTO_ROOT", Path(DATABASES["default"]["NAME"]).resolve().parent / "data" / "photos")
 )
 PHOTO_BUCKET = os.getenv("PHOTO_BUCKET", "")
+PHOTO_SOCKET = os.getenv("PHOTO_SOCKET", "")
+PHOTO_RELAY = bool(PHOTO_SOCKET) or os.getenv("PHOTO_RELAY") == "1"
+if PHOTO_RELAY and not PHOTO_BUCKET:
+    raise ValueError("PHOTO_BUCKET is required for private photo relay")
 PHOTO_ENDPOINT = os.getenv("PHOTO_ENDPOINT", "")
 PHOTO_REGION = os.getenv("PHOTO_REGION", "auto")
 PHOTO_STYLE = os.getenv("PHOTO_STYLE", "path")
@@ -153,6 +161,8 @@ if "test" in sys.argv:
 
     _test_media = tempfile.TemporaryDirectory()
     PHOTO_BUCKET = PHOTO_ACCESS_KEY = PHOTO_SECRET_KEY = ""
+    PHOTO_RELAY = False
+    PHOTO_SOCKET = ""
     PHOTO_ROOT = Path(_test_media.name) / "photos"
     # Threaded image requests need independent connections like the running
     # service. Django otherwise shares a single SQLite in-memory connection
@@ -173,3 +183,5 @@ WHITENOISE_MIMETYPES = {".wasm": "application/wasm", ".mjs": "text/javascript"}
 COVER_QUEUE = os.getenv("MAMA_COVER_QUEUE") == "1" and "test" not in sys.argv
 COVER_DAILY_FEN = int(os.getenv("MAMA_COVER_DAILY_FEN", "0"))
 COVER_RPM = int(os.getenv("MAMA_COVER_RPM", "12"))
+
+SIGNUP_MAIL_SOCKET = os.getenv("SIGNUP_MAIL_SOCKET", "")

@@ -11,6 +11,7 @@ from django.test import TestCase
 from . import media, safety, test_community, tests, translations
 from .models import Family, Memory, Note, Page, PrivateLetter, Report, Tribute
 from .safety import Decision
+from .test_guest import request_signup_code
 
 DENY = "TEST-BLOCKED-CONTENT"
 WAIT = "TEST-REVIEW-CONTENT"
@@ -21,7 +22,7 @@ def simulated(value):
     fields = list(safety.strings(value))
     if DENY in fields:
         return Decision.BLOCK, "test"
-    if WAIT in fields:
+    if any(WAIT in field for field in fields):
         return Decision.REVIEW, "test"
     return normal(value)
 
@@ -41,7 +42,7 @@ class SafetyFlows(TestCase):
         payload = {"recipe": {"title": "TEST", "memories": [{"kind": "story", "text": DENY}]}}
         with self.assertLogs("kitchen.safety", level="WARNING") as logs:
             self.client.post("/record/", {**self.form, "pride": DENY})
-            self.anon.post("/start/", {"raw": json.dumps(payload)})
+            self.client.post("/start/", {"raw": json.dumps(payload)})
             self.client.post("/record/", {"import": "", "raw": json.dumps(payload)})
         self.assertNotIn(DENY, str(logs.output))
         self.assertEqual(len(logs.output), 3)
@@ -74,6 +75,7 @@ class SafetyFlows(TestCase):
 
     def test_story_and_update(self, _):
         self.save()
+        self.publish()
         path = self.p.book.get_absolute_url() + "memories/"
         self.client.post(path, dict(text=DENY))
         self.client.post(
@@ -83,9 +85,9 @@ class SafetyFlows(TestCase):
                 "raw": json.dumps({"recipe": {"memories": [{"kind": "first", "text": DENY}]}}),
             },
         )
-        self.assertFalse(Memory.objects.exists())
+        self.assertFalse(Memory.objects.filter(portrait__isnull=True).exists())
         self.client.post(path, dict(text="TEST"))
-        m = Memory.objects.get()
+        m = Memory.objects.get(kind="story")
         self.client.post(m.get_absolute_url() + "change/", dict(action="edit", text=DENY))
         m.refresh_from_db()
         self.assertEqual(m.text, "TEST")
@@ -93,7 +95,7 @@ class SafetyFlows(TestCase):
         self.assertEqual(Page.objects.count(), 1)
         self.client.post(path, dict(text=WAIT))
         self.assertFalse(Report.objects.exists())
-        m = Memory.objects.get(text=WAIT)
+        m = Memory.objects.get(text="TEST\n\n" + WAIT)
         self.share_memory(m)
         self.assertEqual(Report.objects.get().kind, "memory")
         self.assertEqual(self.anon.get(m.get_absolute_url()).status_code, 404)
@@ -116,8 +118,6 @@ class SafetyFlows(TestCase):
                 action="note",
                 kind="attempt",
                 result=WAIT,
-                consent=1,
-                permission=1,
                 image=tests.sample_image(),
             ),
         )
@@ -132,7 +132,7 @@ class SafetyFlows(TestCase):
 
     def test_legacy_and_late_pride(self, _):
         self.save(pride="")
-        self.client.post(self.url + "action/", dict(action="publish", consent=1, pride=DENY))
+        self.client.post(self.url + "action/", {**tests.publication(self.client, self.p), "pride": DENY})
         self.p.refresh_from_db()
         self.assertFalse(self.p.approved)
         self.assertFalse(self.p.doc["pride"])
@@ -160,11 +160,14 @@ class SafetyFlows(TestCase):
         self.assertEqual([h["after"] for h in row.history], ["appealed", "cleared", "shared"])
 
     def test_families_letters_recreations(self, _):
+        email = "check@example.com"
         self.anon.post(
             "/signup/",
             dict(
                 family=DENY,
-                username="check",
+                username=email,
+                nickname="小米粥",
+                code=request_signup_code(self.anon, email),
                 country="CN",
                 authority="on",
                 password1="sketchOfAnApple998",
@@ -183,13 +186,9 @@ class SafetyFlows(TestCase):
             dict(kind="attempt", result=DENY),
             dict(kind="issue", result=DENY),
         ]:
-            self.guest.post(
-                self.url + "action/", {"action": "note", "consent": "on", "result": "TEST", **extra}
-            )
+            self.guest.post(self.url + "action/", {"action": "note", "result": "TEST", **extra})
         self.assertFalse(Note.objects.exists())
-        self.guest.post(
-            self.url + "action/", dict(action="note", kind="attempt", result=WAIT, consent="on")
-        )
+        self.guest.post(self.url + "action/", dict(action="note", kind="attempt", result=WAIT))
         self.assertTrue(Note.objects.get().hidden)
         self.op.post(self.case(), dict(action="clear", text="checked"))
         with patch("kitchen.safety.evaluate", return_value=(Decision.BLOCK, "test")):
@@ -201,11 +200,9 @@ class SafetyFlows(TestCase):
         self.publish()
         lines = translations.lines(self.p.doc)
         lines[0] = DENY
-        self.client.post(
-            self.url + "languages/", dict(bundle=json.dumps({"en": lines}), reviewed="on")
-        )
+        self.client.post(self.url + "languages/", dict(bundle=json.dumps({"en": lines})))
         self.p.refresh_from_db()
-        self.assertFalse(self.p.translations)
+        self.assertEqual(self.p.translations, {"en": translations.lines(self.p.doc)})
         response = self.client.post(
             self.url + "thanks/setup/", dict(action="preview", relation="custom", custom=DENY)
         )
@@ -213,10 +210,13 @@ class SafetyFlows(TestCase):
         self.assertFalse(Tribute.objects.exists())
 
     def test_confirmed_image_reuse(self, _):
-        self.save(image=tests.sample_image(), permission="on")
+        self.save(image=tests.sample_image())
+        self.publish()
         item = Memory.objects.get()
         self.share_memory(item)
-        raw = tests.sample_image().read()
+        from .forms import photo
+
+        raw = photo(tests.sample_image())
         twin = media.fallback(self.home, raw, None)
         self.anon.post(f"/community/report/memory/{item.pk}/", dict(reason="TEST PHOTO"))
         self.op.post(self.case(), dict(action="remove", text="TEST", prohibit="yes"))
@@ -230,7 +230,6 @@ class SafetyFlows(TestCase):
             "/photos/upload/",
             dict(
                 key=obj.key,
-                permission="on",
                 **{k: SimpleUploadedFile(k + ".jpg", v, "image/jpeg") for k, v in parts.items()},
             ),
         )

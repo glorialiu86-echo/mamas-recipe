@@ -1,0 +1,39 @@
+{% extends 'base.html' %}{% load words %}
+{% block title %}{% say "相册设置" "Album settings" %} · {{ album }}{% endblock %}
+{% block main %}
+<article class="narrow album-settings">
+  <a href="{{ album.get_absolute_url }}">← {{ album }}</a>
+  <h1>{% say "相册设置" "Album settings" %}</h1>
+  <form method="post" id="recorder" action="{% url 'save-recorder' %}#recorder">{% csrf_token %}
+    <h2>{% say "记录者资料" "Recorder profile" %}</h2>
+    {% include "album_fields.html" with form=recorder_form %}
+    <button type="submit">{% say "保存" "Save" %}</button>
+  </form>
+  <form method="post" action="/mine/location/">{% csrf_token %}
+    {{ location_form.as_p }}
+    <a href="/terms/#location">{% say "公开展示、距离与统计" "Public display, distances and totals" %}</a>
+    <button>{% say "保存" "Save" %}</button>
+  </form>
+  <form method="post" action="/language/" id="reading-language">{% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.path }}#reading-language">
+    <label>{% say "阅读语言" "Reading language" %}
+      <select name="reading_language">
+        <option value="">{% say "跟随网站语言" "Match the site language" %}</option>
+        {% for code,name in LANGUAGES %}<option lang="{{ code }}" value="{{ code }}"{% if request.reading_language == code %} selected{% endif %}>{{ name }}</option>{% endfor %}
+      </select>
+    </label>
+    <button>{% say "保存" "Save" %}</button>
+  </form>
+  <form method="post" action="/mine/preferences/" id="preferences">{% csrf_token %}
+    <label>{% say "首页食材屏蔽" "Hide ingredients on home" %}
+      <input type="text" maxlength="1000" name="ingredients" value="{{ album.muted_ingredients|join:', ' }}" placeholder="{% say '例：香菜，牛肉' 'e.g. cilantro, beef' %}">
+    </label>
+    <small>{% say "只影响你的首页，不能用于过敏防护。" "Only your home feed. Not an allergy safeguard." %}</small>
+    <button>{% say "保存" "Save" %}</button>
+  </form>
+  <form method="post" action="{% url 'family-archive' %}" id="archive">{% csrf_token %}
+    <p>{% say "档案含私藏内容和双方私信，请妥善保管。" "This archive includes private material and letters from both sides. Keep it safe." %} <a href="/terms/#archive">{% say "档案说明" "Archive details" %}</a></p>
+    <button>{% say "下载家庭档案" "Download family archive" %}</button>
+  </form>
+</article>
+{% endblock %}

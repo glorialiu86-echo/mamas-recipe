@@ -9,8 +9,9 @@ from django.core.exceptions import ValidationError
 from django.utils.html import format_html
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from . import measures, relationships
+from . import measures, recorder, relationships
 from . import places as geography
+from .email_login import Address, account_key, verified
 from .media import one_fallback_image
 from .models import Book
 from .templatetags.words import say as t
@@ -39,34 +40,123 @@ class HomeLocation(forms.Form):
         return code
 
 
-class Signup(HomeLocation, UserCreationForm):
-    def clean_family(self):
-        from . import safety
-        from .community import risk
+def validate_public_name(value, channel):
+    from . import safety
+    from .community import risk
 
-        value = self.cleaned_data["family"]
-        if safety.denied(value, channel="family", include_review=True):
-            raise ValidationError(safety.message())
-        if risk(value):
-            raise ValidationError(
-                t(
-                    "相册名里请勿放联系方式或链接。",
-                    "Leave links and contact details out of the family name.",
-                )
+    if safety.denied(value, channel=channel, include_review=True):
+        raise ValidationError(safety.message())
+    if risk(value):
+        raise ValidationError(
+            t(
+                "昵称里请勿放联系方式或链接。",
+                "Leave links and contact details out of your nickname.",
             )
-        return value
+            if channel == "nickname"
+            else t(
+                "相册名里请勿放联系方式或链接。",
+                "Leave links and contact details out of the family name.",
+            )
+        )
+    return value
+
+
+class RecorderForm(forms.Form):
+    nickname = forms.CharField(max_length=30)
+    gender = forms.ChoiceField(choices=recorder.gender_choices, required=False)
+    birth_decade = forms.ChoiceField(choices=recorder.decade_choices, required=False)
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        suggestions = recorder.nickname_suggestions()
+        if not self.is_bound and not self.initial.get("nickname"):
+            self.initial = {**self.initial, "nickname": suggestions[0]}
+        nickname = self.fields["nickname"]
+        nickname.label = t("记录者昵称 · 公开", "Recorder’s nickname · public")
+        nickname.widget.attrs.update(
+            {
+                "dir": "auto",
+                "autocomplete": "off",
+                "data-names": json.dumps(suggestions, ensure_ascii=False),
+            }
+        )
+        nickname.help_text = t(
+            "最多 30 字，可以自己改，也可以随机换一个。昵称会随采访指令一起复制。",
+            "Type up to 30 characters or shuffle for another name. Your nickname is copied with the interview instructions.",
+        )
+        self.fields["gender"].label = t("性别 · 选填", "Gender · optional")
+        self.fields["gender"].help_text = t(
+            "性别会随采访指令一起复制，仅帮助 AI 理解亲属关系，不公开、不统计。",
+            "Copied with the interview instructions only to help AI understand family relationships. Never displayed publicly or used in statistics.",
+        )
+        self.fields["birth_decade"].label = t("出生年代 · 选填", "Birth decade · optional")
+        self.fields["birth_decade"].help_text = t(
+            "出生年代会随采访指令一起复制，也用于代际统计，不公开个人出生年代。",
+            "Copied with the interview instructions and used for generational statistics. Your birth decade is not shown publicly.",
+        )
+
+    def clean_nickname(self):
+        return validate_public_name(self.cleaned_data["nickname"], "nickname")
+
+
+class Signup(HomeLocation, RecorderForm, UserCreationForm):
+    username = Address()
+    code = forms.RegexField(
+        r"^[0-9]{6}$",
+        widget=forms.TextInput(
+            attrs={"autocomplete": "one-time-code", "inputmode": "numeric", "maxlength": 6}
+        ),
+    )
+
+    def clean_username(self):
+        address = self.cleaned_data["username"]
+        self.instance.email = address
+        return account_key(address)
+
+    def clean_code(self):
+        code = self.cleaned_data["code"]
+        address = self.instance.email
+        if address and (not self.request or not verified(self.request, address, code)):
+            raise ValidationError(
+                t("验证码错误或已过期，请重新核对。", "Check the code or request a new one.")
+            )
+        return code
+
+    def clean_family(self):
+        return validate_public_name(self.cleaned_data["family"], "family")
 
     family = forms.CharField(max_length=60)
     authority = forms.BooleanField(label_suffix="")
 
     def __init__(self, *args, **kwargs):
+        self.request = kwargs.pop("request", None)
         super().__init__(*args, **kwargs)
         self.order_fields(
-            ["username", "password1", "password2", "family", "country", "region", "authority"]
+            [
+                "username",
+                "code",
+                "password1",
+                "password2",
+                "nickname",
+                "gender",
+                "birth_decade",
+                "family",
+                "country",
+                "region",
+                "authority",
+            ]
         )
-        self.fields["username"].label = t("管理员登录名（不公开）", "Private login name")
+        self.fields["password2"].help_text = ""
+        self.fields["username"].label = t("邮箱（不公开）", "Email (private)")
+        self.fields["code"].label = t("邮箱验证码", "Email verification code")
+        self.fields["username"].error_messages["unique"] = t(
+            "该邮箱已注册，请登录。", "Email already registered. Please sign in."
+        )
         self.fields["family"].label = t(
             "家庭相册名（公开署名）", "Family album name (public credit)"
+        )
+        self.fields["family"].widget.attrs["placeholder"] = t(
+            "例如，小雨的家", "e.g. Grandma’s Table"
         )
         self.fields["authority"].label = format_html(
             '{} <a target="_blank" rel="noopener" href="/terms/">{}</a>',
@@ -171,7 +261,6 @@ class PhotoForm(forms.Form):
     image = forms.FileField(
         required=False, widget=forms.FileInput(attrs={"accept": "image/jpeg,image/png,image/webp"})
     )
-    permission = forms.BooleanField(required=False)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -183,19 +272,9 @@ class PhotoForm(forms.Form):
                     "请选择 10 MB、2500 万像素以内的 JPG、PNG 或 WebP 照片。",
                     "Choose JPG, PNG or WebP up to 10 MB and 25 MP.",
                 ),
-                "data-check": t(
-                    "确认照片和家人同意后再保存。",
-                    "Check your photo and family’s permission before saving.",
-                ),
             }
         )
-        self.fields["image"].label = t(
-            "照片 · 可选，只保留压缩版", "Photo · optional, compressed copies only"
-        )
-        self.fields["permission"].label = t(
-            "摄影者和出镜人已同意我私藏这张照片",
-            "I have permission from the photographer and everyone pictured to save this photo privately",
-        )
+        self.fields["image"].label = t("照片", "Photo")
 
     def clean_image(self):
         file = self.cleaned_data.get("image")
@@ -205,12 +284,6 @@ class PhotoForm(forms.Form):
         if key:
             return key
         return photo(file) if file else None
-
-    def clean(self):
-        data = super().clean()
-        if data.get("image") and not data.get("permission"):
-            self.add_error("permission", t("请先征得同意", "Please obtain permission first"))
-        return data
 
 
 fields = {
@@ -226,6 +299,7 @@ fields = {
     "country": ("传承这道菜的家庭来自哪里？", "Where is the family tradition from?", 2),
     "region": ("省 / 州 / 一级行政区", "Province, state or first-level region", 80),
     "city": ("城市 · 可选", "City · optional", 60),
+    "notes": ("补充说明", "Additional notes", 10000),
     "ingredients": (
         "每行一种食材 · 名称 | 用量 | 单位 | 家庭原话 | 依据（measured 或 estimated）",
         "One per line · ingredient | amount | unit | original words | basis (measured or estimated)",
@@ -237,12 +311,9 @@ fields = {
         "What do they see, smell or feel before moving on?",
         3000,
     ),
-    "conditions": (
-        "工具与条件（按实际情况填写）",
-        "Tools and conditions, if applicable",
-        2000,
-    ),
-    "yield_text": ("做出来有多少？", "How much did it make?", 200),
+    "tools": ("工具", "Kitchen tools", 2000),
+    "conditions": ("制作条件", "Cooking conditions", 2000),
+    "yield_text": ("份量", "How much did it make?", 200),
     "substitutes": ("家里换过哪些材料？", "Substitutions tried at home", 1000),
     "storage": ("家人怎么保存？", "How does the family store it?", 1000),
     "unknown": ("还有哪些疑问？下次见面再问", "Questions for the next visit", 2000),
@@ -262,7 +333,7 @@ class TaggedPhoto(PhotoForm):
         self.fields["relation"].widget.attrs.update(
             {
                 "data-roles": json.dumps(relationships.options(), ensure_ascii=False),
-                "data-blank": t("请选择 · 可跳过", "Choose or skip"),
+                "data-blank": "—",
                 "data-custom": t("自定义称呼", "Custom name"),
             }
         )
@@ -307,25 +378,24 @@ class Recipe(TaggedPhoto):
             self.fields[k] = forms.CharField(
                 label=t(zh, en),
                 max_length=n,
-                required=k in ("title", "cook", "language", "country"),
+                required=k == "title",
                 widget=forms.Textarea(attrs={"rows": 4 if k in ("steps", "ingredients") else 2})
                 if n > 200
                 else forms.TextInput,
             )
         self.fields["country"] = forms.ChoiceField(
-            label=self.fields["country"].label, choices=places
+            label=self.fields["country"].label, choices=places, required=False
         )
         self.fields["language"] = forms.RegexField(
             label=self.fields["language"].label,
+            required=False,
             regex=r"^[a-zA-Z]{2,8}(-[a-zA-Z0-9]{1,8})*$",
             max_length=35,
         )
         self.fields["no_region"].label = t(
             "当地无适用一级行政区", "No applicable first-level region"
         )
-        self.fields["warm"].label = t(
-            "使用暖色相纸，保留未加滤镜的压缩版", "Warm print, keep unfiltered compressed copy"
-        )
+        self.fields["warm"].label = t("暖色相纸", "Warm print")
         self.fields["remove"].label = t("此版不沿用旧照片", "Leave out previous photo")
         self.order_fields(
             [
@@ -336,7 +406,6 @@ class Recipe(TaggedPhoto):
                 *list(fields)[7:],
                 "alignment",
                 "image",
-                "permission",
                 "warm",
                 "remove",
                 "base",
@@ -346,14 +415,6 @@ class Recipe(TaggedPhoto):
     def clean(self):
         data = super().clean()
         validate_area(self, data)
-        if bool(data.get("region")) == bool(data.get("no_region")):
-            self.add_error(
-                "region",
-                t(
-                    "填写一级行政区，或勾选不适用，二选一",
-                    "Enter a region or mark it inapplicable, choose one",
-                ),
-            )
         return data
 
     def clean_ingredients(self):
@@ -463,7 +524,6 @@ class Reply(PhotoForm):
                 "region",
                 "city",
                 "image",
-                "permission",
             ]
         )
 
@@ -484,25 +544,25 @@ def spoken_languages():
     primary = [code.split("-")[0] for code, _ in LANGUAGES]
     others = [code for code, _ in catalog if code not in primary and "-" not in code]
     return [
-        ("", t("请选择 · 可跳过", "Choose or skip")),
+        ("", "—"),
         *((code, language_name(code)) for code in primary + others),
     ]
 
 
 class Review(TaggedPhoto):
-    pride = forms.CharField(max_length=180, strip=True, required=False)
+    pride = NoteText(fields["pride"][2], rows=3)
     warm = forms.BooleanField(initial=True, required=False)
     remove = forms.BooleanField(required=False)
 
     def __init__(self, *args, recipe=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["pride"].label = t(*fields["pride"][:2])
-        self.fields["warm"].label = t(
-            "暖色相纸，保留未加滤镜的压缩版", "Warm print, keep unfiltered compressed copy"
-        )
+        self.fields["warm"].label = t("暖色相纸", "Warm print")
         self.fields["remove"].label = t("不沿用上一版照片", "Leave out the previous photo")
-        self.order_fields(["pride", "image", "permission", "warm", "remove"])
+        self.order_fields(["pride", "image", "warm", "remove"])
 
+        for key in ("image", "warm", "remove", "festivals"):
+            self.fields[key].widget.attrs["form"] = "save"
         self.offer_missing(recipe)
 
     def offer_missing(self, recipe):

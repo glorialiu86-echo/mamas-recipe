@@ -5,6 +5,7 @@ from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.test import TestCase
 
+from . import intake, tests
 from .models import Book, Family, Memory, Page, Portrait
 
 
@@ -17,8 +18,68 @@ class Retry(TestCase):
         self.client.force_login(self.family.manager)
         self.raw = (Path(__file__).parent / "fixtures/chatgpt-draft.txt").read_text()
 
+    def ready_cover(self):
+        from . import media
+
+        cover = media.fallback(
+            self.family, (Path(__file__).parent / "fixtures/family.jpg").read_bytes(), None
+        )
+        cover.state = "ready"
+        cover.save()
+        return cover
+
     def preview(self, url="/record/"):
         return self.client.post(url, {"import": "", "raw": self.raw}).context["token"]
+
+    def test_public_save_is_idempotent_and_keeps_earlier_memories_private(self):
+        doc = json.loads((Path(__file__).parent / "fixtures/chatgpt-measures.txt").read_text())
+        doc["recipe"]["memories"] = [dict(kind="story", text="earlier story")]
+        self.raw = json.dumps(doc)
+        self.client.post("/record/", dict(preview=self.preview()))
+        book = Book.objects.get()
+        update = book.get_absolute_url() + "edit/"
+        doc["recipe"]["memories"][0]["text"] = "new story"
+        doc["recipe"]["relation"] = "阿姨"
+        cover = self.ready_cover()
+        self.raw = json.dumps(doc)
+        data = dict(
+            preview=self.preview(update),
+            pride="我的原话",
+            editor_translations=tests.translated_document(dict(intake.unpack(self.raw), pride="我的原话")),
+            photo_key=cover.key,
+            publish_recipe="on",
+            publish_memories="on",
+        )
+        for _ in range(2):
+            self.assertEqual(
+                self.client.post(update, data, HTTP_X_ALBUM_SAVE="preview").status_code, 200
+            )
+        self.assertEqual(book.pages.count(), 2)
+        self.assertEqual(book.pages.filter(approved=True).count(), 1)
+        story = book.memories.get(portrait=None)
+        self.assertEqual(story.text, "earlier story\n\nnew story")
+        self.assertFalse(story.public)
+        data.pop("publish_memories")
+        self.assertEqual(
+            self.client.post(update, data, HTTP_X_ALBUM_SAVE="preview").status_code, 409
+        )
+
+    def test_partial_recipe_keeps_memory_private(self):
+        self.raw = json.dumps(
+            {"recipe": {"title": "汤", "memories": [{"kind": "story", "text": "喝完还要添一碗。"}]}}
+        )
+        token = self.preview()
+        response = self.client.post(
+            "/record/", dict(preview=token, publish_recipe="on", publish_memories="on")
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(Page.objects.exists())
+        self.assertFalse(Memory.objects.exists())
+        self.client.post(
+            "/record/", dict(preview=token, publish_recipe="private", publish_memories="on")
+        )
+        self.assertFalse(Page.objects.get().approved)
+        self.assertFalse(Memory.objects.get().public)
 
     def test_complete_origin_without_overwriting_interview(self):
         self.raw = (Path(__file__).parent / "fixtures/gemini-ja-zh.txt").read_text()
@@ -144,6 +205,65 @@ class Retry(TestCase):
         )
         self.assertEqual(Page.objects.latest("pk").doc["region"], "上海")
 
+    def test_measure_photo_is_bound_to_the_saved_row_and_version(self):
+        self.raw = (Path(__file__).parent / "fixtures/chatgpt-measures.txt").read_text()
+        key = "a" * 32
+        photo = Portrait.objects.create(family=self.family, key=key, state="ready")
+        cover = self.ready_cover()
+        data = dict(
+            preview=self.preview(),
+            pride="原话",
+            ingredient_photo="2:" + key,
+            editor_translations=tests.translated_document(dict(intake.unpack(self.raw), pride="原话")),
+            photo_key=cover.key,
+            relation="阿姨",
+        )
+
+        def save(**change):
+            return self.client.post("/record/", {**data, **change}, HTTP_X_ALBUM_SAVE="preview")
+
+        for change in (
+            {"ingredient_photo": "0:" + key},
+            {"ingredient_photo": "4:" + key},
+            {"ingredient_photo": ["2:" + key, "2:" + key]},
+            {"step_photo": "1:" + key},
+        ):
+            self.assertEqual(save(**change).status_code, 400)
+        self.assertFalse(Page.objects.exists())
+        photo.refresh_from_db()
+        self.assertEqual(photo.state, "ready")
+
+        url = save().json()["saved"]
+        self.assertEqual(save().json(), {"saved": url})
+        self.assertEqual(save(ingredient_photo="1:" + key).status_code, 409)
+        page = Page.objects.get()
+        item = Memory.objects.get(kind="measure")
+        self.assertEqual((item.ingredient_page, item.ingredient_number), (page, 2))
+        self.assertFalse(item.public)
+        token = self.client.get(url).context["ingredient_release"][0][-1]
+        action = dict(action="publish", cover_release=self.client.get(url).context["cover_token"])
+        self.client.post(url + "action/", {**action, "step_release": token})
+        page.refresh_from_db()
+        self.assertFalse(page.approved)
+        self.client.post(url + "action/", {**action, "ingredient_release": token})
+        item.refresh_from_db()
+        self.assertTrue(item.public)
+        public = self.client_class()
+        self.assertContains(public.get(url), 'class="ingredient-shot"', count=1)
+        self.assertNotContains(public.get(url + "export/"), key)
+
+        update = page.book.get_absolute_url() + "edit/"
+        self.client.post(
+            update, {"preview": self.preview(update), "pride": "新版", "relation": "阿姨"}
+        )
+        tests.prepare_english(Page.objects.get(number=2))
+        newer = Page.objects.get(number=2).get_absolute_url()
+        self.client.post(newer + "action/", {"action": "publish"})
+        self.assertNotContains(public.get(newer), item.get_absolute_url())
+        self.assertEqual(public.get(item.get_absolute_url()).context["recipe"], page)
+        self.client.post(item.get_absolute_url() + "change/", {"action": "hide"})
+        self.assertNotContains(public.get(url), item.get_absolute_url())
+
     def test_duplicate_private_save(self):
         data = dict(preview=self.preview(), pride="手写")
         first = self.client.post("/record/", data)
@@ -155,9 +275,7 @@ class Retry(TestCase):
         self.assertFalse(Book.objects.get().public)
 
     def test_repeat_reservation(self):
-        data = dict(
-            permission="on", upload_id="f" * 32, sizes=json.dumps({"base": 500, "thumb": 400})
-        )
+        data = dict(upload_id="f" * 32, sizes=json.dumps({"base": 500, "thumb": 400}))
         first = self.client.post("/photos/upload/", data)
         second = self.client.post("/photos/upload/", data)
         self.assertEqual(Portrait.objects.count(), 1)
@@ -199,7 +317,6 @@ class Retry(TestCase):
 
         parts = variants(sample_image().read())
         data = dict(
-            permission="on",
             upload_id="b" * 32,
             sizes=json.dumps({k: len(v) for k, v in parts.items()}),
         )
@@ -208,14 +325,10 @@ class Retry(TestCase):
         self.assertEqual(
             self.client.post(url, {**data, "sizes": '{"base":50,"thumb":50}'}).status_code, 400
         )
-        self.assertEqual(self.client.post(url, dict(key=key, permission="on")).status_code, 400)
+        self.assertEqual(self.client.post(url, dict(key=key)).status_code, 400)
         files = {k: SimpleUploadedFile(k + ".jpg", v) for k, v in parts.items()}
-        self.assertEqual(
-            self.client.post(url, dict(key=key, permission="on", **files)).json(), {"ready": True}
-        )
-        self.assertEqual(
-            self.client.post(url, dict(key=key, permission="on")).json(), {"ready": True}
-        )
+        self.assertEqual(self.client.post(url, dict(key=key, **files)).json(), {"ready": True})
+        self.assertEqual(self.client.post(url, dict(key=key)).json(), {"ready": True})
         self.assertEqual(self.client.post(url, data).json(), {"ready": True, "key": key})
         self.client.force_login(
             Family.objects.create(
@@ -223,7 +336,7 @@ class Retry(TestCase):
             ).manager
         )
         self.assertEqual(self.client.post(url, data).status_code, 400)
-        self.assertEqual(self.client.post(url, dict(key=key, permission="on")).status_code, 400)
+        self.assertEqual(self.client.post(url, dict(key=key)).status_code, 400)
         self.client.force_login(self.family.manager)
         Portrait.objects.update(created=timezone.now() - timedelta(minutes=16))
         self.assertEqual(self.client.post(url, data).status_code, 400)

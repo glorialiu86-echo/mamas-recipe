@@ -1,11 +1,14 @@
 {% load words %}
+{% if posting %}<details class="optional-place" {% if choice != "good" %}open{% endif %}>
+<summary>{% say "菜谱阵营 · 可选" "Recipe alignment · optional" %}</summary>{% endif %}
 <fieldset class="alignment-picker">
-<legend>{% say "菜谱阵营" "Recipe alignment" %}</legend>
+<legend class="sr-only">{% say "菜谱阵营" "Recipe alignment" %}</legend>
 {% for row in options %}
-<input class="sr-only" type="radio" name="alignment" value="{{ row.key }}" id="align-{{ row.key }}" aria-describedby="why-{{ row.key }}" {% if choice == row.key %}checked{% endif %}>
+<input class="sr-only" type="radio" {% if not posting %}form="save" {% endif %}name="alignment" value="{{ row.key }}" id="align-{{ row.key }}" aria-describedby="why-{{ row.key }}" {% if choice == row.key %}checked{% endif %}>
 <label class="side-{{ row.key }}" for="align-{{ row.key }}"><i></i>{{ row.name }}</label>
 {% endfor %}
 <div aria-live="polite">{% for row in options %}
-<div id="why-{{ row.key }}"><b>{{ row.why }}</b>{% if posting %}<small>{{ row.note }}<br>{{ row.photo }}</small>{% endif %}</div>
+<div id="why-{{ row.key }}"><b>{{ row.why }}</b>{% if posting %}<small>{{ row.note }}</small>{% endif %}</div>
 {% endfor %}</div>
 </fieldset>
+{% if posting %}</details>{% endif %}

@@ -1,23 +1,30 @@
-/* Interview, import and review share the same three landmarks. */
-.author-progress {
-  list-style:none;display:flex;gap:6px;padding:0;margin:0 0 14px;
-  color:var(--faint);font-size:14px;line-height:1.35;
-}
-.author-progress li {
-  flex:1;min-width:0;margin:0;padding:8px 0;
-  border-top:3px solid var(--line);
-}
-.author-progress [aria-current] {color:var(--rust);font-weight:800;border-color:currentColor}
-.author-start .interview-intro h1 {margin-top:8px}
-.author-start .prompt-card {margin-block:14px;padding:clamp(16px,3vw,24px)}
-.author-start .prompt-card p {color:var(--faint)}
-.author-start #export-part.waiting {opacity:1}
-.author-start #export-part.waiting button,
-.author-start .copied-step,
-.author-start #bring:not(.ready) {
-  background:var(--paper);color:var(--rust);border:1px solid;box-shadow:none;opacity:1;
-}
-.author-start #export-part.waiting button {color:var(--faint);border-color:var(--khaki);border-style:dashed}
+.author-start .interview-intro h1 {margin:0}
+:lang(zh) .author-start .interview-intro h1 {font-size:clamp(20px,6.7vw,34px)}
+.author-start .prompt-card {border:0;box-shadow:none}
+.author-start .interview-lead {margin:0 0 24px;line-height:1.65}
+.author-start .interview-intro:has(+ .interview-lead) .youjiang {width:clamp(80px,23vw,112px)}
+.prompt-part {--rail:clamp(44px,12vw,60px);position:relative;padding:22px 0 24px var(--rail)}
+.prompt-part:not(:last-child)::before {content:"";position:absolute;left:17px;top:54px;bottom:-22px;border-left:2px dashed var(--khaki)}
+.prompt-part + .prompt-part::after {content:"";position:absolute;inset:0 0 auto var(--rail);border-top:1px solid var(--line)}
+.author-start .prompt-part h2 {display:flex;align-items:center;min-height:36px;margin:0 0 10px;font-size:clamp(21px,5.6vw,26px);line-height:1.25;text-wrap:balance}
+.step-number {position:absolute;left:0;top:22px;display:grid;place-items:center;width:36px;height:36px;border:var(--frame);border-radius:50%;background:var(--cream);font:italic 900 22px/1 var(--display);box-shadow:1px 2px var(--ink)}
+.author-start .prompt-part p {margin:6px 0;font-size:16px;line-height:1.6}
+.author-start .prompt-part p:last-of-type {margin-bottom:15px;color:var(--faint);font-size:15px}
+.author-start .prompt-part summary {color:var(--faint);font-weight:500;padding-block:11px}
+.author-start .prompt-part textarea {font-size:16px}
+.author-start #export-copy {scroll-margin-top:14em}
+.prompt-part :is(button,.btn) {max-width:100%;background:var(--paper);color:var(--rust);border:2px solid var(--rust);box-shadow:none}
+.author-start:not(:has(.copied-step)) #interview-copy,
+.author-start:has(#interview-copy.copied-step) #export-copy:not(.copied-step),
+.prompt-part #bring.ready,
+.author-start:has(.follow-up) #export-copy:not(.copied-step) {background:var(--rust);color:white;border-color:var(--ink);box-shadow:0 3px var(--ink)}
+.author-start:not(:has(.copied-step)) .prompt-part:has(#interview-copy) .step-number,
+.author-start:has(#interview-copy.copied-step) #export-part:not(:has(.copied-step)) .step-number,
+.prompt-part:has(#bring.ready) .step-number {background:var(--flare)}
+.author-start .prompt-card .copied-step {background:transparent;color:var(--faint);border-color:var(--line);box-shadow:none;opacity:1}
+.author-start .write-instead {text-align:center;font-size:14px;margin:0;padding-top:14px;border-top:1px dashed var(--line);color:var(--faint)}
+.author-start .write-instead a {display:inline-flex;align-items:center;min-height:44px}
+footer details {flex-basis:100%;font-size:14px}
 .author-start .route-choice {gap:12px 24px;margin:18px 0 12px}
 .author-start .under {margin-inline:0}
 .author-start .import-card {margin:0 0 8px}
@@ -25,29 +32,68 @@
 .import-card .repair {box-shadow:none;border:0;border-bottom:1px dashed var(--khaki);padding:0 0 12px;border-radius:0}
 .import-card .repair details {font-size:14px;padding:6px 0 0;border:0}
 .import-card #raw, .import-card input[type=file], .author-review #save input[type=file] {background:var(--white)}
-.import-card #raw::placeholder {color:var(--faint)}
 .import-card #import-note, #recipe-editor #editor-error {
   padding:10px 12px;border-left:3px solid var(--rust);background:var(--cream);color:var(--pressed);
 }
 #recipe-editor [aria-invalid] {outline:2px solid var(--rust)}
-.author-heading {font-weight:850;line-height:1.25;font-size:clamp(22px,4vw,30px);margin:0}
-.author-hint {margin:4px 0 16px;font-size:15px;color:var(--faint)}
+.author-heading {font-weight:850;line-height:1.25;font-size:clamp(22px,4vw,30px);margin:0 0 12px}
 .author-identity, .author-method, .author-notes {display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
 .author-method h2 {margin:12px 0 8px}
 #recipe-editor .edit-row {padding-block:10px}
-#recipe-editor .edit-row details {margin-top:2px;padding:0}
-#recipe-editor .edit-row details summary {padding-block:8px}
-#recipe-editor .erase {min-width:42px;right:-6px;color:var(--faint)}
+#recipe-editor .erase {min-width:42px;right:-6px;color:var(--faint);font-size:20px;top:11px;font-weight:400}
 #recipe-editor .erase:hover, #recipe-editor .erase:focus-visible {background:var(--cream);color:var(--rust)}
-#recipe-editor .quantities {align-items:end}
-#recipe-editor .quantities label {hyphens:auto}
-#recipe-editor .quantities input {color:var(--ink)}
-#recipe-editor .step-picker {margin-top:6px}
-#recipe-editor .step-picker label {padding:8px 10px}
+#recipe-editor .ingredient-line, #recipe-editor .quantities {display:grid;gap:10px;align-items:end;grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+#recipe-editor .ingredient-head {padding-right:36px;hyphens:auto;font-size:14px;color:var(--faint)}
+#recipe-editor .ingredient-head:has(+ #ingredient-rows:empty) {display:none}
+#recipe-editor .ingredient-line textarea, #recipe-editor .step-text textarea {
+  border:0;border-radius:6px;color:var(--ink);font-weight:450;background:var(--paper);
+  margin:0;padding:9px 6px;min-height:44px
+}
+#recipe-editor .edit-row .ingredient-line {align-items:start}
+#recipe-editor .ingredient-line textarea, #recipe-editor .step-text textarea {resize:none;overflow:hidden}
+@media(max-width:420px) {
+  #recipe-editor:not(:lang(zh)) .quantities {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #recipe-editor:not(:lang(zh)) .quantities label:last-child {grid-column:1/-1}
+}
+#recipe-editor .ingredient-line [data-key=name] {font-weight:750}
+#recipe-editor .ingredient-line textarea:focus, #recipe-editor .step-text textarea:focus {outline:2px solid var(--rust);background:var(--white)}
+#recipe-editor .ingredient-options {display:flex;flex-wrap:wrap;align-items:center;gap:0 10px}
+#recipe-editor .ingredient-options details {margin:0;padding:0;min-width:0;min-inline-size:calc((100% - 10px)*.4)}
+#recipe-editor .ingredient-options summary, #recipe-editor .step-picker label, #recipe-editor [data-unpick] {
+  display:flex;align-items:center;gap:6px;color:var(--faint);font-size:14px;font-weight:500;
+  min-height:44px;min-width:44px;margin:0;padding:0;border:0;overflow-wrap:anywhere
+}
+#recipe-editor .ingredient-options summary::-webkit-details-marker {display:none}
+#recipe-editor .amount-value {font-weight:650;color:var(--rust)}
+#recipe-editor .ingredient-options summary::after {
+  content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:-3px 4px 0 2px;flex:none
+}
+#recipe-editor .ingredient-options details[open] {width:100%}
+#recipe-editor .ingredient-options details[open] summary {margin:0}
+#recipe-editor .ingredient-options details:not([open]) .amount-empty:has(+ .amount-value:not(:empty)),
+#recipe-editor .ingredient-options .amount-value:empty,
+#recipe-editor .ingredient-options details[open] .amount-value {display:none}
+#recipe-editor .ingredient-options details[open] summary::after {transform:rotate(225deg);margin-top:4px}
+#recipe-editor .quantities {grid-template-columns:minmax(0,1fr) minmax(0,.85fr) minmax(0,1.6fr);margin-bottom:6px}
+#recipe-editor .quantities label {hyphens:auto;min-width:0;font-weight:500}
+#recipe-editor .quantities input,#recipe-editor .quantities select {padding:8px 5px;color:var(--ink);border-color:var(--line);border-radius:7px;min-height:44px;height:44px}
+#recipe-editor .step-picker {margin:0;gap:20px;min-width:0}
+#recipe-editor .step-picker label {border-radius:6px;cursor:pointer}
+#recipe-editor .step-picker [data-add-photo] {display:flex;align-items:center;gap:6px}
+#recipe-editor .step-picker .icon {width:18px;height:18px;flex:none}
+#recipe-editor .step-picker:has([data-unpick]:not([hidden])) {flex-basis:100%;padding-block:4px}
+#recipe-editor .step-picker img {object-fit:contain;width:84px;height:68px}
+#recipe-editor .step-picker input[type=file] {margin:0;padding:0;width:100%}
+#recipe-editor .step-picker label:not(:has(:focus-visible)) {outline:none}
+#recipe-editor .step-text {display:grid;grid-template-columns:24px minmax(0,1fr);gap:4px}
+#recipe-editor .step-text b {padding-top:8px}
+#recipe-editor #step-rows .step-picker {margin-left:28px;margin-right:-36px}
+#recipe-editor .author-method .edit-row {border:0;padding-block:5px}
+#recipe-editor .author-method .erase {top:5px}
+#recipe-editor .author-method section>button {min-height:44px;padding-inline:14px;background:var(--cream)}
 .author-notes {margin-top:14px;gap:12px}
-.author-reimport {font-size:14px;color:var(--faint)}
 .author-review #save, .author-review #keep, #release {scroll-margin-top:16px}
-.author-review #save > button, #release button[value=publish] {margin-top:12px}
+#release button[value=publish] {margin-top:12px}
 #release > label {display:block;cursor:pointer}
 #release > label input {margin:0 8px 0 0}
 #release > a {display:inline-block;padding:6px 0 6px 26px}
@@ -56,9 +102,8 @@
   .author-start, .author-review {margin-top:14px}
   .author-start .prompt-card details {margin-inline:6px}
   .author-start .prompt-card button {padding-inline:12px}
-  .author-start .import-card button[name=import], .author-review #save > button,
+  .author-start .import-card button[name=import],
   #release button[value=publish] {width:100%}
-  .author-progress {font-size:13px}
 }
 @media (min-width:850px) {
   .author-review:has(#recipe-editor:not([hidden])) {max-width:960px}
@@ -66,8 +111,53 @@
   .author-method {grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
   .author-review #save, .author-review #keep {max-width:740px;margin-inline:auto}
 }
-#recipe-editor .author-notes:empty {display:none}
 #recipe-editor .more-notes,#recipe-editor #edit-memories {margin:0;padding:10px 0}
 @media(min-width:650px) {
   #recipe-editor .author-notes {grid-template-columns:repeat(2,minmax(0,1fr));gap:16px 32px}
 }
+#visibility {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:20px;scroll-margin-top:20px}
+#visibility button {width:100%;min-height:48px;margin:0;padding:10px 6px;line-height:1.3;text-wrap:balance;overflow-wrap:anywhere}
+#visibility button[value=private] {color:var(--rust);background:var(--paper);box-shadow:none}
+#visibility button:only-child {grid-column:1/-1}
+.memory-sharing {display:flex;align-items:center;gap:16px;font-weight:600}
+.memory-sharing label {display:inline-flex;align-items:center;gap:7px;min-height:44px;margin:0;color:var(--ink);font-size:16px;cursor:pointer;vertical-align:middle}
+.memory-sharing input {width:20px;height:20px;margin:0}
+.edit-pages {display:flex;justify-content:space-between;gap:6px;margin:6px 0}
+.edit-pages a {display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;font-size:clamp(14px,3.9vw,17px);line-height:1.25;color:var(--faint);font-weight:550;hyphens:auto;overflow-wrap:anywhere;text-decoration:none}
+.edit-pages [aria-current] {color:var(--rust);box-shadow:inset 0 -3px}
+.required-mark,.jump-required {color:var(--rust);font-size:14px;margin-left:3px}
+.edit-pages a:not([data-missing]) .jump-required {display:none}
+.place-pair {display:grid;gap:16px;grid-template-columns:repeat(2,minmax(0,1fr))}
+#edit-page [data-page=family]>label,#edit-page .place-pair {margin-top:15px}
+#edit-page [data-page=family]>label,.place-pair label,#edit-page label.dish-name {font-size:16px;color:var(--ink)}
+#edit-page [data-page=family] input,#edit-page [data-page=family] select {min-height:46px;background-color:var(--paper);margin-top:5px}
+#edit-page .memory-sharing label {display:flex;margin-left:auto;font-size:16px}
+#edit-page .pridefield label {color:var(--rust);font-size:clamp(20px,5vw,26px)}
+#edit-page .pridefield #pride-mark {width:auto}
+#recipe-editor #editor-error {font-size:16px}
+.author-review:has(#recipe-editor:not([hidden])) {max-width:680px}
+.author-review:has([data-page=recipe]) {max-width:960px}
+#save {margin-bottom:20px}
+.revision-diff {margin-top:20px}
+.import-file {display:flex;position:relative;min-height:44px;align-items:center;gap:8px;color:var(--rust);cursor:pointer;overflow-wrap:anywhere}
+.import-file input {position:absolute;inset:0;opacity:0;cursor:pointer}
+.import-file:focus-within {outline:2px solid var(--rust)}
+#edit-memories textarea {width:100%;min-height:clamp(260px,44svh,440px);line-height:1.75;padding:14px;resize:vertical}
+#edit-memories .memory-sharing {margin-bottom:6px}
+.page-actions {display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:26px}
+.page-actions button {min-height:46px;margin:0}
+#next-page {margin-inline-start:auto;min-width:42%}
+#previous-page {font-size:16px}
+#recipe-editor:has([data-page=notes]) {margin-bottom:0}
+#recipe-editor:has([data-page=notes]) .page-actions {margin-top:14px}
+#recipe-editor:has([data-page=notes]) + #readback ~ #save #visibility {margin-top:6px}
+.family-photos [data-memory] {position:relative;width:fit-content;max-width:100%;justify-self:center}
+.family-photos [data-memory] > a {display:block}
+.family-photos [data-removed] a {visibility:hidden}
+.family-photos [data-removed] {min-width:min(100%,120px)}
+.family-photos [data-restore-photo] {position:absolute;inset:0;margin:auto;min-height:44px}
+#edit-memories .family-photos {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr));gap:14px;margin-top:8px}
+#edit-memories .family-photos img {display:block;width:auto;max-width:100%;max-height:136px;border-radius:var(--control)}
+#edit-memories .pick-tools {margin-top:6px}
+#edit-memories .pick-tools label {flex:0 1 auto}
+#edit-memories .pick-label {border:0;background:none;color:var(--rust);padding-inline:0;font-size:16px;font-weight:600}

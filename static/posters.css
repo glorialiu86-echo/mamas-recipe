@@ -1,17 +1,9 @@
 .fan-kit {margin:20px auto;max-width:540px;text-align:center}
-.fan-kit .voices,.fan-kit .send-options {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px}
-.voices a,.voices strong,.voices button {display:inline-flex;width:auto;align-items:center;justify-content:center;gap:7px;min-height:48px;padding:10px 15px;box-sizing:border-box;border:var(--frame);border-radius:var(--control);box-shadow:1px 3px var(--ink);font:850 1em/1.35 var(--face);text-decoration:none}
-.voices a {background:var(--cream);color:var(--ink)}
-.voices strong {background:var(--ink);color:var(--cream)}
 .fan-kit .poster-lang {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 10px;margin:16px auto 2px;color:var(--faint);font-size:.92em}
 .fan-kit .poster-lang select {width:auto;max-width:65vw;height:44px;margin:0;border:1px solid var(--line);border-radius:12px;color:var(--ink);font:inherit;font-size:16px;padding:7px;background:var(--paper)}
-.fan-kit .send-options .plain {background:none;border:0;color:var(--rust);box-shadow:none;cursor:pointer;width:auto;font:700 1em var(--face);margin:0;padding:11px}
 .fan-kit #poster-source {display:block;color:var(--faint);margin:8px auto}
 .fan-kit #message {display:block;overflow-wrap:anywhere}
 .fan-kit #message input {width:100%;font-size:16px;display:block}
-.fan-kit #output small {display:block}
-.fan-kit #poster {display:block;width:min(100%,440px);margin:14px auto;border-radius:12px}
-.fan-kit #download {font-weight:800}
 .fan-kit [hidden] {display:none!important}
 .poster-picks {max-width:28em;margin:18px auto;line-height:1.45;text-align:start;color:var(--ink);overflow-wrap:anywhere}
 .poster-picks strong {display:inline-block;transform:rotate(-3deg);font-weight:950;color:var(--rust)}
@@ -24,14 +16,8 @@
 .scan-card>small {display:block;color:var(--faint);margin-block:6px 14px}
 .scan-card .honor-photo {max-height:none}
 .scan-words {display:block;padding:20px 4%;color:var(--rust);text-wrap:balance}
-.scan-card .scan-open {display:flex;margin:16px auto 22px;font-size:19px;min-height:52px}
-.scan-card .voices button {background:var(--cream);color:var(--ink)}
-.scan-card .fan-kit {border-top:1px solid var(--line);padding-top:20px}
-@media (scripting:none) {
-  .scan-card .fan-kit :is(button,.poster-lang,.send-options) {display:none}
-  .scan-card .fan-kit:not(:has(.family-side)) {display:none}
-}
-
+.scan-card .scan-open {display:flex;margin:16px auto 0;font-size:19px;min-height:52px}
+@media (scripting:none) { .fan-kit {display:none} }
 /* Keep scroll position during a short check. Leave an unfinished report accessible. */
 main.checking-share > :not(footer,#refresh-share) {visibility:hidden}
 main.share-unavailable > :not(footer,#refresh-share) {display:none!important}
@@ -39,3 +25,32 @@ main.share-unavailable > :not(footer,#refresh-share) {display:none!important}
 
 .party-quote {max-width:min(23em,100%);margin:0 auto 24px;padding:12px 18px;background:var(--cream);border:var(--frame);border-radius:var(--panel);font-size:clamp(19px,4vw,25px);line-height:1.4;text-wrap:balance;overflow-wrap:anywhere;white-space:pre-wrap}
 .scan-card .poster-picks {font-size:clamp(18px,4.5vw,21px)}
+
+.party .hooray {width:min(74%,340px,35svh)}
+.party #party-options a:only-child {max-width:300px;background:var(--rust);color:var(--paper)}
+.party .under {margin-block:0}
+.fan-kit #save {display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;margin:12px auto 0;width:min(100%,300px)}
+.scan-card .fan-kit {margin:0 auto}
+.scan-card #save {background:none;border:none;box-shadow:none;color:var(--rust)}
+html:has(#share-view[open]) {overflow:hidden}
+#share-view {width:100%;height:100%;height:100dvh;max-height:none;max-width:none;margin:0;padding:0;border:0;background:var(--white);color:var(--ink);text-align:center;overscroll-behavior:contain}
+#share-view::backdrop {background:var(--white)}
+#share-view #actions {position:relative;margin:0 auto;width:min(100%,560px);min-height:100%;padding:56px 0 max(16px,env(safe-area-inset-bottom));display:flex;flex-direction:column;justify-content:center;align-items:center}
+#share-view #share-close {position:absolute;top:6px;right:10px;font:400 32px/1 var(--face);border:0;box-shadow:none;color:var(--ink);background:none;width:46px;height:46px;margin:0;padding:0}
+#share-view #output {width:100%}
+.share-track {display:flex;align-items:center;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none}
+.share-track::-webkit-scrollbar {display:none}
+#share-view .share-track img {display:block;flex:0 0 92%;min-width:0;width:92%;height:auto;max-height:calc(100dvh - 206px);object-fit:contain;margin:0 4%;scroll-snap-align:center;box-shadow:none;-webkit-touch-callout:default}
+.share-dots {display:flex;justify-content:center;align-items:center}
+.share-dots i {display:grid;place-items:center;width:30px;height:36px;cursor:pointer}
+.share-dots i::before {content:"";width:9px;height:9px;border-radius:9px;background:var(--line)}
+#actions:not(.second) .share-dots i:first-child::before,#actions.second .share-dots i:last-child::before {width:21px;background:var(--rust)}
+#share-view small {display:block;font:500 15px/1.45 var(--face);color:var(--faint);margin:0 16px}
+#share-view #message:empty {display:none}
+#share-view #send {width:min(76%,300px);min-height:50px;padding:10px 14px;margin:16px auto 4px;font:800 17px/1.35 var(--face);background:var(--rust);color:var(--paper);border:var(--frame);border-radius:var(--control);box-shadow:1px 3px var(--ink)}
+@media (max-height:480px) {#share-view .share-track img {max-height:70dvh}}
+#share-view .mouse-tip {display:none}
+@media (hover:hover) and (pointer:fine) {
+  #share-view .touch-tip {display:none}
+  #share-view .mouse-tip {display:block}
+}

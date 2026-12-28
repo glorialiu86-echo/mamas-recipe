@@ -13,7 +13,7 @@
 {% if photo %}<figure><img id="cook" referrerpolicy="no-referrer" src="{{ photo.get_absolute_url }}image/?shared=1&amp;rev={{ photo.revision }}" alt="{% say '大厨本人' 'The cook' %}" fetchpriority="high"></figure>{% endif %}
 <h1 translate="no"><span>{{ prefix }}</span><bdi lang="{{ d.language }}">{{ d.pride }}</bdi></h1>
 {% if awards %}<section class="news" lang="{{ poster_info.lang|default:request.LANGUAGE_CODE }}">
-{% for item in awards %}<p id="{% if likes and forloop.first %}likes{% else %}made{% endif %}"><span><strong>{{ item.count }}</strong> {{ item.unit }}</span>{{ item.label }}</p>{% endfor %}
+{% for item in awards %}<p id="{% if likes and forloop.first %}likes{% else %}made{% endif %}"><span><strong>{{ item.count|display_count }}</strong> {{ item.unit }}</span>{{ item.label }}</p>{% endfor %}
 </section>{% endif %}
 {% include "reach.html" %}
 {% if token %}<p>{{ invite }}</p>{% else %}<a class="recipe" href="{{ poster_info.qr_path }}">{{ invite }}</a>{% endif %}
@@ -21,8 +21,7 @@
 {% if token %}
 {% for lang,pair in card.labels.items %}<p>{{ lang|language_name }} · {{ pair.forward }}{% if pair.reverse %} / {{ pair.reverse }}{% endif %}</p>{% endfor %}
 <form method="post">{% csrf_token %}<input type="hidden" name="token" value="{{ token }}">
-<label><input type="checkbox" name="consent" required><a target="_blank" rel="noopener" href="/terms/#photos">{% say "肖像授权" "Photo terms" %}</a> {% say "大厨和出镜人同意公开这个称呼、原话和所选照片，允许亲友保存和转发。保存的图片无法收回。" "The cook and everyone pictured agree to publish this relationship, quote and chosen photo and allow others to save and share them. Saved copies cannot be recalled." %}</label>
-<button name="action" value="publish">{% say "确认，送给家人" "Confirm and share" %}</button><a href="{{ request.path }}">{% say "再改一改" "Make changes" %}</a></form>
+<button name="action" value="publish">{% say "公开这张海报" "Publish this poster" %}</button><a href="{{ request.path }}">{% say "再改一改" "Make changes" %}</a></form>
 {% else %}
 {% include 'poster_actions.html' with cook_view=True %}
 

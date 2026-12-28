@@ -15,7 +15,8 @@ class MemoryReading(TestCase):
     def setUp(self):
         tests.Journey.setUp(self)
         self.save(story="TEST STORY 12", title="RECIPE-ONLY")
-        self.item = self.p.book.memories.get()
+        self.publish()
+        self.item = self.p.book.memories.get(kind="story")
         self.item.book.memories.create(kind="first", text="PRIVATE-ONLY")
         self.share_memory(self.item)
         self.item.refresh_from_db()
@@ -25,7 +26,6 @@ class MemoryReading(TestCase):
         self.data = dict(
             revision=self.item.revision,
             bundle=json.dumps({"en": ["ENGLISH-ONLY 12"], "it": ["ITALIAN-ONLY 12"]}),
-            reviewed="on",
         )
 
     def test_review_translate_read_and_withdraw_independently(self):
@@ -39,18 +39,21 @@ class MemoryReading(TestCase):
         self.assertTrue(
             Confirmation.objects.filter(purpose="story-translation", subject=self.item.pk).exists()
         )
-        original = self.anon.get(self.link, HTTP_ACCEPT_LANGUAGE="it")
+        preferred = self.anon.get(self.link, HTTP_ACCEPT_LANGUAGE="it")
+        self.assertContains(preferred, "ITALIAN-ONLY 12")
+        self.assertContains(preferred, 'href="?read=original"')
+        self.assertNotContains(preferred, 'href="?read=en"')
+        original = self.anon.get(self.link + "?read=original", HTTP_ACCEPT_LANGUAGE="it")
         self.assertNotContains(original, "ITALIAN-ONLY")
         self.assertContains(original, "TEST STORY 12")
-        self.assertContains(original, "?read=it")
+        self.assertContains(original, f'class="under memory-reading-toggle" href="{self.link}"')
         translated = self.anon.get(self.link + "?read=it", HTTP_ACCEPT_LANGUAGE="fr")
         self.assertContains(translated, "ITALIAN-ONLY 12")
         self.assertContains(translated, "Translate this family memory into fr.")
         self.assertContains(translated, "TEST STORY 12")
-        for private in ("ENGLISH-ONLY", "RECIPE-ONLY", "PRIVATE-ONLY", "浙江省", "private-login"):
+        for private in ("ENGLISH-ONLY", "PRIVATE-ONLY", "浙江省", "private-login"):
             self.assertNotContains(translated, private)
         self.assertFalse(CoverTranslation.objects.exists())
-        self.publish()
         for link in (self.url + "export/", self.url + "card/", self.url + "languages/"):
             response = self.client.get(link)
             self.assertEqual(response.status_code, 200)
@@ -78,9 +81,8 @@ class MemoryReading(TestCase):
         self.assertContains(response, "测试 ½ kg")
         self.assertContains(self.anon.get(self.link + "?read=es"), "OK ½ kg")
 
-    def test_no_stale_or_unchecked_translation(self):
+    def test_no_stale_or_invalid_translation(self):
         for bad in (
-            dict(reviewed=""),
             dict(bundle='{"it":["IT 12"]}'),
             dict(bundle='{"en":["altered 15"]}'),
             dict(bundle='{"en":["url 12 https://example.org"]}'),
@@ -104,7 +106,6 @@ class MemoryReading(TestCase):
         self.assertFalse(self.item.translations)
 
     def test_fallback_language_matches_shelf_and_recipe(self):
-        self.publish()
         headers = {"HTTP_ACCEPT_LANGUAGE": "nl-NL,es;q=0.8,en;q=0.7"}
         shelf = self.anon.get("/", **headers)
         self.assertEqual(shelf.context["cards"][0].target, "es")

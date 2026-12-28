@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% load words %}
+{% block title %}{% say "我的账户" "My account" %} · Mama’s Recipe{% endblock %}
+{% block main %}
+<article class="narrow account-menu">
+  <h1>{% say "我的账户" "My account" %}</h1>
+    {% if user.family %}
+    {% mailbox_alert user.family as alert %}
+    <a href="{% url 'album-settings' %}#recorder">{% say "记录者资料" "Recorder profile" %}{% if user.family.nickname %} · <bdi translate="no">{{ user.family.nickname }}</bdi>{% endif %}</a>
+    <a href="/mine/">{% say "家庭相册" "Our album" %}</a>
+    <a href="{% url 'favorites' %}">{% say "我的收藏" "My favorites" %}</a>
+    <a href="{% url 'inbox' %}">{% say "信箱" "Our family inbox" %}{% if alert %} ●{% endif %}</a>
+    <a href="{% url 'album-settings' %}">{% say "相册设置" "Album settings" %}</a>
+    {% endif %}
+    <a href="/community/">{% say "社区与申诉" "Community & appeals" %}</a>
+    <form method="post" action="/logout/">{% csrf_token %}<button class="plain">{% say "退出" "Sign out" %}</button></form>
+</article>
+{% endblock %}

@@ -6,8 +6,6 @@
 <p><a href="{{ latest_success.get_absolute_url }}">{{ latest_success.page.doc.cook }} · {{ latest_success.page.doc.title }}　{% say "读读这家人的来信" "Read their letter" %} →</a></p>
 {% elif stars %}
 <h3>{% say "快叫大厨来看，有人给咱家点星了！" "Show the cook! Someone left a Star." %}</h3>
-{% elif owner %}
-<h3>{% say "先把这句夸奖，念给家里人听。" "Read your words of pride to the cook." %}</h3>
 {% endif %}
 {% if success or stars %}
 <p>{% if stars %}<span>{% include "icon.html" with name="star" filled=True only %} {{ stars }}</span>{% endif %}

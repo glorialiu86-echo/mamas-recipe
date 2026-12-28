@@ -6,6 +6,7 @@ from django.test import TestCase, override_settings
 
 from . import community, translations
 from .models import Book, Family, Memory, Page, SearchTag
+from .tests import publication
 
 
 class Search(TestCase):
@@ -73,6 +74,32 @@ class Search(TestCase):
         response = self.client.get("/search/", kwargs)
         self.assertEqual(response.status_code, 200)
         return {p.pk for p in response.context["cards"]}
+
+    def test_ingredient_names_cross_languages_without_sending_or_indexing_steps(self):
+        from .models import CoverTranslation, CoverUsage
+
+        general = self.make(self.family, ingredients=[dict(name="猪肉")])
+        cut = self.make(self.it, ingredients=[dict(name="pork belly"), dict(name="shiitake")])
+        other = self.make(self.it, ingredients=[dict(name="五花肉")], steps=["stir in sesame oil"])
+        for name in (
+            "猪肉",
+            "pork",
+            "cerdo",
+            "maiale",
+            "porc",
+            "豚肉",
+            "porco",
+            "Schweinefleisch",
+            "돼지고기",
+        ):
+            self.assertEqual(self.found(ingredient=name), {general.pk, cut.pk, other.pk})
+        for name in ("五花肉", "pork belly", "삼겹살"):
+            self.assertEqual(self.found(ingredient=name), {cut.pk, other.pk})
+        self.assertEqual(self.found(q="五花肉 香菇"), {cut.pk})
+        self.assertFalse(self.found(ingredient="芝麻油"))
+        self.assertFalse(self.found(q="sesame oil"))
+        self.assertFalse(CoverTranslation.objects.exists())
+        self.assertFalse(CoverUsage.objects.exists())
 
     def test_family_locations_are_independent_of_the_dish(self):
         a = self.make(self.family, title="Lasagna", country="TW", region="Taipei")
@@ -323,7 +350,7 @@ class Search(TestCase):
         new = Page.objects.last()
         self.assertEqual(new.doc["festivals"], ["端午节", "元宵节"])
         self.assertFalse(self.found(festival="端午"))
-        self.client.post(new.get_absolute_url() + "action/", dict(action="publish", consent="on"))
+        self.client.post(new.get_absolute_url() + "action/", publication(self.client, new))
         self.assertEqual(self.found(festival="dragon boat festival", relation="uncle"), {new.pk})
         self.assertFalse(self.found(festival="中秋"))
         self.client.post(new.get_absolute_url() + "action/", dict(action="withdraw"))

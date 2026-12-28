@@ -1,0 +1,67 @@
+/* Keep the shortcut in reach even above a long quotation or a full album. */
+.reading-nav {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;font-size:1rem}
+.reading-nav a:first-child,.reading-edits a,.reading-versions a,.reading-language a {
+  display:inline-flex;align-items:center;min-height:44px;overflow-wrap:anywhere
+}
+.reading-nav .method-link {display:inline-flex;align-items:center;gap:6px;min-height:48px;font-size:1.125rem}
+.reading-edits {margin-block:14px 24px;font-size:1rem;padding-inline:6px}
+.reading-edits .btn {justify-content:center}
+.email-recipe {margin-block:1rem 0}
+.email-recipe button {min-height:44px}
+.family-story:not(.with-cover) .story-meta h1 {margin-top:8px}
+.story-meta #dish small {color:var(--faint);font-weight:400}
+.reading-versions {color:var(--faint)}
+.directions .reading-versions {gap:0 1rem;margin-block:.5rem}
+.reading-language {flex-wrap:wrap}
+.reading-language small:empty {display:none}
+.family-story:not(.with-cover) .pride {margin-top:1.5rem;font-size:clamp(29px,5vw,44px);line-height:1.32}
+.family-story:not(.with-cover) .pride:first-line {color:var(--rust)}
+.family-story .story-actions {flex-wrap:wrap}
+.family-story .story-actions .quick-share {min-width:44px}
+.family-story .story-actions a[href^="/fork/"]:not(:lang(zh)) span {display:inline}
+.family-memories .shared-reel .entry {padding:8px 0;background:transparent;box-shadow:none}
+.family-memories .shared-reel .memory {font-size:clamp(1.15rem,3vw,1.3rem);line-height:1.75;overflow-wrap:anywhere}
+.family-memories .entry small {color:var(--rust);font-weight:700}
+.directions #reader {margin-block:1.5rem 0}
+.directions #recipe {font-size:clamp(1.125rem,2.55vw,1.25rem);line-height:1.65;scroll-margin-top:20px}
+.directions #recipe>:first-child {margin-top:0}
+/* Reserve the checkbox gutter across lines. A measure that cannot fit
+   beside the full name starts at the same left edge on the next line. */
+#recipe .ingredient {min-height:56px;flex-wrap:wrap;row-gap:2px;align-items:baseline}
+#recipe[data-kitchen] .ingredient:has(>input) {position:relative;padding-inline-start:30px;align-items:baseline}
+#recipe .ingredient>input {position:absolute;inset-inline-start:0;top:calc(10px + .825em - 11px);font-size:inherit}
+#recipe[data-kitchen] .ingredient>span,
+#recipe .ingredient>span {flex:1 0 max-content;max-width:100%;font-weight:700}
+#recipe .ingredient>strong {max-width:100%;text-align:start;font-weight:400}
+#recipe .ingredient>strong:has(>span[data-original]) {font-size:1rem}
+#recipe .ingredient>strong:has(small[data-original]) {flex-basis:100%}
+#recipe .ingredient small[data-original] {font-size:.97rem;color:var(--ink);line-height:1.55}
+.directions #steps:not(.single-step) {padding-inline-start:1.6em}
+.directions #steps li {white-space:pre-line;margin-bottom:1em}
+.directions #steps li::marker {color:var(--rust);font-weight:800}
+.directions #one-step,.directions #move-step button,.directions #after-steps {font-size:1.125rem;min-height:50px}
+.directions #one-step,.directions #back-step {padding:8px 12px;background:var(--cream);border:1px solid var(--line)}
+.directions #back-step:disabled {display:none}
+.directions #forward-step {margin-inline-start:auto}
+.directions #after-steps:not([hidden]) {display:inline-flex;align-items:center}
+
+/* Read one family version at a time. Personal comparisons stay paired. */
+.family-reading:not(.original-only) .paired>.source {display:none}
+.reading-language {gap:0 1rem}
+.reading-language #translation:not(:empty) {flex-basis:100%;margin-top:.4rem}
+.reading-language button,.missing-reading button {min-height:44px}
+.missing-reading {display:flex;flex-wrap:wrap;align-items:center;gap:0 1rem;margin-top:.5rem}
+.missing-reading button {display:inline-flex;align-items:center;gap:.35rem;text-align:start}
+.missing-reading svg,.coach-row svg {flex:none}
+:is(.missing-reading,.coach-row) button {max-width:100%;text-wrap:balance;overflow-wrap:anywhere}
+:is(.pride,.card-title,.dish-title,.reading-language) {overflow-wrap:anywhere}
+:is(.pride,.card-title,.dish-title) :lang(ko) {word-break:keep-all}
+:lang(zh) footer em,:lang(ja) footer em,:lang(ko) footer em {font-style:normal;letter-spacing:normal}
+
+#reading-language select {min-height:44px}
+
+/* Keep the whole demonstration visible, including the rim or fingertips. */
+.ingredient-shot {flex-basis:100%;display:block}
+.ingredient-shot img {display:block;max-width:100%;width:auto;max-height:160px;border-radius:12px}
+.ingredient-release bdi {min-width:0;overflow-wrap:anywhere}
+.ingredient-release label img {object-fit:contain}
