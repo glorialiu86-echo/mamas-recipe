@@ -29,34 +29,91 @@ def groups(table):
 
 
 FOODS = groups("""
-番茄|西红柿|西紅柿|蕃茄|tomato|tomatoes|tomate|tomates|jitomate|pomodoro|pomodori|トマト|토마토
-土豆|马铃薯|馬鈴薯|洋芋|potato|potatoes|patata|patate|patatas|pomme de terre|pommes de terre|kartoffel|kartoffeln|じゃがいも|감자|batata
+番茄|西红柿|西紅柿|蕃茄|tomato|tomatoes|tomate|tomates|jitomate|pomodoro|pomodori|トマト|토마토|Tomaten
+土豆|马铃薯|馬鈴薯|洋芋|potato|potatoes|patata|patate|patatas|pomme de terre|pommes de terre|kartoffel|kartoffeln|じゃがいも|감자|batata|batatas
 香菜|芫荽|cilantro|coriander leaves|coriander|coriandolo|coriandre|koriander|fresh coriander|coriandre fraîche|パクチー|고수|coentro
-葱花|小葱|青葱|香葱|scallion|scallions|green onion|green onions|spring onion|spring onions|cebollín|cipollotto|小ねぎ
-茄子|eggplant|aubergine|berenjena|melanzana|ナス|가지|berinjela
-西葫芦|zucchini|courgette|calabacín|ズッキーニ
-甜椒|彩椒|bell pepper|capsicum|poivron|pimiento|peperone|パプリカ
-辣椒|chili|chilli|chile pepper|peperoncino|唐辛子|고추
+葱花|小葱|青葱|香葱|scallion|scallions|green onion|green onions|spring onion|spring onions|cebollín|cipollotto|小ねぎ|細ねぎ|青ねぎ|쪽파|cebolinha|Frühlingszwiebel|Frühlingszwiebeln|oignon vert|cébette|cebolleta
+茄子|eggplant|aubergine|berenjena|melanzana|ナス|가지|berinjela|Auberginen|なす|melanzane
+西葫芦|zucchini|courgette|calabacín|ズッキーニ|zucchine|abobrinha|주키니
+甜椒|彩椒|bell pepper|capsicum|poivron|pimiento|peperone|パプリカ|Paprika|pimentão|피망|파프리카
+辣椒|chili|chilli|chile pepper|peperoncino|唐辛子|고추|guindilla|ají|piment fort|pimenta malagueta|Chilischote
 大蒜|蒜头|garlic|ajo|aglio|ail|knoblauch|にんにく|마늘|alho
 生姜|薑|姜|ginger|jengibre|zenzero|gingembre|ingwer|しょうが|생강|gengibre
 洋葱|洋蔥|onion|onions|cebolla|cipolla|oignon|zwiebel|玉ねぎ|양파|cebola
-鸡蛋|雞蛋|egg|eggs|huevo|huevos|uovo|uova|œuf|oeuf|œufs|卵|계란|ovo
-鸡肉|雞肉|chicken|pollo|poulet|hähnchen|鶏肉|닭고기|frango
+鸡蛋|雞蛋|egg|eggs|huevo|huevos|uovo|uova|œuf|oeuf|œufs|卵|계란|ovo|oeufs|Ei|Eier|たまご|달걀|ovos
+鸡肉|雞肉|chicken|pollo|poulet|hähnchen|鶏肉|닭고기|frango|Huhn|Hühnerfleisch|닭
 内脏|內臟|动物内脏|下水|offal|organ meat|organ meats|viscera|casquería|frattaglie|abats|miúdos|innereien|内臓|내장
 猪肉|豬肉|pork|cerdo|maiale|porc|schweinefleisch|豚肉|돼지고기|porco
-牛肉|beef|carne bovina|carne de res|manzo|bœuf|boeuf|rindfleisch|소고기
-豆腐|tofu|bean curd|두부
+牛肉|beef|carne bovina|carne de res|manzo|bœuf|boeuf|rindfleisch|소고기|쇠고기|carne de vaca
+豆腐|tofu|bean curd|두부|とうふ|トウフ
 面粉|麵粉|flour|harina|farina|farine|mehl|小麦粉|밀가루|farinha
 黄油|黃油|butter|mantequilla|burro|beurre|バター|버터|manteiga
 牛奶|milk|leche|latte|lait|milch|牛乳|우유|leite
-酱油|醬油|soy sauce|soya sauce|salsa de soja|sauce soja|salsa di soia|醤油|간장|shoyu
-苹果|蘋果|apple|apples|manzana|manzanas|mela|mele|pomme|pommes|apfel|りんご|リンゴ|사과|maçã
-大米|rice|arroz|riso|riz|reis|쌀
+酱油|醬油|soy sauce|soya sauce|salsa de soja|sauce soja|salsa di soia|醤油|간장|shoyu|Sojasauce|Sojasoße|molho de soja|しょうゆ
+苹果|蘋果|apple|apples|manzana|manzanas|mela|mele|pomme|pommes|apfel|りんご|リンゴ|사과|maçã|Äpfel|maçãs
+大米|rice|arroz|riso|riz|reis|쌀|稻米|米饭|米飯|ご飯|白米|お米|밥|cooked rice
 玉米|玉蜀黍|corn|maize|maíz|mais|とうもろこし|옥수수|milho
-花生|落花生|peanut|peanuts|cacahuete|cacahuate|arachide|erdnuss|땅콩|amendoim
-虾|蝦|shrimp|prawn|prawns|camarón|gambero|crevette|海老|えび|새우
-三文鱼|鲑鱼|salmon|salmón|salmone|saumon|鮭|연어
+花生|落花生|peanut|peanuts|cacahuete|cacahuate|arachide|erdnuss|땅콩|amendoim|amendoins|Erdnüsse|피넛|ピーナッツ
+虾|蝦|shrimp|prawn|prawns|camarón|gambero|crevette|海老|えび|새우|shrimps|gamberi|Garnelen|Garnele|camarão|camarones|エビ
+三文鱼|鲑鱼|salmon|salmón|salmone|saumon|鮭|연어|lachs|salmão|サーモン|鮭魚
+五花肉|猪五花|豬五花|pork belly|panceta de cerdo|pancia di maiale|poitrine de porc|豚バラ|豚ばら|barriga de porco|Schweinebauch|삼겹살
+鸡胸肉|雞胸肉|chicken breast|chicken breasts|pechuga de pollo|petto di pollo|blanc de poulet|鶏むね肉|鶏胸肉|peito de frango|Hähnchenbrust|닭가슴살
+鸡腿肉|雞腿肉|chicken leg meat|carne de muslo de pollo|polpa di coscia di pollo|chair de cuisse de poulet|鶏もも肉|carne de coxa de frango|Hähnchenkeulenfleisch|닭다리살
+生抽|light soy sauce|salsa de soja clara|salsa di soia chiara|sauce soja claire|molho de soja claro|helle Sojasauce|중국식 연간장
+老抽|dark soy sauce|salsa de soja oscura|salsa di soia scura|sauce soja foncée|molho de soja escuro|dunkle Sojasauce|노두유
+盐|鹽|食塩|salt|sal|sale|sel|Salz|소금
+白糖|砂糖|糖|sugar|azúcar|zucchero|sucre|açúcar|Zucker|설탕
+黑胡椒|black pepper|pimienta negra|pepe nero|poivre noir|黒こしょう|pimenta do reino|schwarzer Pfeffer|흑후추
+芝麻|sesame|sesame seeds|sésamo|ajonjolí|sesamo|sésame|ごま|ゴマ|gergelim|Sesam|참깨
+芝麻油|香油|sesame oil|aceite de sésamo|olio di sesamo|huile de sésame|ごま油|óleo de gergelim|Sesamöl|참기름
+橄榄油|橄欖油|olive oil|aceite de oliva|olio di oliva|olio d'oliva|huile d'olive|オリーブオイル|azeite|Olivenöl|올리브유
+醋|vinegar|vinagre|aceto|vinaigre|酢|Essig|식초
+胡萝卜|胡蘿蔔|carrot|carrots|zanahoria|carota|carotte|にんじん|ニンジン|cenoura|Karotte|Möhre|당근
+菠菜|spinach|espinacas|spinaci|épinards|ほうれん草|espinafre|Spinat|시금치
+黄瓜|黃瓜|青瓜|cucumber|pepino|cetriolo|concombre|きゅうり|キュウリ|Gurke|오이
+蘑菇|mushroom|mushrooms|champiñón|champiñones|funghi|champignon|champignons|きのこ|cogumelo|cogumelos|Pilze|버섯
+香菇|冬菇|shiitake|shiitakes|しいたけ|椎茸|표고버섯|표고
+南瓜|pumpkin|calabaza|zucca|potiron|かぼちゃ|abóbora|Kürbis|호박
+红薯|紅薯|地瓜|甘薯|sweet potato|sweet potatoes|batata dulce|boniato|patata dolce|patate douce|さつまいも|batata doce|Süßkartoffel|고구마
+柠檬|檸檬|lemon|limón|limone|citron|レモン|limão siciliano|Zitrone|레몬
+香蕉|banana|bananas|plátano|banane|バナナ|Bananen|바나나
+奶酪|芝士|起司|cheese|queso|formaggio|fromage|チーズ|queijo|Käse|치즈
+酸奶|酸乳|yogurt|yoghurt|yogur|yaourt|ヨーグルト|iogurte|Joghurt|요거트
+蜂蜜|honey|miel|miele|はちみつ|mel|Honig|꿀
+糯米|glutinous rice|sticky rice|arroz glutinoso|riso glutinoso|riz gluant|もち米|Klebreis|찹쌀
+面条|麵條|noodles|fideos|nouilles|麺|macarrão|Nudeln|국수
 """)
+
+# One-way query expansion. A specific cut must never match a generic name
+# simply because a broader query can find both. These keys are lookup terms,
+# not assertions added to a family's ingredients.
+FOOD_TYPES = {
+    "猪肉": ("五花肉", "猪里脊", "豬里脊", "猪肝", "豬肝", "猪蹄", "猪排", "猪肉馅"),
+    "牛肉": ("牛腩", "牛排", "牛柳", "牛腱", "牛肝", "牛肚", "牛舌", "牛尾", "牛肉馅"),
+    "内脏": (
+        "猪肝",
+        "豬肝",
+        "牛肝",
+        "鸡肝",
+        "雞肝",
+        "猪肚",
+        "牛肚",
+        "肥肠",
+        "肥腸",
+        "鸡胗",
+        "雞胗",
+        "猪心",
+        "鸡心",
+        "liver",
+        "tripe",
+        "giblets",
+        "gizzard",
+    ),
+    "鸡肉": ("鸡胸肉", "鸡腿肉"),
+    "酱油": ("生抽", "老抽"),
+    "蘑菇": ("香菇",),
+    "大米": ("糯米",),
+}
 
 DISHES = groups("""
 饺子|餃子|水饺|水餃|jiaozi|dumplings|dumpling|gyoza|ぎょうざ|만두

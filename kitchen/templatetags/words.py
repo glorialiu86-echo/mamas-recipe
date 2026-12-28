@@ -1,4 +1,8 @@
+import json
+
 from django import template
+from django.utils.crypto import salted_hmac
+from django.utils.formats import number_format
 from django.utils.translation import get_language, get_language_info
 
 from kitchen import places
@@ -22,6 +26,15 @@ def next_language(code):
 
 
 @register.simple_tag
+def editor_scope(request):
+    if not request.user.is_authenticated:
+        return ""
+    return salted_hmac(
+        "editor-session", f"{request.user.pk}:{request.session.session_key}"
+    ).hexdigest()
+
+
+@register.simple_tag
 def photo_pixels():
     from kitchen.forms import PHOTO_PIXELS
 
@@ -38,6 +51,13 @@ def save_messages():
 
 
 @register.filter
+def registered_email(user):
+    from kitchen.email_login import account_key
+
+    return user.is_authenticated and user.email and user.username == account_key(user.email.lower())
+
+
+@register.filter
 def country(code):
     return places.country(code)
 
@@ -47,13 +67,9 @@ def location(code, value=""):
     return places.location(code, value)
 
 
-@register.simple_tag
-def line(page, raw):
+def _reading_pair(page, raw, translated):
     from django.utils.html import format_html
 
-    if not raw:
-        return ""
-    translated = getattr(page, "localized", {}).get(raw)
     if not translated:
         return raw
     return format_html(
@@ -63,6 +79,34 @@ def line(page, raw):
         page.doc["language"],
         raw,
     )
+
+
+@register.simple_tag
+def line(page, raw):
+    if not raw:
+        return ""
+    return _reading_pair(page, raw, getattr(page, "localized", {}).get(raw))
+
+
+@register.simple_tag
+def memory_line(page, item):
+    from kitchen import translations
+
+    # Story translations belong to this memory, even if the recipe contains
+    # an identical sentence. Keep both readings for the original-text toggle.
+    if not item.public or not getattr(page, "localized", None):
+        return item.text
+    values = item.translations.get(page.target)
+    if not values or not translations.matching_measures([item.text], values):
+        return item.text
+    return _reading_pair(page, item.text, values[0])
+
+
+@register.simple_tag
+def reading_label(page, raw):
+    if getattr(page, "chosen", False):
+        return page.localized.get(raw, raw)
+    return raw
 
 
 @register.simple_tag
@@ -116,6 +160,16 @@ def language_name(code):
         return code
 
 
+def translation_languages():
+    from kitchen.locales import LANGUAGES
+
+    for code, native in sorted(LANGUAGES, key=lambda item: item[0] != "en"):
+        local = str(get_language_info(code)["name_translated"])
+        if code == "en" and (get_language() or "").startswith("zh"):
+            local = "英文"
+        yield code.split("-")[0], local, native
+
+
 @register.inclusion_tag("practice.html")
 def kitchen_notes(note):
     from kitchen import practice
@@ -157,6 +211,11 @@ def alignment_picker(value, posting=True):
     return {"options": options(), "choice": value or "good", "posting": posting}
 
 
+@register.filter
+def display_count(value):
+    return number_format(value, force_grouping=True)
+
+
 @register.simple_tag
 def honor_count(kind, n):
     if not n:
@@ -167,27 +226,68 @@ def honor_count(kind, n):
         "made": ("{n} 次成功复现", "{n} successful recreation", "{n} successful recreations"),
         "place": ("{n} 个国家或地区", "{n} country or territory", "{n} countries or territories"),
     }[kind]
-    return say(zh, one if n == 1 else many).format(n=n)
+    return say(zh, one if n == 1 else many).format(n=display_count(n))
 
 
-@register.inclusion_tag("recipe_editor.html")
-def recipe_editor(doc, guest):
-    from kitchen import forms, intake, memories
+@register.inclusion_tag("recipe_editor.html", takes_context=True)
+def recipe_editor(context, doc, guest, blank):
+    from kitchen import forms, intake, translations
+    from kitchen.locales import LANGUAGES
 
     languages = forms.spoken_languages()
     if doc["language"] and doc["language"] not in dict(languages):
         languages.append((doc["language"], language_name(doc["language"])))
     labels = intake.interview_fields()
-    keys = ("conditions", "yield_text", "cues", "substitutes", "storage", "unknown")
-    notes = [(key, labels[key], forms.fields[key][2], doc.get(key, "")) for key in keys]
+    keys = ("notes", "tools", "conditions", "cues", "storage")
+    # Keep earlier entries visible and editable without two extra form fields.
+    parts = [doc.get("notes", "")]
+    for key in ("substitutes", "unknown"):
+        if doc.get(key):
+            parts.append(f"{labels[key]} · {doc[key]}")
+    values = {**doc, "notes": "\n".join(filter(None, parts))}
+    notes = [(key, labels[key], forms.fields[key][2], values.get(key, "")) for key in keys]
     return dict(
-        doc=doc, guest=guest, countries=forms.places(), languages=languages,
-        kinds=memories.labels().items(), labels=labels,
-        notes=[row for row in notes if row[-1]],
-        extra_notes=[row for row in notes if not row[-1]],
+        **{
+            key: context.get(key)
+            for key in ("request", "form", "prev", "b", "family_story", "family_photos")
+        },
+        doc=doc,
+        guest=guest,
+        blank=blank,
+        countries=forms.places(),
+        languages=languages,
+        LANGUAGES=LANGUAGES,
+        draft_id=salted_hmac(
+            "editor-document",
+            json.dumps(
+                [context["request"].path, getattr(context.get("prev"), "pk", None), doc],
+                sort_keys=True,
+            ),
+        ).hexdigest()
+        if not guest
+        else "",
+        translation_fields=translations.RECIPE_TEXT_FIELDS,
+        editor_translations=context.get("editor_translations"),
+        translation_languages=list(translation_languages()),
+        labels=labels,
+        notes=notes,
     )
 
 
 @register.filter
-def step_photo(photos, number):
+def row_photo(photos, number):
     return photos.get(number) if photos else None
+
+
+@register.simple_tag
+def family_invitation(request):
+    from kitchen.invitations import invitation
+
+    return invitation(request.LANGUAGE_CODE, request.headers.get("Accept-Language", ""))
+
+
+@register.simple_tag
+def count_words():
+    from kitchen.translations import COUNT_WORDS
+
+    return COUNT_WORDS

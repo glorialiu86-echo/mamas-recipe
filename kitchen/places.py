@@ -202,31 +202,72 @@ def canonical(code, value):
     return (code if code in COUNTRIES else ""), found
 
 
+@lru_cache(maxsize=1)
+def country_names():
+    index = {}
+    for lang in LANGS:
+        for code, name in labels(lang).items():
+            index.setdefault(key(name), set()).add(code)
+    return index
+
+
+def country_code(name):
+    code = name.strip().upper()
+    if code in COUNTRIES or code in SPECIAL:
+        return code
+    codes = country_names().get(key(name), set())
+    return next(iter(codes)) if len(codes) == 1 else ""
+
+
+@lru_cache(maxsize=1)
+def chinese_city_regions():
+    # china-division 2.7.0, dist/cities.csv and dist/areas.csv (cities only).
+    # The index is partial. Keep all possible parents for shared names.
+    groups = json.loads(Path(__file__).with_name("cn_cities.json").read_text())
+    index = {}
+    for suffix, prefix in PROVINCES.items():
+        for name in groups.get(prefix, []):
+            for alias in (name, name.removesuffix("市")):
+                index.setdefault(key(alias), set()).add("CN-" + suffix)
+    for suffix in ("BJ", "SH", "TJ", "CQ", "HK", "MO"):
+        code = "CN-" + suffix
+        for alias in variants(units("CN")[code]):
+            if len(alias) > 2 or re.search("[一-鿿]", alias):
+                index.setdefault(key(alias), set()).add(code)
+    return index
+
+
+def city_conflicts(country, region, city):
+    if not country or not city:
+        return False
+    parents = chinese_city_regions().get(key(city))
+    if not parents:
+        return False
+    area = resolve(country, region)
+    return (country != "CN" and country not in SPECIAL) or bool(area and area not in parents)
+
+
 def apply(doc):
     code = (doc.get("country") or "").upper()
     value = (doc.get("region") or "").strip()
     if code and code not in COUNTRIES and code not in SPECIAL:
-        raise ValueError(
-            "recipe.country · choose a listed ISO country code or omit until confirmed"
-        )
+        raise ValueError("recipe.country · choose a listed ISO country code or omit if unknown")
     if code in SPECIAL and value and resolve("CN", value) != "CN-" + code:
         raise ValueError(
-            "recipe.region · confirm the province with the family. Use CN and CN-"
+            "recipe.region · use CN and CN-"
             + code
-            + " only if confirmed"
+            + " if supplied, otherwise omit the conflicting location"
         )
     if value and doc.get("no_region"):
         raise ValueError("recipe.no_region=true conflicts with recipe.region")
     if value and not resolve(code, value):
         raise ValueError(
-            "recipe.region · use a listed first-level subdivision of recipe.country or omit until confirmed"
+            "recipe.region · use a listed first-level subdivision of recipe.country or omit if unknown"
         )
     if code in SPECIAL:
         doc["no_region"] = False
     if code == "CN" and doc.get("no_region"):
-        raise ValueError(
-            "recipe.no_region · omit this flag and ask which first-level region in China"
-        )
+        raise ValueError("recipe.no_region · omit this flag and leave unknown regions blank")
     if code or value:
         doc["country"], doc["region"] = canonical(code, value)
     return doc
