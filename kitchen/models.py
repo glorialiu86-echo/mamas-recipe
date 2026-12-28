@@ -11,6 +11,7 @@ class Family(models.Model):
     ui_language = models.CharField(max_length=12, blank=True)
     reading_language = models.CharField(max_length=12, blank=True)
     muted_ingredients = models.JSONField(default=list, blank=True)
+    allow_ai_training = models.BooleanField(default=True, db_default=True)
     # Older albums stay unset until their manager supplies the public location.
     home_country = models.CharField(max_length=2, blank=True)
     home_region = models.CharField(max_length=12, blank=True)
