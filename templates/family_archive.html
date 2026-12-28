@@ -1,0 +1,133 @@
+{% load i18n words %}{% get_current_language as lang %}{% say "未命名" "An unnamed family dish" as unnamed %}{% say "家庭档案" "Family archive" as archive %}{% say "目录" "Contents" as contents %}{% say "此照片已禁用" "Photo withheld" as missing %}{% say "家里的照片" "Family photo" as photo_label %}{% say "我们写的信与复现" "Our letters and cooking notes" as sent_label %}{% say "私信" "Private letters" as letters_label %}{% say "补充资料" "Additional details" as more %}<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>{{ family.name }} · {{ archive }}</title>
+<style>
+* {box-sizing:border-box}
+body {margin:auto;max-width:48rem;padding:1rem;color:#41231c;background:#fff5e4;font:1.125rem/1.7 system-ui,sans-serif;overflow-wrap:anywhere}
+header {padding:1.5rem 0;border-top:6px solid #ac4028}
+h1,h2,blockquote {font-family:Georgia,"Songti SC",serif;line-height:1.3}
+h1 {font-size:clamp(2rem,7vw,3.5rem);margin:.2em 0}
+h2 {font-size:1.8rem;margin:.3em 0}
+h3 {color:#ac4028;margin:1.4em 0 .3em}
+small,time,summary {font-size:.94rem}
+a,summary,header strong,li::marker {color:#ac4028;font-weight:700;text-underline-offset:.22em}
+summary {cursor:pointer}
+nav a,article>a,summary {display:block;padding:.5em 0}
+summary {display:list-item}
+ol,ul {padding-inline-start:1.5em}
+nav ol {margin:.5em 0}
+article {background:#fffaf0;border:2px solid;border-radius:22px;margin:2em 0;padding:clamp(1rem,4vw,2.5rem);box-shadow:0 4px #41231c}
+section+section,aside {border-top:1px dashed #bc9a77;padding-top:1.2em;margin-top:1.5em}
+img {display:block;max-width:100%;max-height:34rem;margin:1.2rem auto;border-radius:13px}
+blockquote {font-size:1.55rem;color:#ac4028;font-weight:bold;margin:.8em 0}
+p,blockquote,pre,li {white-space:pre-wrap}
+p {margin:.4em 0}
+pre {font:1rem/1.6 system-ui,sans-serif;overflow-wrap:anywhere}
+li {margin:.35em 0}
+nav li {margin:0}
+@media print {
+  body,article {background:white;padding:0;max-width:none;font-size:12pt}
+  article {break-before:page;box-shadow:none;border:none}
+  article>a {display:none}
+  h2,h3 {break-after:avoid}
+  img {max-height:45vh;break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<header>
+  <strong>{{ archive }}</strong>
+  <h1 dir="auto">{{ family.name }}</h1>
+  <time datetime="{{ exported_at }}">{{ exported_at|slice:":10" }}</time>
+  <p><small>{% say "档案含私藏内容和双方私信，请妥善保管。" "This archive includes private material and letters from both sides. Keep it safe." %}</small></p>
+</header>
+{% if books or sent or threads %}
+<nav id="contents">
+  <h2>{{ contents }}</h2>
+  <ol>
+    {% for book in books %}<li><a href="#book-{{ book.id }}"><bdi>{{ book.pages.0.doc.title|default:unnamed }}</bdi>{% if book.pages.0.doc.cook %} · <bdi>{{ book.pages.0.doc.cook }}</bdi>{% endif %}</a></li>{% endfor %}
+    {% if sent %}<li><a href="#sent">{{ sent_label }}</a></li>{% endif %}
+    {% if threads %}<li><a href="#letters">{{ letters_label }}</a></li>{% endif %}
+  </ol>
+</nav>
+{% endif %}
+<main>
+{% for book in books %}
+<article id="book-{{ book.id }}">
+  {% for page in book.pages %}{% with d=page.doc %}
+  {% if forloop.counter == 2 %}<h2>{% say "以前的版本" "Earlier versions" %}</h2>{% endif %}
+  <section>
+    <small>v{{ page.number }} · <time datetime="{{ page.created }}">{{ page.created|slice:":10" }}</time>{% if not book.public or book.hidden or not page.approved %} · {% say "私藏" "Private" %}{% endif %}</small>
+    <h2 dir="auto">{{ d.title|default:unnamed }}</h2>
+    <p dir="auto"><strong>{{ d.cook }}</strong>{% if d.relation %} · {{ d.relation }}{% endif %}</p>
+    <small>{% if d.country %}{{ d.country|country }} {% endif %}{{ d.region }}{% if d.no_region %}{% say "无一级行政区" "No first-level region" %}{% endif %} {{ d.city }} {% if d.language %}{{ d.language|language_name }}{% endif %}</small>
+    {% if d.pride %}<blockquote dir="auto">{{ d.pride }}</blockquote>{% endif %}
+    {% if page.photo.base %}<img src="{% if page.warm and page.photo.warm %}{{ page.photo.warm }}{% else %}{{ page.photo.base }}{% endif %}" alt="{{ d.title|default:photo_label }}">{% elif page.photo.unavailable %}<p>{{ missing }}</p>{% endif %}
+    {% if d.story %}<p dir="auto">{{ d.story }}</p>{% endif %}
+    {% if d.festivals %}<p dir="auto">{{ d.festivals|join:" · " }}</p>{% endif %}
+    {% if d.highlights %}<h3>{% say "亮点" "Recipe highlights" %}</h3><ul>{% for line in d.highlights %}<li dir="auto">{{ line }}</li>{% endfor %}</ul>{% endif %}
+    {% if d.ingredients %}
+    <h3>{% say "食材" "Ingredients" %}</h3>
+    <ul>{% for item in d.ingredients %}<li dir="auto"><strong>{{ item.name }}</strong>{% if item.original %} · {{ item.original }}{% endif %}{% if item.amount or item.unit %} · {{ item.amount }} {{ item.unit }}{% if item.basis == "estimated" %} ({% say "AI 估算" "AI estimate" %}){% elif item.basis == "measured" %} ({% say "实测" "Measured" %}){% endif %}{% elif not item.original %} · {% say "未确认" "Unconfirmed" %}{% endif %}</li>{% endfor %}</ul>
+    {% endif %}
+    {% if d.yield_text %}<h3>{% say "份量" "Yield" %}</h3><p dir="auto">{{ d.yield_text }}</p>{% endif %}
+    {% if d.tools %}<h3>{% say "工具" "Kitchen tools" %}</h3><p dir="auto">{{ d.tools }}</p>{% endif %}
+{% if d.conditions %}<h3>{% say "制作条件" "Cooking conditions" %}</h3><p dir="auto">{{ d.conditions }}</p>{% endif %}
+    {% if d.substitutes %}<h3>{% say "替代材料" "Substitutions" %}</h3><p dir="auto">{{ d.substitutes }}</p>{% endif %}
+    {% if d.steps %}<h3>{% say "做法" "Method" %}</h3><ol>{% for step in d.steps %}<li dir="auto">{{ step }}</li>{% endfor %}</ol>{% endif %}
+    {% if d.cues %}<h3>{% say "怎么判断" "What to look for" %}</h3><p dir="auto">{{ d.cues }}</p>{% endif %}
+    {% if d.storage %}<h3>{% say "保存" "Storage" %}</h3><p dir="auto">{{ d.storage }}</p>{% endif %}
+    {% if d.notes %}<h3>{% say "补充说明" "Additional notes" %}</h3><p dir="auto">{{ d.notes|linebreaksbr }}</p>{% endif %}
+    {% if d.unknown %}<h3>{% say "还要问家人的事" "Open questions" %}</h3><p dir="auto">{{ d.unknown }}</p>{% endif %}
+    {% if page.details %}<details><summary>{{ more }}</summary><pre dir="auto">{{ page.details }}</pre></details>{% endif %}
+    {% for n in page.responses %}
+    <aside>
+      <strong>{% say "来信" "Cooking letter" %} · <bdi>{{ n.family }}</bdi></strong> <time datetime="{{ n.created }}">{{ n.created|slice:":10" }}</time>
+      <p dir="auto">{{ n.changes }}</p><p dir="auto">{{ n.result }}</p>
+      {% if n.details %}<details><summary>{{ more }}</summary><pre dir="auto">{{ n.details }}</pre></details>{% endif %}
+    </aside>
+    {% endfor %}
+  </section>
+  {% if forloop.first %}{% include "archive_memories.html" %}{% endif %}
+  {% endwith %}{% empty %}{% include "archive_memories.html" %}{% endfor %}
+  <a href="#contents">↑ {{ contents }}</a>
+</article>
+{% endfor %}
+{% if sent %}
+<article id="sent">
+  <h2>{{ sent_label }}</h2>
+  {% for n in sent %}
+  <section>
+    <time datetime="{{ n.created }}">{{ n.created|slice:":10" }}</time>{% if n.recipient %} · <bdi>{{ n.recipient }}</bdi> · <bdi>{{ n.title }}</bdi>{% endif %}
+    <p dir="auto">{{ n.changes }}</p><p dir="auto">{{ n.result }}</p>
+    {% if n.photo.base %}<img src="{{ n.photo.base }}" alt="{{ photo_label }}">{% elif n.photo.unavailable %}<p>{{ missing }}</p>{% endif %}
+    {% if n.details %}<details><summary>{{ more }}</summary><pre dir="auto">{{ n.details }}</pre></details>{% endif %}
+  </section>
+  {% endfor %}
+  <a href="#contents">↑ {{ contents }}</a>
+</article>
+{% endif %}
+{% if threads %}
+<article id="letters">
+  <h2>{{ letters_label }}</h2>
+  {% for thread in threads %}
+  <section>
+    <h3 dir="auto">{{ thread.other }}</h3>
+    {% for letter in thread.letters %}
+    <aside>
+      <strong>{% if letter.sent %}↑{% else %}↓{% endif %} <bdi>{{ letter.sender }}</bdi></strong> · <time datetime="{{ letter.created }}">{{ letter.created|slice:":10" }} {{ letter.created|slice:"11:16" }} UTC</time>
+      <p dir="auto">{{ letter.body }}</p>
+    </aside>
+    {% endfor %}
+  </section>
+  {% endfor %}
+  <a href="#contents">↑ {{ contents }}</a>
+</article>
+{% endif %}
+</main>
+</body>
+</html>

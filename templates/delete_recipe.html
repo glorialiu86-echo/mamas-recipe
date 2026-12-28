@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% load words %}
+{% block title %}{% say "删除菜谱" "Delete recipe" %} · {{ b.family }}{% endblock %}
+{% block main %}
+<article class="paper narrow">
+<h1>{% say "删除菜谱" "Delete recipe" %}</h1>
+<p><strong><bdi translate="no">{% if p.doc.title %}{{ p.doc.title }}{% else %}{% say "未命名" "An unnamed family dish" %}{% endif %}</bdi></strong>{% if p.doc.cook %} · <bdi translate="no">{{ p.doc.cook }}</bdi>{% endif %} · v{{ p.number }}</p>
+<p>{% say "删除菜谱会永久删除所有版本，以及关联的家庭记忆和照片。" "Deleting a recipe permanently removes all its versions and the family memories and photos linked to it." %} {% say "已有副本、其他家庭另存的版本及其来源署名、他人来信都会保留。" "Existing copies, other families’ versions and their source credits, and letters from others remain." %}</p>
+<form method="post">{% csrf_token %}
+<input type="hidden" name="token" value="{{ token }}">
+<button type="submit" class="plain" name="download" value="on">{% say "下载这道菜谱（ZIP）" "Download this recipe (ZIP)" %}</button>
+{% if address %}
+<p><label><input type="checkbox" name="email" value="on" autocomplete="off"{% if retry_email %} checked{% endif %}> {% say "删除前将 ZIP 副本发到注册邮箱" "Email a ZIP copy before deleting" %} · <bdi translate="no">{{ address }}</bdi></label>
+<small>ZIP ≤ 6 MiB · {% say "如果发送失败，菜谱会保留。" "If sending fails, your recipe will be kept." %}</small></p>
+{% endif %}
+<div class="row">
+<a class="btn" href="{{ p.get_absolute_url }}">{% say "取消" "Cancel" %}</a>
+<button type="submit" name="confirm" value="on">{% say "永久删除" "Delete permanently" %}</button>
+</div>
+</form>
+</article>
+{% endblock %}

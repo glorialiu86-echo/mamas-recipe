@@ -1,0 +1,11 @@
+{% load words %}
+  {% if book.memories %}
+  <h2>{% say "家庭记忆" "Family memories" %}</h2>
+  {% for m in book.memories %}
+  <section>
+    <h3>{{ m.kind|memory_label }}{% if m.step_version %} · v{{ m.step_version }} · #{{ m.step_number }}{% endif %}{% if m.ingredient_version %} · v{{ m.ingredient_version }} · #{{ m.ingredient_number }} · {{ m.ingredient_name }}{% endif %}{% if not m.public or book.hidden %} · {% say "私藏" "Private" %}{% endif %}</h3>
+    {% if m.photo.base %}<img src="{{ m.photo.base }}" alt="{{ m.kind|memory_label }}">{% elif m.photo.unavailable %}<p>{{ missing }}</p>{% endif %}
+    <p dir="auto">{{ m.text }}</p>
+    {% if m.details %}<details><summary>{{ more }}</summary><pre dir="auto">{{ m.details }}</pre></details>{% endif %}
+  </section>
+  {% endfor %}{% endif %}

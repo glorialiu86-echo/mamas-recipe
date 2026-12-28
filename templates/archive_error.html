@@ -1,0 +1,12 @@
+{% extends 'base.html' %}{% load words %}
+{% block title %}{% say "家庭档案暂时无法下载" "Family archive temporarily unavailable" %} · Mama’s Recipe{% endblock %}
+{% block main %}
+<article class="paper narrow">
+  <h1>{% say "家庭档案暂时无法下载" "Family archive temporarily unavailable" %}</h1>
+  <p>{% say "请稍后重试。相册里的内容没有改动。" "Please try again later. Your album is unchanged." %}</p>
+  <form method="post" action="{% url 'family-archive' %}">{% csrf_token %}
+    <button type="submit">{% say "重新下载" "Retry download" %}</button>
+  </form>
+  <p><a href="/mine/settings/#archive">← {% say "相册设置" "Album settings" %}</a></p>
+</article>
+{% endblock %}
