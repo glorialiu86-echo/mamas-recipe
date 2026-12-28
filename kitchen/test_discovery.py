@@ -244,17 +244,20 @@ class PublicIndex(TestCase):
         book = other.books.create(public=True)
         page = book.pages.create(number=1, approved=True, doc=BASE)
         self.assertTrue(self.family.allow_ai_training)
-        self.assertContains(owner.get(settings), 'aria-describedby="ai-training-help" checked')
+        self.assertNotContains(owner.get(settings), 'aria-describedby="ai-training-help" checked')
         self.assertEqual(self.client.post(action).status_code, 302)
         self.assertEqual(owner.get(action).status_code, 405)
         self.assertEqual(self.client.get("/robots.txt").content, owner.get("/robots.txt").content)
         before = self.client.get("/sitemap.xml").content
-        self.assertRedirects(owner.post(action, {"family": other.pk}), settings + "#ai-training")
+        self.assertRedirects(
+            owner.post(action, {"family": other.pk, "allow_ai_training": ["on", "off"]}),
+            settings + "#ai-training",
+        )
         self.family.refresh_from_db()
         other.refresh_from_db()
         self.assertFalse(self.family.allow_ai_training)
         self.assertTrue(other.allow_ai_training)
-        self.assertNotContains(owner.get(settings), 'aria-describedby="ai-training-help" checked')
+        self.assertContains(owner.get(settings), 'aria-describedby="ai-training-help" checked')
         self.assertEqual(self.client.get("/sitemap.xml").content, before)
         self.assertEqual(
             self.client.get(self.current.get_absolute_url())["X-Robots-Tag"], "index, follow"
@@ -289,7 +292,7 @@ class PublicIndex(TestCase):
         self.assertEqual(self.client.get(page.get_absolute_url())["X-Robots-Tag"], "index, follow")
         owner.post(action, {"allow_ai_training": "on"})
         self.assertNotContains(self.client.get("/robots.txt"), "Disallow:")
-        self.assertContains(owner.get(settings), 'aria-describedby="ai-training-help" checked')
+        self.assertNotContains(owner.get(settings), 'aria-describedby="ai-training-help" checked')
 
     def test_training_rules_never_list_private_ids(self):
         self.family.allow_ai_training = False
