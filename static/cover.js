@@ -1,5 +1,5 @@
 // The photograph is always the bottom layer. Only the upper edge is lifted.
-// On reading, decode a tiny monochrome matte; never load the model.
+// Live layering is for the editor. Reading uses prepared images.
 (() => {
   const edge=192, count=edge*edge;
   function square(){
@@ -25,14 +25,23 @@
         if(y>=173) base++;
         seed+=i;
       }
-      bytes[4*i+3]=Math.max(0,Math.min(255,(tone-28)*1.27));
     }
     // Reject empty, near-solid and disconnected tabletop-like results.
     if(area<count*.10 || area>count*.90 || crown<260 || base<580) return null;
-    ctx.putImageData(pixels,0,0);
+    // Interpolate the stored coverage before sharpening its transition.
+    const alpha=document.createElement("canvas");
+    alpha.width=alpha.height=edge*3;
+    const out=alpha.getContext("2d");
+    out.drawImage(canvas,0,0,alpha.width,alpha.height);
+    const mask=out.getImageData(0,0,alpha.width,alpha.height);
+    for(let i=0;i<mask.data.length;i+=4){
+      mask.data[i+3]=(mask.data[i]-72)*2.3;
+      mask.data[i]=mask.data[i+1]=mask.data[i+2]=255;
+    }
+    out.putImageData(mask,0,0);
     const room=Math.min(...corners);
     const sticker=room<80 ? ["love","spark","rays"][Math.floor(seed/127)%3] : "";
-    return {url:canvas.toDataURL(),sticker,slot:corners.lastIndexOf(room)};
+    return {url:alpha.toDataURL(),sticker,slot:corners.lastIndexOf(room)};
   }
 
   window.MamaMatte = matte;
@@ -55,26 +64,12 @@
     return ()=>{plane.replaceWith(photo);card.classList.remove("layered");card.style.removeProperty("--scene");delete card.dataset.sticker;};
   }
   if (!window.CSS || !(CSS.supports("mask-image","none") || CSS.supports("-webkit-mask-image","none"))) return;
-  async function read(photo){
-    try{
-      const image=new Image();
-      image.crossOrigin="anonymous";
-      image.src=photo.dataset.cut;
-      await image.decode();
-      if(image.naturalWidth!==edge || image.naturalHeight!==edge) return;
-      const mask=matte(image);
-      if(mask) layer(photo,mask);
-    }catch{ /* Keep the intact photograph on older clients or network failure. */ }
-  }
-  for(const photo of document.querySelectorAll(".moment img[data-cut]")){
-    if(photo.complete && photo.naturalWidth) read(photo);
-    else photo.addEventListener("load",()=>read(photo),{once:true});
-  }
-
   const panel=document.getElementById("cover-options");
   if(!panel) return;
-  const form=panel.closest("form"),input=form.elements.image;
-  const original=form.querySelector(".upload-preview");
+  const input=document.getElementById("id_image"),form=input.form;
+  const pride=document.getElementById("id_pride") || document.getElementById("recipe-editor")?.pages?.memories.querySelector("#id_pride");
+  const comic=panel.querySelector("[value=comic]");
+  const original=document.querySelector("#cover-field .upload-preview");
   const preview=panel.querySelector("img"),quote=panel.querySelector("blockquote");
   if(!original || !window.Worker || !window.WebAssembly) return;
   const tip=original.previousElementSibling;
@@ -100,18 +95,19 @@
     panel.hidden=true;
     if(offer) offer.hidden=true;
     preview.removeAttribute("src");
-    form.elements.cover.value="comic";
+    comic.checked=true;
   }
   function lettering(){
-    quote.textContent=form.elements.pride.value;
+    quote.textContent=pride.value;
+    window.layoutPride?.(quote);
     quote.hidden=!quote.textContent.trim();
   }
   function show(){
     if(removeLayer) removeLayer();
-    removeLayer=form.elements.cover.value==="comic" ? layer(preview,prepared) : null;
+    removeLayer=comic.checked ? layer(preview,prepared) : null;
     lettering();
   }
-  form.elements.pride.addEventListener("input",lettering);
+  pride.addEventListener("input",lettering);
   radios.forEach(r=>r.onchange=show);
   input.addEventListener("change",reset);
   form.addEventListener("reset",reset);
@@ -136,9 +132,14 @@
     const current=revision;
     try{
       const canvas=square(),ctx=canvas.getContext("2d");
-      ctx.drawImage(original,0,0,edge,edge);
-      const bytes=ctx.getImageData(0,0,edge,edge).data;
-      const worker=new Worker("/static/seg/worker.js");
+      // MODNet expects multiples of 32. Preserve aspect ratio and bound memory.
+      const scale=Math.min(512/Math.min(w,h),768/Math.max(w,h));
+      const width=canvas.width=32*Math.round(w*scale/32);
+      const height=canvas.height=32*Math.round(h*scale/32);
+      ctx.drawImage(original,0,0,width,height);
+      const pixels=ctx.getImageData(0,0,width,height).data;
+      canvas.width=canvas.height=edge;
+      const worker=new Worker("/static/seg/matting.js");
       job={worker,timer:setTimeout(stop,12000)};
       tip.textContent=panel.dataset.working;
       worker.onerror=()=>{if(current===revision) stop();};
@@ -171,7 +172,7 @@
           panel.hidden=false;
         }catch{if(current===revision) reset();}
       };
-      worker.postMessage(bytes,[bytes.buffer]);
+      worker.postMessage({pixels,width,height},[pixels.buffer]);
     }catch{stop();}
   }
   original.addEventListener("load",selected);

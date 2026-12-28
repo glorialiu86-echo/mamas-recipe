@@ -1,0 +1,5 @@
+/* Without the interactive editor, use the server-rendered form. */
+.js-writing, .revise-current {display:none}
+
+.prompt-part button[data-copy-prompt] {display:none}
+.prompt-part textarea[hidden] {display:block!important}

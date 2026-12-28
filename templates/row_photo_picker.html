@@ -1,0 +1,11 @@
+{% load words %}{% if not guest %}
+<div class="step-picker">
+  <label>
+    <span data-add-photo>{% include "icon.html" with name="photos" only %} {% if ingredient %}{% say "用量示范照" "Measurement photo" %}{% else %}{% say "步骤照" "Step photo" %}{% endif %}</span>
+    <img alt="{% say '上传前预览' 'Photo preview' %}" hidden>
+    <span data-replace-photo hidden>{% say "换图" "Change photo" %}</span>
+    <input type="file" accept="image/jpeg,image/png,image/webp" {% if ingredient %}data-ingredient-file{% else %}data-step-file{% endif %}>
+  </label>
+  <button type="button" class="plain" data-unpick hidden>{% say "取消选图" "Clear selection" %}</button>
+</div>
+{% endif %}

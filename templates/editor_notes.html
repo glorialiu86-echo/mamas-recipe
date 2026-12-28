@@ -1,0 +1,29 @@
+{% load words %}
+<div class="cooking-notes">
+  {% for key,label,limit,value in notes %}{% if key != "cues" or value %}
+  <label class="note-field">
+    <span>{% if key == "cues" %}{% say "做法补充" "Method notes" %}{% else %}{{ label }}{% endif %}</span>
+    <textarea data-doc="{{ key }}" maxlength="{{ limit }}" dir="auto" rows="2">{{ value }}</textarea>
+  </label>
+  {% endif %}{% endfor %}
+  <label class="note-field">
+    <span>{{ labels.festivals }}</span>
+    {% if guest %}<input id="edit-tags" maxlength="420" value="{{ doc.festivals|join:', ' }}">
+    {% else %}{{ form.festivals.errors }}{{ form.festivals }}{% endif %}
+  </label>
+  {% if doc.highlights %}
+  <fieldset class="picks">
+    <legend>{{ labels.highlights }}</legend>
+    {% for line in doc.highlights %}
+    <label><input maxlength="80" dir="auto" data-highlight value="{{ line }}" aria-label="{{ labels.highlights }} {{ forloop.counter }}"></label>
+    {% endfor %}
+  </fieldset>
+  {% endif %}
+</div>
+{% if not guest %}
+<section class="editor-alignment">
+<h2>{% say "菜谱阵营" "Recipe alignment" %}</h2>
+{% alignment_picker b.alignment False %}
+{% if b.agreements.exists %}<small>{% say "更改阵营会清除旧判定的赞同。" "Changing alignment clears agreement with the old choice." %}</small>{% endif %}
+</section>
+{% endif %}

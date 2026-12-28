@@ -1,0 +1,31 @@
+{% load words static %}
+{{ form.non_field_errors }}
+{% for field in form %}
+<div class="account-field{% if field.name == 'family' %} album-credit{% endif %}">
+{% if field.name == "code" %}
+<button type="button" id="send-code" data-failed="{% say '暂时无法发送验证码，请稍后再试。' 'Could not send the code. Try again later.' %}">{% say "发送验证码" "Send code" %}</button>
+<p role="status" id="code-status"></p>
+<script defer src="{% static 'signup.js' %}"></script>
+{% endif %}
+{% if field.name == "nickname" or field.name == "gender" or field.name == "birth_decade" %}
+<div class="recorder-label">
+  {{ field.label_tag }}
+  <details class="recorder-help">
+    <summary aria-label="{{ field.label }} · {% say '用途说明' 'How this is used' %}">?</summary>
+    <div class="helptext" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</div>
+  </details>
+</div>
+{% else %}{{ field.label_tag }}{% endif %}
+{{ field.errors }}
+{% if field.name == "nickname" %}
+<link rel="stylesheet" href="{% static 'recorder.css' %}">
+<div class="nickname-row">
+  {{ field }}
+  <button type="button" class="plain" data-random-nickname aria-controls="{{ field.auto_id }}" hidden>{% say "随机换一个" "Shuffle" %}</button>
+  <span class="sr-only" role="status"></span>
+</div>
+<script defer src="{% static 'recorder.js' %}"></script>
+{% else %}{{ field }}{% endif %}
+{% if field.help_text and field.name != "nickname" and field.name != "gender" and field.name != "birth_decade" %}<div class="helptext" id="{{ field.auto_id }}_helptext">{{ field.help_text|safe }}</div>{% endif %}
+</div>
+{% endfor %}

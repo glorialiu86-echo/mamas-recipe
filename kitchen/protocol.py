@@ -67,7 +67,7 @@ schema = {
     **record(
         {
             "format": {"const": "mama/1"},
-            "recipe": record(doc),
+            "recipe": record(doc, [k for k in doc if k != "notes"]),
             "version": {"type": "integer", "minimum": 1},
             "license": {"enum": ["private", "family-share/1"]},
             "source": credit,
@@ -105,7 +105,7 @@ memory_schema = {
     "type": "array",
     "maxItems": 20,
     "items": record(
-        {"kind": {"enum": list(memory_kinds)}, "text": {**string(4000, 1), "pattern": r"\S"}}
+        {"kind": {"enum": list(memory_kinds)}, "text": {**string(80000, 1), "pattern": r"\S"}}
     ),
 }
 # Allow an unsigned draft, never a public record without a personal line.
@@ -138,6 +138,8 @@ def parse(raw, *, interview=False):
     obj = json.loads(raw)
     validate(obj, intake if interview else schema)
     d = obj["recipe"]
+    if sum(len(item["text"]) for item in d.get("memories", [])) > 80000:
+        raise FieldError("recipe.memories · maximum 80000 characters total")
     for i, item in enumerate(d.get("ingredients", [])):
         if not measures.valid(item):
             raise FieldError(
@@ -161,6 +163,6 @@ def parse(raw, *, interview=False):
         for i, line in enumerate(d["highlights"]):
             if not line.strip() or line != line.strip() or line not in allowed:
                 raise FieldError(
-                    f"recipe.highlights[{i}] · copy one complete confirmed step, cue, condition, yield line or ingredient (name amount unit), or omit"
+                    f"recipe.highlights[{i}] · copy one complete step, cue, condition, yield line or ingredient (name amount unit), or omit"
                 )
     return obj

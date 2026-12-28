@@ -128,8 +128,7 @@
     throw Error(retry);
   }
 
-  // One receipt per selection and rendering. No file, key or draft goes to
-  // persistent browser storage. A new selection always starts a fresh upload.
+  // Files and upload receipts stay in this page, outside the text draft.
 
   async function transfer(url,options) {
     const controller=new AbortController();
@@ -165,9 +164,10 @@
     }
   }
 
-  async function send(form,file,warm,receipts,index,preparedParts,step=false) {
+  async function send(form,file,warm,receipts,index,preparedParts,rowPhoto=false) {
     let receipt=receipts[index];
-    const cut = !step && form.id==="save" && form.elements.cover?.value==="comic" && form.elements.image.coverMask;
+    const recipe=document.getElementById("recipe-editor")?.pages?.recipe;
+    const cut = !rowPhoto && form.id==="save" && recipe?.querySelector("[value=comic]")?.checked && recipe.querySelector("[name=image]").coverMask;
     if (!receipt || receipt.warm!==warm || receipt.cut!==cut) {
       const id=Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,"0")).join("");
       receipt={id,warm,cut};
@@ -177,7 +177,6 @@
     const parts=preparedParts || await prepare(form,file,warm,cut);
     async function post(values) {
       const data=new FormData();
-      data.append("permission","on");
       for (const [name,value] of Object.entries(values)) data.append(name,value);
       const response=await transfer("/photos/upload/",{
         method:"POST",body:data,credentials:"same-origin",redirect:"manual",
@@ -288,9 +287,9 @@
         img.onerror=invalid;
         tile.setAttribute("aria-busy","true");
         queue=queue.then(async ()=>{
-          if(!tile.isConnected) return;
+          if(!grid.contains(tile)) return;
           if(!slot.parts) slot.parts=await prepare(form,file,false,false);
-          if(tile.isConnected) img.src=URL.createObjectURL(slot.parts.thumb);
+          if(grid.contains(tile)) img.src=URL.createObjectURL(slot.parts.thumb);
         }).catch(invalid).finally(()=>tile.removeAttribute("aria-busy"));
         tile.append(img,warning);
         if (files.length>1 && typeof DataTransfer==="function") {
@@ -340,6 +339,16 @@
       input.addEventListener("change",showBatch);
       showBatch();
     }
+    if (form.dataset.page==="memories") {
+      // The editor keeps each page in memory. Only the final save uploads the selected files.
+      input.resetReceipts=reset;
+      input.uploadFamilyPhoto=async (save,file,i)=>{
+        await queue;
+        if (!batch[i]?.parts) throw Error(unreadable);
+        return send(save,file,false,receipts,i,batch[i].parts,true);
+      };
+      continue;
+    }
     const preview=form.id==="save" && form.elements.preview;
     if (preview) form.lastElementChild.before(status);
     else (tools || input.closest("label") || input).after(status);
@@ -370,7 +379,7 @@
         if (response.ok && result.csrf) {
           form.elements.csrfmiddlewaretoken.value=result.csrf;
           resume.hidden=true;
-          status.textContent=message("登录好了。核对后再点一次私藏。","Signed in. Please check and save again.");
+          status.textContent=message("登录好了。请再点一次保存。","Signed in. Please save again.");
           status.scrollIntoView({block:"center"});
         } else if (result.expired) {
           note.textContent=message("这份预览已过期，请重新导入。","Preview expired. Please import again.");
@@ -382,10 +391,11 @@
       } catch { note.textContent=message("未能确认登录，请重试。","Could not confirm sign-in. Try again."); }
       finally { resume.elements.password.value=""; button.disabled=false; }
     };
-    async function saveDraft() {
-      status.textContent=message("正在私藏这一页…","Saving privately…");
+    async function saveDraft(submitter) {
+      status.textContent=message("正在保存…","Saving…");
       // The original file input is disabled. Submit only prepared photo keys.
       const body=new FormData(form);
+      if (submitter?.name) body.set(submitter.name,submitter.value);
       const controls=Array.from(form.elements).filter(el=>!el.disabled);
       for (const el of controls) el.disabled=true;
       const unlock=()=>{for (const el of controls) el.disabled=false;};
@@ -403,6 +413,7 @@
         const result=response.headers.get("content-type")?.includes("application/json") ? await response.json() : {};
         if (response.ok && result.saved) {
           window.addEventListener("pageshow",unlock,{once:true});
+          form.dispatchEvent(new Event("recipe-saved"));
           location.assign(result.saved);
           navigating=true;
           return;
@@ -418,7 +429,12 @@
         } else if (result.expired) {
           status.textContent=message("预览已过期。请复制手写的话，再重新导入。","Preview expired. Copy your words and import the reply again.");
         } else {
-          if (result.reselect) reset();
+          if (result.reselect) {
+            reset();
+            const pages=document.getElementById("recipe-editor").pages;
+            pages.recipe.querySelectorAll("[data-step-file],[data-ingredient-file]").forEach(slot=>slot.receipts=[]);
+            pages.memories.querySelector("[name=photos]")?.resetReceipts();
+          }
           status.textContent=result.error || uncertain;
         }
       } catch { status.textContent=uncertain; }
@@ -431,17 +447,14 @@
       if (prepared) return;
       if (busy) {event.preventDefault();return;}
       const files=Array.from(input.files);
-      const editor=preview && document.getElementById("recipe-editor");
-      const steps=editor ? [...editor.querySelectorAll("[data-step-file]")].filter(el=>el.files.length) : [];
-      const allFiles=[...files,...steps.map(el=>el.files[0])];
+      const editor=preview ? document.getElementById("recipe-editor") : null;
+      const slots=editor ? [...editor.pages.recipe.querySelectorAll("[data-step-file],[data-ingredient-file]")].filter(el=>el.files.length) : [];
+      const family=editor?.pages.memories.querySelector("[name=photos]");
+      const familyFiles=Array.from(family?.files || []);
+      const allFiles=[...files,...slots.map(el=>el.files[0]),...familyFiles];
       if (!files.length && !preview) return;
       event.preventDefault();
       status.dataset.photo="1";
-      if (allFiles.length && !form.elements.permission.checked) {
-        status.textContent=message("请先确认照片授权。","Confirm photo permission first.");
-        form.elements.permission.focus();
-        return;
-      }
       if (allFiles.length>10 || allFiles.reduce((n,f)=>n+f.size,0)>10000000) {
         status.textContent=message("一次最多 10 张，共 10 MB。","Up to 10 photos, 10 MB total.");
         return;
@@ -453,10 +466,6 @@
         try { await queue; } finally { busy=false; }
         // A deletion, replacement or cancellation invalidates this save attempt.
         if(selected!==batch) return;
-        if(!form.elements.permission.checked){
-          status.textContent=message("请先确认照片授权。","Confirm photo permission first.");
-          return;
-        }
       }
       const tiles=Array.from(grid?.children || []);
       const invalid=tiles.findIndex(tile=>tile.classList.contains("invalid"));
@@ -470,34 +479,42 @@
       busy=true;
       // Do not wait for segmentation. Freeze the displayed choice while saving.
       if (preview) form.dispatchEvent(new Event("cover-freeze"));
-      const warm=!!form.elements.warm?.checked;
+      const warm=!!(editor?.pages.recipe.querySelector("[name=warm]") || form.elements.warm)?.checked;
       try {
         const keys=[];
         if(editor) editor.inert=true;
         input.disabled=clear.disabled=true;
         for (const file of files) {
           current=keys.length;
-          status.textContent=message("正在压缩并保存照片","Preparing photos")+" "+(keys.length+1)+"/"+files.length;
-          if(!form.elements.permission.checked) throw Error(retry);
+          status.textContent=message("正在压缩并保存照片","Preparing photos")+" "+(keys.length+1)+"/"+allFiles.length;
           keys.push(await send(form,file,warm,receipts,current,batch[current]?.parts));
         }
-        for(const [i,slot] of steps.entries()){
-          if(!form.elements.permission.checked) throw Error(retry);
+        current=files.length;
+        for(const [i,slot] of slots.entries()){
           status.textContent=message("正在压缩并保存照片","Preparing photos")+" "+(files.length+i+1)+"/"+allFiles.length;
           const key=await send(form,slot.files[0],false,slot.receipts ||= [],0,null,true);
           const field=document.createElement("input");
-          field.type="hidden";field.name="step_photo";field.value=slot.dataset.stepFile+":"+key;
+          field.type="hidden";
+          field.name=slot.hasAttribute("data-ingredient-file")?"ingredient_photo":"step_photo";
+          field.value=(slot.dataset.ingredientFile ?? slot.dataset.stepFile)+":"+key;
           form.append(field);
         }
-        current=files.length;
-        if (allFiles.length && (!form.elements.permission.checked || warm!==!!form.elements.warm?.checked)) throw Error(retry);
+        for(const [i,file] of familyFiles.entries()){
+          status.textContent=message("正在压缩并保存照片","Preparing photos")+" "+(files.length+slots.length+i+1)+"/"+allFiles.length;
+          const field=document.createElement("input");
+          field.type="hidden";
+          field.name="family_photo";
+          field.value=await family.uploadFamilyPhoto(form,file,i);
+          form.append(field);
+        }
+        if (allFiles.length && warm!==!!(editor?.pages.recipe.querySelector("[name=warm]") || form.elements.warm)?.checked) throw Error(retry);
         for (const key of keys) {
           const hidden=document.createElement("input");
           hidden.type="hidden";hidden.name="photo_key";hidden.value=key;
           form.append(hidden);
         }
         delete status.dataset.photo;
-        if (preview) return await saveDraft();
+        if (preview) return await saveDraft(event.submitter);
         prepared=true;
         form.requestSubmit(event.submitter || undefined);
       } catch(error) {
@@ -507,7 +524,7 @@
         status.textContent=tiles[current] ? (current+1)+"/"+files.length+" · "+detail : detail;
       } finally {
         if(editor) editor.inert=false;
-        form.querySelectorAll('input[name=photo_key],input[name=step_photo]').forEach(el=>el.remove());
+        form.querySelectorAll('input[name=photo_key],input[name=step_photo],input[name=ingredient_photo],input[name=family_photo]').forEach(el=>el.remove());
         input.disabled=clear.disabled=prepared=busy=false;
         if (preview) form.dispatchEvent(new Event("cover-release"));
       }

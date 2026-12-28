@@ -1,0 +1,5 @@
+{% load words %}
+<section id="editor-translation">
+  {% include "translation_rows.html" with prompt_id="editor-prompt" %}
+  <textarea id="editor-prompt" aria-label="{% say '复制翻译指令' 'Copy translation request' %}" rows="5" readonly hidden translate="no" dir="ltr"></textarea>
+</section>

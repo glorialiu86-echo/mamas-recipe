@@ -103,8 +103,8 @@ def notice(rule):
         )
     if rule == Rule.CHECK:
         return t(
-            "有个食材名可能有几种意思，请和家人核对一下实际用料。",
-            "An ingredient name could mean several things. Check what went in with your family.",
+            "有个食材名可能有几种意思。",
+            "An ingredient name could mean several things.",
         )
     return ""
 
@@ -120,17 +120,6 @@ def muted(books, choices):
         key = vocabulary.normalize(choice)
         if key:
             words.update(search.aliases().get(key, {}).get("ingredient", [key]))
-    # Expand broad preferences in one direction. A liver preference must not hide all pork.
-    for group, cuts in [
-        ("猪肉", "五花肉|猪里脊|豬里脊|猪肝|豬肝|猪蹄|猪排|猪肉馅|豚バラ"),
-        ("牛肉", "牛腩|牛排|牛柳|牛腱|牛肝|牛肚|牛舌|牛尾|牛肉馅"),
-        (
-            "内脏",
-            "猪肝|豬肝|牛肝|鸡肝|雞肝|猪肚|牛肚|肥肠|肥腸|鸡胗|雞胗|猪心|鸡心|liver|tripe|giblets|gizzard",
-        ),
-    ]:
-        if group in words:
-            words.update(cuts.split("|"))
     if not words:
         return books
     matches = SearchTag.objects.filter(search.contains(words, whole=True), kind="ingredient")

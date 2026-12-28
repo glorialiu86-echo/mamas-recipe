@@ -1,4 +1,4 @@
-"""Private by default. Never serialize album entries into a recipe document."""
+"""Album items have their own visibility and never enter recipe exports."""
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -35,14 +35,135 @@ def extract(doc):
     return entries
 
 
-def attach(book, entries):
-    for entry in entries:
-        if not book.memories.filter(kind=entry["kind"], text=entry["text"].strip()).exists():
-            book.memories.create(kind=entry["kind"], text=entry["text"].strip())
+def attach(request, book, entries):
+    """Interview fragments are paragraphs of the same family story."""
+    paragraphs = [entry["text"].strip() for entry in entries if entry["text"].strip()]
+    if not paragraphs:
+        return []
+    story = book.memories.select_for_update().filter(portrait=None).first()
+    text = "\n\n".join(paragraphs)
+    if not story:
+        kind = entries[0].get("kind", "story") if len(entries) == 1 else "story"
+        return [book.memories.create(kind=kind, text=text)]
+    # Older import clients can send more text without first loading the story.
+    # Preserve the original and never publish a previous private story on import.
+    if text == story.text or story.text.endswith("\n\n" + text):
+        return []
+    community.close_submission(request, story)
+    story.text += "\n\n" + text
+    story.translations = {}
+    story.revision += 1
+    story.public = False
+    story.save(update_fields=["text", "translations", "revision", "public"])
+    return []
+
+
+def share_new(request, book, created, *, allowed=True, selected=False):
+    """Respect this save's selection only for items it actually created."""
+    if not created:
+        return
+    shared = 0
+    if (
+        allowed
+        and book.public
+        and (selected or request.POST.get("publish_memories") == "on")
+        and not book.hidden
+        and not community.limited(f"contribute:{book.family_id}", 30, 600)
+    ):
+        for item in created:
+            if release(request, item):
+                shared += 1
+    if shared == len(created) or not allowed or request.POST.get("publish_memories") != "on":
+        return
+    elif shared:
+        result = t("部分新记忆仍为私藏", "Some new memories are private")
+    else:
+        result = t("新记忆已私藏", "New memories are private")
+    messages.info(request, result)
+
+
+def family_items(book):
+    # Cover and method photos belong to their recipe page, not the family gallery.
+    return (
+        book.memories.filter(step_page=None, ingredient_page=None, portrait__page=None)
+        .exclude(kind="measure")
+        .order_by("pk")
+    )
+
+
+def editor_changes(request, book):
+    """Validate only the items changed by this edit. Lock them until the page is saved."""
+    changes = request.POST.getlist("memory_change")
+    legacy = request.POST.getlist("story_edit")
+    if not changes and not legacy:
+        return []
+    invalid = t("这段记忆已更改，请重新核对。", "This memory has changed. Please check it again.")
+    if not book:
+        raise ValidationError(invalid)
+    pending = {}
+    for index, value in enumerate(changes + legacy):
+        ident, _, rest = value.partition(":")
+        revision, _, rest = rest.partition(":")
+        if not ident.isascii() or not ident.isdigit() or len(ident) > 18 or int(ident) in pending:
+            raise ValidationError(invalid)
+        if index < len(changes):
+            action, _, text = rest.partition(":")
+            if action not in ("private", "public", "delete"):
+                raise ValidationError(invalid)
+        else:
+            action, text = "edit", rest
+        pending[int(ident)] = revision, action, text.strip()
+
+    items = family_items(book).select_for_update().filter(pk__in=pending)
+    result = []
+    for item in items:
+        revision, action, text = pending[item.pk]
+        if str(item.revision) != revision:
+            return None
+        if action == "edit":
+            if item.portrait_id:
+                raise ValidationError(invalid)
+            action = (
+                "public"
+                if item.public and request.POST.get("publish_memories") == "on"
+                else "private"
+            )
+        if action != "delete" and not item.portrait_id and text != item.text:
+            if (
+                not 0 < len(text) <= max(84000, len(item.text))
+                or "\x00" in text
+                or safety.denied(text, channel="story_edit")
+            ):
+                raise ValidationError(safety.message())
+        result.append((item, action, text))
+    return result if len(result) == len(pending) else None
+
+
+def apply_editor_changes(request, changes, *, published):
+    for item, action, text in changes:
+        if action == "delete":
+            delete_item(request, item)
+            continue
+        if not item.portrait_id and text != item.text:
+            community.close_submission(request, item)
+            item.text, item.translations, item.public = text, {}, False
+            item.revision += 1
+            item.save()
+        if action == "private" and item.public:
+            community.close_submission(request, item)
+            item.public = False
+            item.revision += 1
+            item.save(update_fields=["public", "revision"])
+        elif published and action == "public" and not item.public:
+            release(request, item)
 
 
 def visible(request):
-    allowed = Q(public=True, book__hidden=False)
+    allowed = (
+        Q(public=True, book__public=True, book__hidden=False)
+        & (Q(step_page=None) | Q(step_page__approved=True))
+        & (Q(ingredient_page=None) | Q(ingredient_page__approved=True))
+    )
     if request.user.is_authenticated:
         allowed |= Q(book__family__manager=request.user)
     return Memory.objects.filter(allowed)
@@ -50,16 +171,24 @@ def visible(request):
 
 def show(r, pk):
     item = get(visible(r).select_related("book__family"), pk=pk)
-    shared = item.public and not item.book.hidden
-    # Memory consent is independent. Even the owner must not share a newer draft.
+    shared = item.public and item.can_share
+    # A shared memory links only to a published revision.
     recipe = None
-    if shared and item.book.public:
-        recipe = item.book.pages.filter(approved=True).order_by("-number").first()
+    if shared:
+        pages = item.book.pages.filter(approved=True)
+        if version := item.ingredient_page_id or item.step_page_id:
+            pages = pages.filter(pk=version)
+        recipe = pages.order_by("-number").first()
+    target = translations.preferred(r)
+    readings = translations.readings([item.text], item.translations) if shared and item.text else {}
     chosen = r.GET.get("read")
-    readings = (
-        translations.readings([item.text], item.translations) if item.public and item.text else {}
-    )
+    if chosen != "original" and chosen not in readings:
+        chosen = target
     reading = readings.get(chosen)
+    if recipe:
+        display = chosen if chosen in readings else target
+        title = recipe.doc.get("title", "")
+        recipe.display_title = translations.family_lines(recipe, display).get(title, title)
     return render(
         r,
         "memory.html",
@@ -70,7 +199,7 @@ def show(r, pk):
             readings=readings,
             chosen=chosen if reading else None,
             reading=reading[0] if reading else None,
-            target=translations.preferred(r),
+            target=target,
             owner=r.user.pk == item.book.family.manager_id,
         ),
     )
@@ -79,10 +208,10 @@ def show(r, pk):
 def image(r, pk):
     item = get(visible(r), pk=pk, portrait__isnull=False)
     if "shared" in r.GET and (
-        not item.public or item.book.hidden or str(item.revision) != r.GET.get("rev")
+        not item.public or not item.can_share or str(item.revision) != r.GET.get("rev")
     ):
         raise Http404
-    return media.serve(r, item.portrait, public=item.public and not item.book.hidden)
+    return media.serve(r, item.portrait, public=item.public and item.can_share)
 
 
 @login_required
@@ -94,7 +223,7 @@ def album(r, pk):
             entries = extract(intake.unpack(intake.read_input(r)))
             if not entries:
                 raise protocol.FieldError(
-                    "recipe.memories missing. Include only explicitly requested, confirmed memories. If none, ask for permission first."
+                    "recipe.memories missing. Include the related family stories shared in the conversation. Never invent a memory."
                 )
         except (ValueError, KeyError, TypeError, InvalidDocument, RecursionError) as error:
             context = intake.instructions(r)
@@ -104,14 +233,8 @@ def album(r, pk):
                 messages.error(r, safety.message())
                 return redirect("memories", pk=pk)
             with transaction.atomic():
-                attach(book, entries)
-            messages.success(
-                r,
-                t(
-                    "记忆已私藏。配方和宣言没有改动。",
-                    "Memories saved privately. The recipe and pride line are unchanged.",
-                ),
-            )
+                book = get(Book, pk=pk, family__manager=r.user)
+                share_new(r, book, attach(r, book, entries))
             return redirect("memories", pk=pk)
     elif r.method == "POST":
         files = r.FILES.getlist("photos")
@@ -133,40 +256,41 @@ def album(r, pk):
                 )
             if safety.denied(text, channel="story"):
                 raise ValidationError(safety.message())
-            if (files or keys) and (
-                not r.POST.get("permission")
-                or sum(f.size for f in files) > 10000000
-                or len(files) + len(keys) > 10
-            ):
+            if sum(f.size for f in files) > 10000000 or len(files) + len(keys) > 10:
                 raise ValidationError(
                     t(
-                        "请确认照片授权，一次最多 10 张、合计 10 MB。",
-                        "Confirm permission. Up to 10 photos and 10 MB per batch.",
+                        "一次最多 10 张，共 10 MB。",
+                        "Up to 10 photos, 10 MB total.",
                     )
                 )
             photo_kind = "measure" if r.POST.get("measure") == "on" else "photo"
             pictures = [photo(f) for f in files]
             with transaction.atomic():
+                book = get(Book, pk=pk, family__manager=r.user)
+                created = []
                 if text:
-                    book.memories.create(kind=kind, text=text)
+                    created.extend(attach(r, book, [{"text": text}]))
                 for key in keys:
                     portrait = media.claim(book.family, key)
-                    Confirmation.record(book.family, "photo-storage", portrait)
-                    book.memories.create(kind=photo_kind, portrait=portrait)
+                    created.append(book.memories.create(kind=photo_kind, portrait=portrait))
                 for img in pictures:
                     portrait = media.fallback(book.family, img, None)
-                    Confirmation.record(book.family, "photo-storage", portrait)
-                    book.memories.create(kind=photo_kind, portrait=portrait)
+                    created.append(book.memories.create(kind=photo_kind, portrait=portrait))
+                share_new(r, book, created)
             return redirect("memories", pk=pk)
         except ValidationError as exc:
             messages.error(r, exc.messages[0])
+    items = book.memories.select_related("step_page", "ingredient_page").order_by("-id")
+    for item in items:
+        if item.can_share and (not item.public or not item.portrait_id):
+            item.release_token = preview_token(r, item)
     return render(
         r,
         "memories.html",
         dict(
             b=book,
             latest=book.latest,
-            items=book.memories.order_by("-id"),
+            items=items,
             choices=labels(),
             **context,
         ),
@@ -198,6 +322,8 @@ def matches(request, token, item, page=None):
 
 
 def release(request, item):
+    if not item.can_share:
+        return False
     Confirmation.record(
         item.book.family,
         "photo-public" if item.portrait_id else "story",
@@ -235,6 +361,11 @@ def remove_private(request, item, *, confirm):
     if checked != identity:
         return HttpResponse(conflict, status=409)
 
+    delete_item(request, item, versions)
+    return redirect("memories", pk=item.book_id)
+
+
+def delete_item(request, item, versions=None):
     photo = item.portrait
     community.close_submission(request, item)
     Confirmation.record(
@@ -245,7 +376,6 @@ def remove_private(request, item, *, confirm):
     item.delete()
     if photo:
         media.retire_unused(photo)
-    return redirect("memories", pk=item.book_id)
 
 
 @login_required
@@ -256,10 +386,10 @@ def change(r, pk):
     action = r.POST.get("action")
     if action in ("check-delete", "delete"):
         return remove_private(r, item, confirm=action == "delete")
-    if action == "preview" and not item.book.hidden:
+    if action == "preview" and item.can_share:
         token = preview_token(r, item)
         return render(r, "memory.html", dict(item=item, token=token))
-    if action == "publish" and not item.book.hidden and r.POST.get("consent"):
+    if action == "publish" and item.can_share:
         if not matches(r, r.POST.get("token", ""), item):
             return HttpResponse(t("请重新预览这一页。", "Preview this memory again."), status=409)
         if community.limited(f"contribute:{item.book.family_id}", 30, 600):
@@ -278,6 +408,19 @@ def change(r, pk):
         if safety.denied(text, channel="story_edit"):
             messages.error(r, safety.message())
             return redirect("memories", pk=item.book_id)
+        publish = item.can_share and r.POST.get("publish_memories") == "on"
+        if (publish or "token" in r.POST) and not matches(r, r.POST.get("token", ""), item):
+            return HttpResponse(
+                t(
+                    "这段记忆已更改，请重新核对。",
+                    "This memory has changed. Please check it again.",
+                ),
+                status=409,
+            )
+        if publish and community.limited(f"contribute:{item.book.family_id}", 30, 600):
+            return HttpResponse(status=429)
+        if publish and text == item.text and item.public:
+            return redirect("memories", pk=item.book_id)
         community.close_submission(r, item)
         if text != item.text:
             item.translations = {}
@@ -287,4 +430,6 @@ def change(r, pk):
         return HttpResponse(status=400)
     item.revision += 1
     item.save()
+    if action == "edit" and publish:
+        release(r, item)
     return redirect("memories", pk=item.book_id)

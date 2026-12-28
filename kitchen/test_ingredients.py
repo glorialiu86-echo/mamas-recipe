@@ -18,7 +18,7 @@ class IngredientPolicy(TestCase):
 
     def post(self, **extra):
         return self.client.post(
-            self.url + "action/", {"action": "publish", "consent": "on", **extra}
+            self.url + "action/", {**tests.publication(self.client, self.p), **extra}
         )
 
     def test_food_not_title(self):
@@ -35,6 +35,8 @@ class IngredientPolicy(TestCase):
             ("猫爪", "猫爪棉花糖"),
         ]:
             with self.subTest(title=title):
+                # Independent recipes, each with a separately moderated cover.
+                caches["default"].delete(f"publish:{self.home.pk}")
                 self.save(
                     title=title, ingredients=food, story="猫狗在厨房里。", conditions="给狗狗吃"
                 )
@@ -55,7 +57,7 @@ class IngredientPolicy(TestCase):
         ]:
             self.assertEqual(ingredients.name_rule(name), Rule.PRIVATE, name)
         self.save(ingredients="狗肉", relation="爸爸")
-        self.post(consent="reviewed")
+        self.post()
         self.assertContains(
             self.client.get(self.url, HTTP_ACCEPT_LANGUAGE="zh-CN"),
             "Mama’s Recipe 不支持公开发布使用猫肉或狗肉作为食材的食谱。你可以选择保留为私人记录。",
@@ -75,7 +77,7 @@ class IngredientPolicy(TestCase):
     def test_no_human_drafts(self):
         for name in ["人体组织", "人肉", "人类器官", "human flesh", "human tissue", "人体肝脏"]:
             self.client.post("/record/", {**self.form, "ingredients": name})
-            for client, path in [(self.client, "/record/"), (self.anon, "/start/")]:
+            for client, path in [(self.client, "/record/"), (self.client, "/start/")]:
                 res = client.post(
                     path, {"import": "", "raw": json.dumps(dict(recipe=dict(ingredients=[name])))}
                 )
@@ -88,10 +90,8 @@ class IngredientPolicy(TestCase):
         self.save(ingredients="地羊")
         self.assertContains(self.client.get(self.url), 'id="ingredient-hint"')
         self.post()
-        self.assertFalse(Book.objects.get().public)
-        self.post(consent="reviewed")
         self.assertTrue(Book.objects.get().public)
-        self.assertTrue(Confirmation.objects.filter(purpose="ingredients").exists())
+        self.assertFalse(Confirmation.objects.filter(purpose="ingredients").exists())
 
     def test_import_revision_held(self):
         self.save()
@@ -107,11 +107,14 @@ class IngredientPolicy(TestCase):
                     region="浙江",
                     cook="TEST",
                     ingredients=["猫肉"],
+                    steps=["煮熟。"],
                 )
             )
         )
         preview = self.client.post(path, {"import": "", "raw": raw})
-        self.client.post(path, {"preview": preview.context["token"], "pride": "TEST"})
+        self.client.post(
+            path, {"preview": preview.context["token"], "pride": "TEST", "relation": "妈妈"}
+        )
         self.p = Page.objects.last()
         self.assertEqual(self.p.number, 2)
         self.url = self.p.get_absolute_url()
@@ -126,11 +129,9 @@ class IngredientPolicy(TestCase):
         self.publish()
         lines = translations.lines(self.p.doc)
         lines[lines.index("肉")] = "dog meat"
-        self.client.post(
-            self.url + "languages/", dict(bundle=json.dumps({"en": lines}), reviewed="on")
-        )
+        self.client.post(self.url + "languages/", dict(bundle=json.dumps({"en": lines})))
         self.p.refresh_from_db()
-        self.assertFalse(self.p.translations)
+        self.assertEqual(self.p.translations, {"en": translations.lines(self.p.doc)})
 
     def test_preferences(self):
         self.save(ingredients="fresh cilantro", title="TEST one")
@@ -170,7 +171,6 @@ class IngredientPolicy(TestCase):
                 {
                     "action": "note",
                     "kind": "attempt",
-                    "consent": "on",
                     "result": "TEST",
                     "diff-TOTAL_FORMS": 1,
                     "diff-INITIAL_FORMS": 0,
@@ -215,5 +215,5 @@ class IngredientPolicy(TestCase):
             call_command("check_ingredients")
         Page.objects.filter(pk=self.p.pk).update(approved=False)
         self.save(ingredients="地羊")
-        self.post(consent="reviewed")
+        self.post()
         call_command("check_ingredients")

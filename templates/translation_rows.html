@@ -1,0 +1,46 @@
+{% load words %}
+<div class="translation-blocks">
+  {% for code,local,native in translation_languages %}
+  <section class="translation-block" data-language="{{ code }}" aria-labelledby="translation-title-{{ code }}"{% if original == code %} hidden{% endif %}>
+    <div class="translation-heading">
+      <h3 id="translation-title-{{ code }}">{{ local }}{% if local|lower != native|lower %} <bdi lang="{{ code }}" translate="no">{{ native }}</bdi>{% endif %}{% if code == "en" and prompt_id == "editor-prompt" %} <small>{% say "必选" "Required" %}</small>{% endif %}</h3>
+      <button type="button" class="plain" data-edit-language="{{ code }}" aria-controls="translation-lines-{{ code }}" aria-expanded="false" hidden>{% say "编辑" "Edit" %}</button>
+    </div>
+    <div class="translation-entry">
+      <button type="button" class="plain" data-copy-prompt="{{ prompt_id }}" data-success="{% say '已复制' 'Copied' %}" data-copy-language="{{ code }}" data-name="{{ native }}" aria-describedby="translation-title-{{ code }}">{% include "icon.html" with name="copy" only %}{% say "复制指令" "Copy request" %}</button>
+      <div class="translation-input">
+        <textarea aria-describedby="reply-status-{{ code }}" data-reply-language="{{ code }}" aria-label="{{ local }} · {% say '粘贴回复' 'Paste reply' %}" placeholder="{% say '粘贴回复' 'Paste reply' %}" rows="1" spellcheck="false" autocapitalize="none" autocorrect="off" autocomplete="off" translate="no"></textarea>
+        <label title="{% say '或上传译文 · ≤ 500 KB' 'Or upload a translation (up to 500 KB)' %}">
+          <svg class="icon" width="20" height="20" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>
+          <input type="file" data-file-language="{{ code }}" aria-label="{{ local }} · {% say '或上传译文 · ≤ 500 KB' 'Or upload a translation (up to 500 KB)' %}" accept=".txt,.md,.json,text/plain,text/markdown,application/json">
+        </label>
+      </div>
+    </div>
+    <p class="translation-feedback" id="reply-status-{{ code }}" role="status" hidden></p>
+    <ol data-lines="{{ code }}" id="translation-lines-{{ code }}" hidden></ol>
+    <button type="button" class="plain" data-remove-language="{{ code }}" hidden>{% say "撤回译文" "Remove translation" %}</button>
+  </section>
+  {% if prompt_id == "editor-prompt" and code == "en" %}
+  <details id="optional-translations">
+    <summary>{% say "其他语言" "Other languages" %}</summary>
+  {% endif %}
+  {% endfor %}
+  {% if prompt_id == "editor-prompt" %}</details>{% endif %}
+  <div id="translation-messages" hidden
+     data-added="{% say '已添加' 'Added' %}"
+     data-kept="{% say '发布时会沿用已添加的译文。' 'The previously added translation will be published.' %}"
+     data-skipped="{% say '发布时会跳过这份译文。' 'This translation will be skipped when publishing.' %}"
+     data-quantity="{% say '请检查 {expected} 的内容、数字和单位。' 'Check the text, numbers and units in {expected}.' %}"
+     data-numbered="{% say '请检查 {expected}，每个编号需要一段译文，且只能出现一次。' 'Check {expected}. Each label needs one translation and must appear exactly once.' %}"
+     data-count="{% say '原文 {expected} 条，收到 {actual} 条。' 'Expected {expected} lines, received {actual}.' %}"
+     data-source="{% say '请先选择原话语言并填写菜谱。' 'Choose the original language and add recipe text first.' %}"
+     data-target="{% say '请选择翻译语言。' 'Choose a translation language.' %}"
+     data-english="{% say '公开发布前请添加英文译文。' 'Add an English translation to publish.' %}"
+     data-mismatch="{% say '请一次贴入所选语言的一份回复。' 'Paste one reply in the selected language.' %}"
+     data-format="{% say '网站没能识别格式。可以粘贴带编号的回复，或上传译文文件。' 'We couldn’t recognize the format. Try the numbered reply or upload the translation file.' %}"
+     data-complete="{% say '请补全译文并保留原文数字和单位，或移除这份译文。' 'Complete the translation and keep numbers and units unchanged, or remove this translation.' %}"
+     data-changed="{% say '原文有改动，请补上缺失的译文或重新复制指令。' 'The original changed. Fill in missing lines or copy a new request.' %}"
+     data-loading="{% say '正在读取文件…' 'Reading file…' %}"
+     data-size="{% say '请选择 500 KB 以内的文本文件。' 'Choose a text file up to 500 KB.' %}"
+     data-file="{% say '没读到译文，请重试或直接粘贴。' 'Could not read the translation. Try again or paste it.' %}"></div>
+</div>

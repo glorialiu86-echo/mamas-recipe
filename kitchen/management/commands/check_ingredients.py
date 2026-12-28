@@ -3,7 +3,7 @@
 from django.core.management.base import BaseCommand, CommandError
 
 from kitchen.ingredients import Rule, assess
-from kitchen.models import Confirmation, Page
+from kitchen.models import Page
 
 
 class Command(BaseCommand):
@@ -16,12 +16,7 @@ class Command(BaseCommand):
             rule = assess(page.doc, page.translations)
             if rule == Rule.REJECT:
                 count += 1
-            elif page.approved and rule != Rule.OK:
-                if (
-                    rule == Rule.CHECK
-                    and Confirmation.objects.filter(purpose="ingredients", subject=page.pk).exists()
-                ):
-                    continue
+            elif page.approved and rule == Rule.PRIVATE:
                 count += 1
         if count:
             raise CommandError(

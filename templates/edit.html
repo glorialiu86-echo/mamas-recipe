@@ -1,9 +1,8 @@
 {% extends 'base.html' %}{% load words static %}{% block main %}
-<article class="narrow journal"><small>FIELD NOTES　 /　 {% say "仅自己可见" "PRIVATE" %}</small>
+<article class="narrow journal">
 <h1>{% say "今天，听谁讲一道菜？" "Whose dish are we keeping?" %}</h1>
-{% if source %}<p><a href="{{ source.get_absolute_url }}">{{ source.book.family }} · {{ source.doc.title }} v{{ source.number }}</a> {% if branch %}{% say "正在审阅改进，保存为私稿后请重新核对。" "Review proposal. Check again before publishing." %}{% endif %}</p>{% endif %}
-<details open class="guide"><summary>{% say "不会做饭也没关系，试着这样问" "Four prompts for a first interview" %}</summary>{% include 'guide.html' %}</details>
-<a href="{{ request.path }}{% if branch %}?import=1{% endif %}">{% say "整份导入" "Import whole document" %}</a>
+{% if source %}<p><a href="{{ source.get_absolute_url }}">{{ source.book.family }} · {{ source.doc.title }} v{{ source.number }}</a></p>{% endif %}
+<a href="{{ request.path }}?import=1">{% say "整份导入" "Import whole document" %}</a>
 <form method="post" enctype="multipart/form-data" class="paper">{% csrf_token %}{% if branch %}<input type="hidden" name="proposal" value="{{ source.pk }}">{% endif %}{{ form.non_field_errors }}
 {% for field in form %}
 {% if field.name == 'title' %}<h2>01　{% say "家人与来处" "Family roots" %}</h2>{% endif %}
@@ -11,6 +10,6 @@
 {% if field.name == 'image' %}<h2>03　{% say "端上桌的瞬间" "At the table" %}</h2>{% endif %}
 {% if field.name == 'alignment' %}{% if not b %}{{ field.errors }}{% alignment_picker field.value %}{% endif %}
 {% elif field.name == 'pride' %}{% include "pride_input.html" with field=field only %}
-{% elif field.is_hidden %}{{ field }}{{ field.errors }}{% else %}<p{% if field.name == "permission" or field.name == "warm" and not prev.photo %} data-photo-choice{% endif %}>{{ field.errors }}{% if field.field.widget.input_type == 'checkbox' %}{{ field }} {{ field.label_tag }}{% else %}{{ field.label_tag }}{{ field }}{% endif %}</p>{% endif %}
-{% endfor %}<button>{% say "保存私稿，给家人看 →" "Save privately and review →" %}</button>
+{% elif field.is_hidden %}{{ field }}{{ field.errors }}{% else %}<p{% if field.name == "warm" and not prev.photo %} data-photo-choice{% endif %}>{{ field.errors }}{% if field.field.widget.input_type == 'checkbox' %}{{ field }} {{ field.label_tag }}{% else %}{{ field.label_tag }}{{ field }}{% endif %}</p>{% endif %}
+{% endfor %}{% include "visibility.html" %}
 </form></article>{% endblock %}

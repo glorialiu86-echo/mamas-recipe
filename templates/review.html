@@ -1,84 +1,45 @@
-{% extends 'base.html' %}{% load words %}{% block navigation %}
-{% if guest %}<a href="#keep">{% say "登录或建相册" "Sign in or start an album" %}</a>
-{% else %}<a class="login-link" href="#save">{% say "去私藏" "Keep privately" %} ↓</a>{% endif %}
-{% endblock %}
+{% extends 'base.html' %}{% load words static %}
 {% block main %}
 <article class="narrow author-review">
-{% include "author_progress.html" with phase="review" only %}
-<small>{% say "只有你能看到 · 还没有保存" "Private preview · not saved yet" %}</small>
 {% if parent or branch %}{% include "adapted.html" %}{% endif %}
-{% if branch %}<p>{% say "核对两家做法。保留自家署名和来处，只存私稿。" "Compare both methods. Keep your family credit and origin. Save privately." %}</p>{% endif %}
-{% if prev and not branch %}<p class="notice">{% say "这份文档会成为完整的新版本。旧版没写进来的内容不会自动补上。" "This is a complete replacement. Missing details are not carried over." %} <a href="{{ prev.get_absolute_url }}" target="_blank">{% say "对照上一版" "Compare previous" %} ↗</a></p>{% endif %}
-{% if changes %}<section class="revision">
-<h2>{% if parent or branch %}{% say "两家做法有什么不同？" "How do the two versions differ?" %}{% else %}{% say "和上次比，哪些地方变了？" "What changed since last time?" %}{% endif %}</h2>
-{% for label,old,new in changes %}
-<details {% if not new or label in recheck_labels %}open{% endif %}><summary>{{ label }} · {% if not new %}{% say "新版没写，确认一下" "Missing this time" %}{% elif label in recheck_labels %}{% say "核对一下" "Double-check" %}{% elif not old %}{% say "新记下的" "New" %}{% else %}{% say "有改动" "Changed" %}{% endif %}</summary>
-{% if old %}<small>{% if parent or branch %}{{ before_family }}{% else %}{% say "上次" "Before" %}{% endif %}</small><p dir="auto">{{ old|linebreaksbr }}</p>{% endif %}
-{% if new %}<small>{% if parent or branch %}{{ after_family }}{% else %}{% say "这次" "Now" %}{% endif %}</small><p dir="auto">{{ new|linebreaksbr }}</p>{% endif %}
-</details>
-{% endfor %}</section>{% endif %}
-{% if recheck_labels %}{% include "repair.html" with retry_path=request.path %}{% endif %}
-{% if gaps %}<p class="notice">{% say "这些留到下次再问，今天可以先私藏。" "Save privately today and ask about these next time." %}<br>{{ gaps|join:" · " }}</p>{% endif %}
-{% recipe_editor doc guest %}
+{% recipe_editor doc guest request.GET.blank %}
+{% if prior_photos %}{{ prior_photos|json_script:"prior-photos" }}<script defer src="{% static 'photo-revision.js' %}?v=pages1"></script>{% endif %}
 <div id="readback"><h1>{% if doc.title %}{{ doc.title }}{% else %}{% say "还没取名的家常菜" "An unnamed family dish" %}{% endif %}</h1>
 <h3>{{ doc.cook }}　{% location doc.country doc.region %}{% if doc.city %} · <bdi translate="no">{{ doc.city }}</bdi>{% endif %}　{{ doc.language|language_name }}</h3>
 {% if guest %}{% if doc.highlights %}<h3>{% say "菜谱亮点" "Recipe highlights" %}</h3>{{ doc.highlights|join:" · " }}{% endif %}<small>{{ doc.relation }} {{ doc.festivals|join:" · " }}</small>{% endif %}
-{% if entries %}<details><summary>{% say "另存到私人相册" "Save separately in the private album" %} · {{ entries|length }}</summary>{% for entry in entries %}<p>{{ entry.text|linebreaksbr }}</p>{% endfor %}</details>{% endif %}
-<div class="paper"><h2>{% say "请家人听听，记对了吗？" "Read it back to the cook" %}</h2>
-<p>{% say "特别核对 AI 有没有认错瓶子、猜测用量，或加上家人没说过的步骤。" "Look for misidentified bottles, guessed quantities or actions the cook never mentioned." %}</p>
+{% if entries %}<details><summary>{% say "家庭记忆" "Family memories" %} · {{ entries|length }}</summary>{% for entry in entries %}<p>{{ entry.text|linebreaksbr }}</p>{% endfor %}</details>{% endif %}
+<div class="paper"><h2>{% say "菜谱" "Recipe" %}</h2>
 {% include 'method.html' with d=doc %}</div></div>
-{% if not recheck_labels %}<a class="author-reimport" href="{% if resume %}/record/{% else %}{{ request.path }}{% endif %}?import=1">← {% say "让 AI 修正后重新导入" "Import a corrected reply" %}</a>{% endif %}
-{% if branch %} · <a href="?manual=1">{% say "手动编辑" "Edit by hand" %}</a>{% endif %}
 {% if guest %}{% include "guest_access.html" %}{% else %}
-{% if resume %}<p class="notice" id="keep"><strong dir="auto">{{ user.family.name }}</strong>　{% say "已经打开相册。再核对一次，点下方按钮才会保存。" "Your album is open. Check the page and save it below." %}</p>{% endif %}
 {% save_messages %}
-<form id="save" method="post" enctype="multipart/form-data" class="paper"{% if resume %} action="/record/"{% endif %}>{% csrf_token %}
+<form id="save" method="post" enctype="multipart/form-data" {% if resume %} action="/record/"{% endif %}>{% csrf_token %}
 <input type="hidden" name="preview" value="{{ token }}">
 {{ form.non_field_errors }}
-<noscript>{% if form.country or form.missing_title or form.missing_cook or form.missing_language %}
-<details class="optional-place" id="{% if form.country %}complete-origin{% else %}complete-identity{% endif %}" {% if form.country.errors or form.region.errors or form.region.value or form.missing_title.errors or form.missing_cook.errors or form.missing_language.errors %}open{% endif %}>
-<summary>{% if form.missing_title or form.missing_cook or form.missing_language %}{% say "补上漏掉的资料 · 可跳过" "Fill in missing details · optional" %}{% else %}{% say "补上传承地 · 可跳过" "Add family roots · optional" %}{% endif %}</summary>
-{% if form.missing_title %}<p>{{ form.missing_title.errors }}{{ form.missing_title.label_tag }}{{ form.missing_title }}</p>{% endif %}
-{% if form.missing_cook %}<p>{{ form.missing_cook.errors }}{{ form.missing_cook.label_tag }}{{ form.missing_cook }}</p>{% endif %}
-{% if form.missing_language %}<p>{{ form.missing_language.errors }}{{ form.missing_language.label_tag }}{{ form.missing_language }}</p>{% endif %}
-{% if form.country %}
-<p>{{ form.country.errors }}{{ form.country.label_tag }}{{ form.country }}</p>
-<p>{{ form.region.errors }}{{ form.region.label_tag }}{{ form.region }}</p>
-<label data-no-region>{{ form.no_region }} {{ form.no_region.label }}</label>
-{% endif %}</details>{% endif %}
-{% if doc.highlights %}<fieldset class="picks"><legend>{% say "菜谱亮点" "Recipe highlights" %}</legend>
-<small>{% say "只勾选核实过、愿意放上海报的细节。" "Only tick verified details you want on the poster." %}</small>
-{% for line in doc.highlights %}<label><input type="checkbox" name="confirmed_highlights" value="{{ forloop.counter0 }}" {% if forloop.counter0|stringformat:"s" in checked %}checked{% endif %}> <bdi>{{ line }}</bdi></label>{% endfor %}</fieldset>{% endif %}
-</noscript>
+<noscript>
+{{ form.missing_title.as_field_group }}{{ form.missing_cook.as_field_group }}{{ form.missing_language.as_field_group }}
+{{ form.country.as_field_group }}{{ form.region.as_field_group }}
+{{ form.relation.as_field_group }}{{ form.festivals.as_field_group }}
 {% include "pride_input.html" with field=form.pride only %}
-<p>{{ form.relation.errors }}{{ form.relation.label_tag }}{{ form.relation }}</p>
-<details class="optional-place" {% if form.festivals.value or form.festivals.errors %}open{% endif %}><summary>{% say "节日或主题 · 可选" "Festivals or topics · optional" %}</summary>
-<p>{{ form.festivals.errors }}{{ form.festivals.label_tag }}{{ form.festivals }}</p>
-
-<small>{% say "随配方公开，方便别家找到。" "These tags will be searchable when you publish." %}</small></details>
-{% if not b %}{{ form.alignment.errors }}{% alignment_picker form.alignment.value %}{% endif %}
-{{ form.image.errors }}<div class="cover-source">
-<label for="{{ form.image.id_for_label }}">{{ form.image.label }}</label>{{ form.image }}
-<div id="cover-on-demand" hidden{% if request.META.HTTP_SAVE_DATA|lower == "on" %} data-saver{% endif %}>
-  <button class="plain" type="button" id="try-cover" aria-describedby="cover-size">{% include 'icon.html' with name="star" filled=True only %} {% say "试试漫画封面" "Try a comic cover" %}</button>
-  <small id="cover-size">{% say "首次下载最多约 17.5 MB" "First download up to about 17.5 MB" %}</small>
-</div></div>
-<div id="cover-options" hidden data-working="{% say '正在做封面，也可直接保存原照。' 'Making the cover. You can save the photo now.' %}">
-  <div class="moment" id="cover-preview"><img alt=""><blockquote dir="auto" class="pride"></blockquote></div>
-  <div class="row">
-    <label><input type="radio" name="cover" value="comic" checked>{% say "漫画封面" "Comic cover" %}</label>
-    <label><input type="radio" name="cover" value="plain">{% say "原照" "Original photo" %}</label>
-  </div>
-</div>
-<div data-photo-choice data-all-photos>{{ form.permission.errors }}<label class="photo-check">{{ form.permission }} <span>{% say "摄影者和出镜人已同意我私藏所选照片" "I have permission to save these photos privately" %}</span></label></div>
-<label class="photo-check"{% if not prev.photo %} data-photo-choice{% endif %}>{{ form.warm }} <span>{{ form.warm.label }}</span></label>{% if prev.photo %}<p>{{ form.remove }} {{ form.remove.label_tag }}</p>{% endif %}
-<button>{% say "确认私藏 →" "Save privately and review →" %}</button>
+<label>{% say "菜谱翻译" "Recipe translation" %} · English
+<textarea name="translation_reply" rows="1" maxlength="500000" placeholder="{% say '粘贴 AI 的整段回复' 'Paste the full reply' %}"></textarea></label>
+<label>{% say "封面照" "Cover photo" %}{{ form.image }}</label>
+</noscript>
+{% include "visibility.html" %}
 </form>
 <form id="resume-login" class="paper" method="post" action="/record/resume/" hidden>
 <h2>{% say "再登录一下，接着保存" "Sign back in to keep this page" %}</h2>
-<p>{% say "不用重新粘贴，你写的话还在。请用刚才的账号登录，核对后再点私藏。" "Your words are still here. Use the same account, then check the page and save again." %}</p>
-<label>{% say "登录名" "Username" %}<input required name="username" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+<p>{% say "不用重新粘贴，你写的话还在。请用刚才的账号登录，再点保存。" "Your words are still here. Use the same account, then save again." %}</p>
+<label>{% say "邮箱" "Email" %}<input required name="username" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
 <label>{% say "密码" "Password" %}<input required type="password" name="password" autocomplete="current-password"></label>
 <p role="status"></p>
 <button>{% say "重新登录" "Sign back in" %}</button>
-</form>{% endif %}</article>{% endblock %}
+</form>{% endif %}
+{% if changes %}<details class="revision-diff"><summary>{% say "对照上一版" "Compare previous" %}</summary><section class="revision">
+{% for label,old,new in changes %}
+<div><h3>{{ label }} · {% if not new %}{% say "新版没写" "Missing this time" %}{% elif not old %}{% say "新记下的" "New" %}{% else %}{% say "有改动" "Changed" %}{% endif %}</h3>
+{% if old %}<small>{% if parent or branch %}{{ before_family }}{% else %}{% say "上次" "Before" %}{% endif %}</small><p dir="auto">{{ old|linebreaksbr }}</p>{% endif %}
+{% if new %}<small>{% if parent or branch %}{{ after_family }}{% else %}{% say "这次" "Now" %}{% endif %}</small><p dir="auto">{{ new|linebreaksbr }}</p>{% endif %}
+</div>
+{% endfor %}</section>
+</details>{% endif %}
+</article>{% endblock %}

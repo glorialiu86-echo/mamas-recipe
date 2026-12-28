@@ -1,0 +1,31 @@
+{% load words %}
+{% if not guest %}
+<div id="cover-field">
+  {{ form.image.errors }}
+  {% if prev.photo %}
+  <img class="previous-cover" src="{{ prev.get_absolute_url }}picture/?thumb=1" alt="{% say '当前封面' 'Current cover' %}">
+  {% endif %}
+  <div id="cover-options" hidden data-working="{% say '正在做封面，也可直接保存原照。' 'Making the cover. You can save the photo now.' %}">
+    <div class="moment" id="cover-preview"><img alt=""><blockquote dir="auto" class="pride"></blockquote></div>
+    <div class="row">
+      <label><input type="radio" form="save" name="cover" value="comic" checked>{% say "漫画封面" "Comic cover" %}</label>
+      <label><input type="radio" form="save" name="cover" value="plain">{% say "平面封面" "Flat cover" %}</label>
+    </div>
+  </div>
+  <div class="cover-source">
+    <label for="{{ form.image.id_for_label }}">
+      <span data-pick>{% include "icon.html" with name="photos" only %} {% say "大厨和菜品的合照" "Photo of the cook with the dish" %} <span class="required-mark">*</span></span>
+      {# Google Material Symbols Rounded, Apache 2.0, static/material-symbols-LICENSE.txt #}
+      <span data-replace hidden title="{% say '更换合照' 'Change joint photo' %}"><svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24"><path d="M320-280q-33 0-56.5-23.5T240-360v-240q0-33 23.5-56.5T320-680h40l28-28q6-6 13.5-9t15.5-3h126q8 0 15.5 3t13.5 9l28 28h40q33 0 56.5 23.5T720-600v240q0 33-23.5 56.5T640-280H320Zm0-80h320v-240H320v240Zm160-40q33 0 56.5-23.5T560-480q0-33-23.5-56.5T480-560q-33 0-56.5 23.5T400-480q0 33 23.5 56.5T480-400Zm0-80Zm0 480Q304 0 171.5-110.5T7-389q-3-17 6.5-31T40-436q17-2 30 8.5T86-400q26 131 124.5 219T444-82l-34-34q-11-11-11-28t11-28q11-11 28-11t28 11L598-40q7 7 4.5 16T591-13q-27 7-54.5 10T480 0Zm0-960q176 0 308.5 110T953-571q3 17-6.5 31T920-524q-17 2-30-8.5T874-560q-26-131-124.5-219T516-878l34 34q11 11 11 28t-11 28q-11 11-28 11t-28-11L362-920q-7-7-4.5-16t11.5-11q27-7 54.5-10t56.5-3Z"/></svg><span class="cover-sr">{% say "更换合照" "Change joint photo" %}</span></span>
+    </label>
+    {{ form.image }}
+    <template data-trash data-label="{% say '移除照片' 'Remove photo' %}"><svg aria-hidden="true" fill="currentColor" xmlns="http://www.w3.org/2000/svg" height="24" viewBox="0 -960 960 960" width="24"><path d="M280-120q-33 0-56.5-23.5T200-200v-520q-17 0-28.5-11.5T160-760q0-17 11.5-28.5T200-800h160q0-17 11.5-28.5T400-840h160q17 0 28.5 11.5T600-800h160q17 0 28.5 11.5T800-760q0 17-11.5 28.5T760-720v520q0 33-23.5 56.5T680-120H280Zm400-600H280v520h400v-520ZM428.5-291.5Q440-303 440-320v-280q0-17-11.5-28.5T400-640q-17 0-28.5 11.5T360-600v280q0 17 11.5 28.5T400-280q17 0 28.5-11.5Zm160 0Q600-303 600-320v-280q0-17-11.5-28.5T560-640q-17 0-28.5 11.5T520-600v280q0 17 11.5 28.5T560-280q17 0 28.5-11.5ZM280-720v520-520Z"/></svg></template>
+    <button class="plain" type="button" hidden data-undo>{% say "撤销移除" "Undo removal" %}</button>
+    <div id="cover-on-demand" hidden{% if request.META.HTTP_SAVE_DATA|lower == "on" %} data-saver{% endif %}>
+      <button class="plain" type="button" id="try-cover" aria-describedby="cover-size">{% include "icon.html" with name="star" filled=True only %} {% say "试试漫画封面" "Try a comic cover" %}</button>
+      <small id="cover-size">{% say "首次下载最多约 24.3 MB" "First download up to about 24.3 MB" %}</small>
+    </div>
+  </div>
+  <span hidden>{{ form.warm }}{% if prev.photo %}{{ form.remove }}{% endif %}</span>
+</div>
+{% endif %}

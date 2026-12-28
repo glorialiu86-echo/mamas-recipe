@@ -1,0 +1,11 @@
+{% load words %}
+{% if not b.hidden %}
+<div class="memory-sharing">
+  <span>{% say "家庭记忆" "Family memories" %}</span>
+  <label><input type="checkbox" name="publish_memories" autocomplete="off"{% if not form.is_bound or request.POST.publish_memories == "on" %} checked{% endif %}> {% say "公开" "Public" %}</label>
+</div>
+{% endif %}
+<div id="visibility">
+  <button type="submit" name="publish_recipe" value="private">{% say "保存私藏" "Save privately" %}</button>
+  {% if not b.hidden %}<button type="submit" name="publish_recipe" value="on">{% say "公开发布" "Publish recipe" %}</button>{% endif %}
+</div>
