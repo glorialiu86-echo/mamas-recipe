@@ -2,7 +2,8 @@
 {% block title %}{% say "我们的故事" "Our story" %} · Mama’s Recipe{% endblock %}
 {% block social %}
   {% say "这一切，始于一个过大的饺子。" "It All Started with a HUGE Dumpling." as story_title %}
-  {% include "social.html" with path="/about/" headline=story_title summary="Mama’s Recipe" %}
+  {% say "把你和 AI 整理好的菜谱和家里的故事一起导入 Mama’s Recipe，想改的地方直接改，再选私藏或公开分享。" "Import the recipe and family stories your AI helped you put together. Edit them in Mama’s Recipe, then keep them private or share them publicly." as description %}
+  {% include "social.html" with path="/about/" headline=story_title summary=description %}
 {% endblock %}
 {% block main %}
 <script defer src="{% static 'story-images.js' %}"></script>
@@ -114,7 +115,7 @@
     <p><strong>{% say "你不需要会做饭，也不需要知道一份专业菜谱应该长什么样。" "You don't need to know how to cook. You don't even need to know what a proper recipe is supposed to look like." %}</strong></p>
     <p>{% if request.LANGUAGE_CODE == "en" %}The next time someone in your family is cooking, just take out your phone, stand beside them, and ask a few questions.</p>
     <p>Let AI help turn all those scattered bits of knowledge into a recipe that truly belongs to your family.{% else %}{% say "下次家里有人做饭的时候，拿出手机，站在他们旁边，多问几个问题。让 AI 帮你把那些零零碎碎的经验整理成一份真正属于你们家的菜谱。" "The next time someone in your family is cooking, just take out your phone, stand beside them, and ask a few questions. Let AI help turn all those scattered bits of knowledge into a recipe that truly belongs to your family." %}{% endif %}</p>
-    <p>{% say "你可以把它留在自己的家庭相册里，也可以分享给全世界。" "You can keep it in your private family collection, or share it with anyone in the world." %}</p>
+    <p>{% say "把你和 AI 整理好的菜谱和家里的故事一起导入 Mama’s Recipe，想改的地方直接改，再选私藏或公开分享。" "Import the recipe and family stories your AI helped you put together. Edit them in Mama’s Recipe, then keep them private or share them publicly." %}</p>
   </div>
   <p class="beat">{% say "我有一个非常具体的愿望。" "I have one very specific wish." %}</p>
   <p>{% say "也许有一天，在大西洋的另一边，有一个我从未见过的孩子，按照我妈的菜谱，给自己的爸爸妈妈包了一顿巨大的饺子。" "Maybe one day, on the other side of the Atlantic, a child I've never met will use my mom's recipe to make a batch of enormous dumplings for their own parents." %}</p>
