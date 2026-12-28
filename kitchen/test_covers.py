@@ -1,10 +1,13 @@
+import hashlib
 import json
+from io import StringIO
 from unittest.mock import patch
 
 from django.contrib.auth.models import User
+from django.core.management import call_command
 from django.test import TestCase, TransactionTestCase, override_settings
 
-from . import covers, places, translations
+from . import covers, places, short_provider, translations
 from .models import Book, CoverTranslation, CoverUsage, Family, Page
 
 
@@ -56,7 +59,6 @@ class ShortCards(TestCase):
                     source="zh",
                     target="es",
                     origin={"country": "CN", "region": "山东"},
-                    ingredients=["面粉"],
                     title="饺子",
                     pride="我妈最厉害！",
                 )
@@ -314,33 +316,79 @@ class ShortCards(TestCase):
             self.assertContains(response, "Maestro Wang")
             self.assertContains(response, "secret family")
 
-    def test_highlights_use_same_translation_and_cache(self):
+    def test_details_never_leave_the_worker_or_invalidate_captions(self):
         self.p.doc.update(steps=["对折2次"], highlights=["对折2次"])
         self.p.save()
-        result = dict(title="Jiaozi", pride="¡Mi mamá!", highlights=["Doblar 2 veces"])
         key = covers.identity(self.p, "es")
-        with patch(
-            "kitchen.short_provider.translate", return_value=(json.dumps(result), 340, 58)
-        ) as call:
+        with patch("kitchen.short_provider.translate", return_value=self.reply) as call:
             self.assertEqual(self.ask(), {key: None})
             self.assertTrue(covers.run_one())
-            self.assertEqual(self.ask()[key], result)
-            self.assertEqual(call.call_args.args[0]["highlights"], ["对折2次"])
-            for _ in range(2):
-                poster = self.client.get(self.p.get_absolute_url() + "card/?art=1&lang=es").json()[
-                    "content"
-                ]
-                self.assertEqual(poster["highlights"], result["highlights"])
-                self.assertEqual(poster["quote"], self.p.doc["pride"])
+            self.assertEqual(self.ask()[key], json.loads(self.reply[0]))
+            self.assertEqual(
+                set(call.call_args.args[0]), {"source", "target", "origin", "title", "pride"}
+            )
+            poster = self.client.get(self.p.get_absolute_url() + "card/?art=1&lang=es").json()[
+                "content"
+            ]
+            self.assertEqual(poster["title"], "jiaozi")
+            self.assertTrue(poster["machine_title"])
+            self.assertEqual(poster["highlights"], ["对折2次"])
+            self.assertEqual(poster["quote"], self.p.doc["pride"])
+            self.p.doc.update(
+                highlights=["新亮点"], ingredients=[dict(name="新食材")], steps=["新步骤"]
+            )
+            self.p.save()
+            self.assertEqual(key, covers.identity(self.p, "es"))
+            self.assertEqual(self.ask()[key], json.loads(self.reply[0]))
             self.assertFalse(covers.run_one())
             call.assert_called_once()
-        for invalid in [[], ["Doblar 3 veces"], "Doblar 2 veces", ["Doblar 2 veces", "extra"]]:
-            with self.assertRaises(ValueError):
-                covers.validated(
-                    json.dumps({**result, "highlights": invalid}), covers.payload(self.p, "es")
-                )
-        self.p.doc["highlights"] = ["对折"]
-        self.assertNotEqual(key, covers.identity(self.p, "es"))
+
+    def test_provider_rejects_recipe_fields_before_reading_credentials(self):
+        with patch("kitchen.short_provider.credentials") as credentials:
+            for key in ["ingredients", "steps", "highlights", "city", "story"]:
+                with self.assertRaises(ValueError):
+                    short_provider.translate({**covers.payload(self.p, "es"), key: ["secret"]})
+            credentials.assert_not_called()
+
+    def test_bounded_warmup_uses_only_current_public_captions(self):
+        self.book.pages.create(
+            number=2, approved=False, doc={**self.p.doc, "title": "private draft"}
+        )
+        for attrs in [dict(public=False), dict(public=True, hidden=True)]:
+            Book.objects.create(family=self.book.family, **attrs).pages.create(
+                number=1, approved=True, doc={**self.p.doc, "title": "private title"}
+            )
+        with patch("kitchen.short_provider.translate", return_value=self.reply) as call:
+            for lang in ["zh", "es", "es"]:
+                call_command("translate_covers", "--warm", lang, "--limit", "1", stdout=StringIO())
+            call.assert_not_called()
+            self.assertEqual(CoverTranslation.objects.get().page, self.p)
+            self.assertTrue(covers.run_one())
+            call_command("translate_covers", "--warm", "es", stdout=StringIO())
+            self.assertFalse(covers.run_one())
+            call.assert_called_once()
+
+    def test_reuse_legacy_caption_without_copying_details_or_requesting_a_model(self):
+        self.p.doc.update(highlights=["对折2次"])
+        self.p.save()
+        data = dict(covers.payload(self.p, "es"), ingredients=["面粉"], highlights=["对折2次"])
+        legacy = hashlib.sha256(
+            ("cover-v1" + json.dumps(data, sort_keys=True)).encode()
+        ).hexdigest()
+        ready = json.loads(self.reply[0])
+        CoverTranslation.objects.create(
+            pk=legacy, target="es", page=self.p, ready=dict(ready, highlights=["Doblar 2 veces"])
+        )
+        latest = self.book.pages.create(
+            number=2, approved=True, doc={**self.p.doc, "ingredients": [], "highlights": []}
+        )
+        with patch("kitchen.short_provider.translate") as call:
+            for _ in range(2):
+                call_command("translate_covers", "--reuse", stdout=StringIO())
+            self.assertEqual(self.ask(page=latest), {covers.identity(latest, "es"): ready})
+            self.assertEqual(CoverTranslation.objects.count(), 2)
+            self.assertFalse(covers.run_one())
+            call.assert_not_called()
 
     def test_batch_queries_do_not_grow_per_card(self):
         from django.db import connection

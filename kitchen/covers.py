@@ -28,18 +28,12 @@ def payload(page, target):
         target=target,
         title=d["title"],
         pride=d["pride"],
-        **({"highlights": d["highlights"]} if d.get("highlights") else {}),
-        ingredients=[
-            i["name"]
-            for i in d.get("ingredients", [])[:8]
-            if i.get("name") and len(i["name"]) <= 48
-        ],
     )
 
 
 def identity(page, target):
     content = json.dumps(payload(page, target), sort_keys=True)
-    return hashlib.sha256(("cover-v1" + content).encode()).hexdigest()
+    return hashlib.sha256(("cover-v2" + content).encode()).hexdigest()
 
 
 def needed(p):
@@ -77,16 +71,14 @@ def keys(page):
 def usable(page, ready):
     # Earlier caches could miss a changed unit after a fraction glyph. Fall
     # back to the source without replacing the cache or queuing another call.
-    if not ready:
+    if set(ready) not in ({"title", "pride"}, {"relation"}):
         return False
     for key in ("title", "pride", "relation"):
         if key in ready and translations.numbers(page.doc.get(key, "")) != translations.numbers(
             ready[key]
         ):
             return False
-    return "highlights" not in ready or translations.matching_measures(
-        page.doc.get("highlights", []), ready["highlights"]
-    )
+    return True
 
 
 def prepare(cards, r):
@@ -94,10 +86,10 @@ def prepare(cards, r):
     for page in cards:
         translations.prepare(page, r)
         d = page.doc
+        page.credit_role = d.get("relation") or d.get("cook")
         if not (page.approved and page.book.public and not page.book.hidden):
             continue
         page.public_card = True
-        page.credit_role = d.get("relation") or d.get("cook")
         page.role = relationships.label(page.credit_role, page.target)
         if translations.primary(d.get("language", "")) != page.target:
             if page.target in LANGS:
@@ -136,13 +128,22 @@ def updates(r):
     pages = catalog.current_pages(
         Page.objects.select_related("book").filter(pk__in=ids.split(","))
     ).exclude(book__family_id__in=community.ignored(me(r)))
+    return JsonResponse(lookup(pages, target, include_family=bool(shelf_target)))
+
+
+def lookup(pages, target, *, include_family=False):
+    """Only pass current public pages. Both warm-up and browser polls use the same keys."""
     pairs = {}
     result = {}
     for p in pages:
-        translations.prepare(p, r)
+        translations.prepare(p, None, display=target)
         pair = keys(p)
         pairs.setdefault(pair, p)
-        if shelf_target and p.doc.get("title") in p.localized and p.doc.get("pride") in p.localized:
+        if (
+            include_family
+            and p.doc.get("title") in p.localized
+            and p.doc.get("pride") in p.localized
+        ):
             # Two families can share the same machine key but approve different
             # wording during a poll. Never cache either family's words by hash.
             result[f"family:{p.pk}"] = {
@@ -172,7 +173,7 @@ def updates(r):
         if waiting:
             # Keep null as the retry signal for older clients.
             result[main + role] = None
-            if output and shelf_target:
+            if output and include_family:
                 result["partial:" + main + role] = output
         elif output:
             result[main + role] = output
@@ -180,33 +181,24 @@ def updates(r):
         # Another reader or the worker can win between lookup and insert.
         # Never overwrite its result or its reservation. The next poll reads it.
         CoverTranslation.objects.bulk_create(queued.values(), ignore_conflicts=True)
-    return JsonResponse(result)
+    return result
 
 
 def validated(raw, source):
     result = json.loads(raw, object_pairs_hook=translations.unique_languages)
-    expected = {"pride", "title", "relation", "highlights"}.intersection(source)
+    expected = {"pride", "title", "relation"}.intersection(source)
     if not isinstance(result, dict) or set(result) != expected:
         raise ValueError
-    for field, value in result.items():
-        original = source[field]
-        limit = {"relation": 140, "highlights": 180}.get(field, 800)
-        if field == "highlights":
-            if not isinstance(value, list) or len(value) != len(original):
-                raise ValueError
-        else:
-            value, original = [value], [original]
-        for text, before in zip(value, original):
-            if (
-                not isinstance(text, str)
-                or not text.strip()
-                or len(text) > limit
-                or re.search(r"https?://|www\.|[\x00-\x08]", text, re.I)
-                or (field == "highlights" and len(text.splitlines()) != 1)
-                or translations.numbers(text) != translations.numbers(before)
-            ):
-                raise ValueError
-            text.encode()
+    for field, text in result.items():
+        if (
+            not isinstance(text, str)
+            or not text.strip()
+            or len(text) > (140 if field == "relation" else 800)
+            or re.search(r"https?://|www\.|[\x00-\x08]", text, re.I)
+            or translations.numbers(text) != translations.numbers(source[field])
+        ):
+            raise ValueError
+        text.encode()
     if community.risk(result):
         raise ValueError
     return result

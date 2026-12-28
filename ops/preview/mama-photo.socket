@@ -1,0 +1,12 @@
+[Unit]
+Description=Mama private photo socket
+
+[Socket]
+ListenStream=/run/mama-photo.sock
+SocketUser=mama-stage
+SocketMode=0600
+RemoveOnStop=yes
+Backlog=8
+
+[Install]
+WantedBy=sockets.target

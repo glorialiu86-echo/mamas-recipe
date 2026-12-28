@@ -15,7 +15,8 @@ class ReleasePreview(TestCase):
 
     def setUp(self):
         tests.Journey.setUp(self)
-        self.save(image=tests.sample_image(), permission="on", story="PRIVATE STORY")
+        self.save(image=tests.sample_image(), story="PRIVATE STORY")
+        tests.prepare_english(self.p)
         self.photo = self.p.book.memories.get(kind="photo")
         self.change = self.photo.get_absolute_url() + "change/"
         self.token = self.client.get(self.url).context["cover_token"]
@@ -24,7 +25,7 @@ class ReleasePreview(TestCase):
     def send(self, **extra):
         return self.client.post(
             self.url + "action/",
-            {"action": "publish", "consent": "on", "cover_release": self.token, **extra},
+            {"action": "publish", "cover_release": self.token, **extra},
         )
 
     def check_private(self):
@@ -51,23 +52,23 @@ class ReleasePreview(TestCase):
         self.assertEqual(self.anon.get(self.url).status_code, 200)
 
     def test_stale_or_wrong_preview_cannot_publish(self):
-        album_token = self.client.post(self.change, dict(action="preview")).context["token"]
+        album_token = self.client.post(self.change, dict(action="check-delete")).context[
+            "delete_token"
+        ]
         for bad in ("on", album_token, self.token + "x"):
             self.send(cover_release=bad)
             self.check_private()
         with patch("django.core.signing.time.time", return_value=time.time() + 1900):
             self.send()
         self.check_private()
-        self.share_memory(self.photo)
-        self.client.post(self.change, dict(action="hide"))
+        self.photo.revision += 1
+        self.photo.save(update_fields=["revision"])
         self.send()
         self.check_private()
         self.assertFalse(Confirmation.objects.filter(purpose="recipe").exists())
         self.assertEqual(self.anon.get(self.url).status_code, 404)
 
-    def test_no_recipe_consent_or_held_recipe_keeps_photo_private(self):
-        self.send(consent="")
-        self.check_private()
+    def test_held_recipe_keeps_photo_private(self):
         self.p.doc["steps"] = ["TEST https://example.org"]
         self.p.save(update_fields=["doc"])
         self.send()
@@ -75,13 +76,15 @@ class ReleasePreview(TestCase):
         self.assertTrue(Report.objects.filter(kind="page", state="held").exists())
         self.assertFalse(Confirmation.objects.filter(purpose="photo-public").exists())
 
-    def test_held_photo_keeps_text_and_no_share_image(self):
+    def test_held_cover_keeps_the_whole_recipe_private(self):
         self.photo.portrait.flagged = True
         self.photo.portrait.save(update_fields=["flagged"])
         self.send()
         self.check_private()
         self.assertTrue(Report.objects.filter(kind="memory", state="held").exists())
-        self.assertNotIn("image", self.anon.get(self.url).context["structured"])
+        self.assertEqual(self.anon.get(self.url).status_code, 404)
+        self.p.refresh_from_db()
+        self.assertFalse(self.p.approved)
 
 
 class PrivateMemoryRemoval(TestCase):
@@ -91,7 +94,7 @@ class PrivateMemoryRemoval(TestCase):
 
     def setUp(self):
         tests.Journey.setUp(self)
-        self.save(image=tests.sample_image(), permission="on", story="PRIVATE STORY")
+        self.save(image=tests.sample_image(), story="PRIVATE STORY")
         self.photo = self.p.book.memories.get(kind="photo")
         self.story = self.p.book.memories.get(kind="story")
 
@@ -115,6 +118,7 @@ class PrivateMemoryRemoval(TestCase):
         self.assertEqual(self.change(self.story, "edit", text="NEW PRIVATE").status_code, 302)
         self.assertEqual(self.change(self.story, "delete", token=token).status_code, 409)
         token = self.confirm(self.story)
+        self.publish()
         self.share_memory(self.story)
         self.assertEqual(self.change(self.story, "check-delete").status_code, 409)
         self.assertEqual(self.change(self.story, "delete", token=token).status_code, 409)
@@ -145,6 +149,7 @@ class PrivateMemoryRemoval(TestCase):
         from .models import Portrait, Tribute
 
         self.publish()
+        self.change(self.photo, "hide")
         old = self.confirm(self.photo)
         other = self.p.book.pages.create(
             number=2, doc=self.p.doc, approved=True, portrait=self.photo.portrait
@@ -164,7 +169,14 @@ class PrivateMemoryRemoval(TestCase):
         token = self.confirm(self.photo)
         link = self.photo.get_absolute_url()
         image = self.photo.portrait
-        self.assertEqual(self.change(self.photo, "delete", token=token).status_code, 302)
+        from . import cover_cache
+
+        generated = cover_cache.path(image.key, "thumb")
+        generated.parent.mkdir(parents=True, exist_ok=True)
+        generated.write_bytes(b"cached")
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertEqual(self.change(self.photo, "delete", token=token).status_code, 302)
+        self.assertFalse(generated.exists())
         self.assertEqual(self.client.get(link + "image/").status_code, 404)
         tribute.refresh_from_db()
         self.assertIsNone(tribute.photo_id)

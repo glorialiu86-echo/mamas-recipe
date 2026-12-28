@@ -5,9 +5,8 @@ import io
 import json
 import shutil
 from datetime import timedelta
-from functools import lru_cache, wraps
+from functools import wraps
 from threading import Lock
-from urllib.parse import urlsplit
 from uuid import UUID, uuid4
 
 from botocore.exceptions import BotoCoreError, ClientError
@@ -23,15 +22,11 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 from PIL import Image
 
+from . import cover_cache
 from .models import Portrait, Report
+from .photo_socket import LIMITS, PhotoSocket, client
 from .templatetags.words import say as t
 
-LIMITS = {
-    "base": (1440, 600000),
-    "thumb": (480, 100000),
-    "warm": (1440, 600000),
-    "mask": (192, 24000),
-}
 WINDOW = timedelta(minutes=15)
 
 
@@ -45,34 +40,9 @@ def local():
     )
 
 
-@lru_cache(maxsize=4)
-def client(endpoint, region, style, access, secret):
-    import boto3
-    from botocore.config import Config
-
-    if not access or not secret:
-        raise ValueError("Dedicated photo credentials required")
-    u = urlsplit(endpoint)
-    if u.scheme != "https" and u.hostname not in ("127.0.0.1", "localhost"):
-        raise ValueError("PHOTO_ENDPOINT must use HTTPS")
-    return boto3.client(
-        "s3",
-        endpoint_url=endpoint,
-        aws_access_key_id=access,
-        aws_secret_access_key=secret,
-        region_name=region,
-        config=Config(
-            signature_version="s3v4",
-            s3={"addressing_style": style},
-            request_checksum_calculation="when_required",
-            connect_timeout=4,
-            read_timeout=12,
-            retries={"total_max_attempts": 2},
-        ),
-    )
-
-
 def s3():
+    if settings.PHOTO_SOCKET:
+        return PhotoSocket(settings.PHOTO_SOCKET)
     return client(
         settings.PHOTO_ENDPOINT,
         settings.PHOTO_REGION,
@@ -240,9 +210,10 @@ def validate_jpeg(data, part):
 
 def promote(obj, files):
     bucket = settings.PHOTO_BUCKET
+    direct = bucket and not settings.PHOTO_RELAY
     parts = {}
     for part, size in obj.sizes.items():
-        if bucket:
+        if direct:
             tmp = path(obj.key, part, "incoming")
             response = s3().get_object(Bucket=bucket, Key=tmp, Range=f"bytes=0-{size - 1}")
             with response["Body"] as stream:
@@ -278,6 +249,17 @@ def promote(obj, files):
             checksum = hashlib.sha256(body).hexdigest()
     if not bucket:
         put_local(obj.key, parts)
+    elif settings.PHOTO_RELAY:
+        # Validate the whole multipart batch before writing any final object.
+        # A failed batch stays unclaimed and retries overwrite the same keys.
+        for part, body in parts.items():
+            s3().put_object(
+                Bucket=bucket,
+                Key=path(obj.key, part),
+                Body=body,
+                ContentType="image/jpeg",
+                CacheControl="private, no-store",
+            )
     return checksum
 
 
@@ -285,10 +267,8 @@ def promote(obj, files):
 @login_required
 def upload(request):
     family = getattr(request.user, "family", None)
-    if not family or not request.POST.get("permission"):
-        return JsonResponse(
-            {"error": t("请先确认上传许可", "Confirm permission first")}, status=403
-        )
+    if not family:
+        return JsonResponse({"error": "Forbidden"}, status=403)
     try:
         if "sizes" in request.POST:
             nonce = request.POST.get("upload_id")
@@ -296,7 +276,7 @@ def upload(request):
             if obj.state == "ready":
                 return JsonResponse({"ready": True, "key": obj.key})
             urls = {}
-            if settings.PHOTO_BUCKET:
+            if settings.PHOTO_BUCKET and not settings.PHOTO_RELAY:
                 for name, size in obj.sizes.items():
                     urls[name] = s3().generate_presigned_url(
                         "put_object",
@@ -340,8 +320,16 @@ def upload(request):
 
 
 def retire_unused(photo):
-    # Stop serving or exporting these bytes. Keep keys for offline cleanup.
-    Portrait.objects.filter(pk=photo.pk, page=None, note=None, memory=None).update(state="retired")
+    retire_photos([photo.pk])
+
+
+@transaction.atomic
+def retire_photos(ids):
+    unused = Portrait.objects.filter(pk__in=ids, page=None, note=None, memory=None)
+    keys = list(unused.exclude(key=None).values_list("key", flat=True))
+    unused.update(state="retired")
+    for key in keys:
+        transaction.on_commit(lambda key=key: cover_cache.discard(key), robust=True)
 
 
 def serve(request, photo, *, warm=False, download=False, public=False, evidence=False):
@@ -354,8 +342,12 @@ def serve(request, photo, *, warm=False, download=False, public=False, evidence=
         part = "mask"
     elif not download and request.GET.get("thumb") == "1":
         part = "thumb"
+    if not download and part != "mask" and request.GET.get("cover") == "1" and "mask" in photo.sizes:
+        comic = cover_cache.response(photo, part)
+        if comic is not None:
+            return comic
     name = path(photo.key, part)
-    if settings.PHOTO_BUCKET:
+    if settings.PHOTO_BUCKET and not settings.PHOTO_RELAY:
         params = dict(Bucket=settings.PHOTO_BUCKET, Key=name)
         if download:
             params["ResponseContentDisposition"] = 'attachment; filename="family.jpg"'
@@ -364,13 +356,33 @@ def serve(request, photo, *, warm=False, download=False, public=False, evidence=
         return HttpResponseRedirect(
             s3().generate_presigned_url("get_object", Params=params, ExpiresIn=60)
         )
-    try:
-        with local().open(name, "rb") as f:
-            response = HttpResponse(f.read(), content_type="image/jpeg")
-    except FileNotFoundError:
-        raise Http404
+    if settings.PHOTO_BUCKET:
+        size = photo.sizes.get(part)
+        if type(size) is not int or not 0 < size <= LIMITS[part][1]:
+            raise Http404
+        try:
+            obj = s3().get_object(Bucket=settings.PHOTO_BUCKET, Key=name)
+            with obj["Body"] as stream:
+                if obj["ContentType"] != "image/jpeg" or obj["ContentLength"] != size:
+                    raise Http404
+                data = stream.read(size + 1)
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") in ("NoSuchKey", "404"):
+                raise Http404 from exc
+            return HttpResponse(status=502)
+        except (BotoCoreError, OSError):
+            return HttpResponse(status=502)
+        if len(data) != size:
+            return HttpResponse(status=502)
+    else:
+        try:
+            with local().open(name, "rb") as f:
+                data = f.read()
+        except FileNotFoundError:
+            raise Http404
+    response = HttpResponse(data, content_type="image/jpeg")
     if download:
         response["Content-Disposition"] = 'attachment; filename="family.jpg"'
-    elif public:
+    elif public and not settings.PHOTO_BUCKET:
         response["Cache-Control"] = "private, max-age=60, must-revalidate"
     return response

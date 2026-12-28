@@ -4,7 +4,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand
 from django.utils import timezone
 
-from kitchen import media
+from kitchen import cover_cache, media
 from kitchen.models import Portrait
 
 
@@ -27,4 +27,5 @@ class Command(BaseCommand):
                         media.s3().delete_object(Bucket=settings.PHOTO_BUCKET, Key=key)
                     else:
                         media.local().delete(key)
+                cover_cache.discard(item.key)
                 item.delete()

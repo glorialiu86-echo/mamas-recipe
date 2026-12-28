@@ -1,0 +1,28 @@
+[Unit]
+Description=Mama private photo storage
+Requires=mama-photo.socket
+After=mama-photo.socket
+
+[Service]
+DynamicUser=yes
+User=mama-photo
+EnvironmentFile=/etc/mama-photo.env
+ExecStart=/srv/mama-stage/.venv/bin/python -I -B /usr/local/lib/mama-photo/photo_socket.py
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+InaccessiblePaths=-/var/lib/mamastage -/var/backups -/etc/mama-stage.env
+NoNewPrivileges=yes
+RestrictSUIDSGID=yes
+CapabilityBoundingSet=
+UMask=0077
+LimitCORE=0
+LimitNOFILE=128
+MemoryMax=192M
+TasksMax=12
