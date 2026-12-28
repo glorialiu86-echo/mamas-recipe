@@ -185,9 +185,10 @@ class PublicIndex(TestCase):
         hidden.pages.create(number=1, approved=True, doc=BASE)
         private = self.family.books.create(public=False)
         private.pages.create(number=1, doc=BASE)
-        self.assertContains(
-            self.client.get("/robots.txt", secure=True), "Sitemap: https://testserver/sitemap.xml"
-        )
+        rules = self.client.get("/robots.txt", secure=True)
+        self.assertContains(rules, "Sitemap: https://testserver/sitemap.xml")
+        self.assertContains(rules, "User-agent: *")
+        self.assertNotContains(rules, "Disallow: /")
         current = self.current.get_absolute_url()
         self.assert_sitemap(current)
         for path in ("/", "/about/", current):

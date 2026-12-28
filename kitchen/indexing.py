@@ -35,9 +35,7 @@ def indexable(request, response):
 def robots(request):
     sitemap_url = request.build_absolute_uri(reverse("sitemap"))
     return HttpResponse(
-        "User-agent: GPTBot\nUser-agent: Google-Extended\nDisallow: /\n\n"
-        "User-agent: *\nAllow: /\n\n"
-        f"Sitemap: {sitemap_url}\n",
+        f"User-agent: *\nAllow: /\n\nSitemap: {sitemap_url}\n",
         content_type="text/plain; charset=utf-8",
     )
 
